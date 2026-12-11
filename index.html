@@ -18,7 +18,7 @@
        Remove any stored copy so it can never shadow the published version. -->
   <script>
     (function () {
-      window.REFLEX_BASE_BUILD = "7.3";
+      window.REFLEX_BASE_BUILD = "7.3.1";
       try { indexedDB.deleteDatabase("ReflexDynamicDockDB"); } catch (_) {}
       try { localStorage.removeItem("reflex_remote_upgrade_url"); } catch (_) {}
     })();
@@ -1254,6 +1254,18 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
 @media (max-width: 640px) { .rx-console:has(#rxMicUndoBtn:not(.hidden)) #focusBtn { display: none; } }
 @media (min-width: 1000px) { .rx-ledge-tools { flex-shrink: 0; } .rx-console .rx-verdict { min-width: 0; flex: 1 1 auto; } }
 
+.rx-tile.is-slow b{color:#835611}
+#stageOverlay .rx-tiles{flex-wrap:wrap}
+#stageOverlay .rx-tile{flex-basis:29%}
+#stageOverlay .rx-tile b{font-size:clamp(30px,6vw,43px)}
+#stageOverlay .rx-mem-chip{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+.rx-review-line{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 12px;font-weight:500;font-size:13px}
+.rx-review-line span:first-of-type{color:#196243}
+.rx-review-line span:nth-of-type(2){color:#75521b}
+.rx-review-line span:last-of-type{color:#923529}
+.rx-session-detail>div+div{border-top:1px solid #e4ddcd}
+.rx-session-detail>div>b{display:block;font-size:14px}
+#stageOverlay .rx-ov-actions:has(>button:not(.hidden)+button:not(.hidden)){width:min(100%,440px)}
 /* Daily. Fit the program above the piano controls, including narrow windows. */
 #subDaily.calm-subbar.rx-row{margin-inline:0;min-inline-size:0;max-inline-size:100%;padding-inline-end:0;overflow-x:auto;mask-image:none;-webkit-mask-image:none;overscroll-behavior-inline:contain}
 #subDaily>#guidedStagesWrap:empty,#subDaily>div:first-child:not(:has(button:not(.hidden):not([style*="display: none"]))){display:none}
@@ -1470,7 +1482,7 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
             <span><kbd>M</kbd> mic</span>
             <span><kbd>R</kbd> repeat</span>
             <span><kbd>F</kbd> focus</span>
-            <span class="rx-set-ver">Reflex <span id="rxVersionTag">7.3</span></span>
+            <span class="rx-set-ver">Reflex <span id="rxVersionTag">7.3.1</span></span>
           </div>
         </div>
       </div>
@@ -1988,7 +2000,7 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
 (() => {
   "use strict";
 
-  const APP_BUILD_VERSION = "7.3";
+  const APP_BUILD_VERSION = "7.3.1";
   const MY_BOOT_GEN = (window.__REFLEX_GEN__ = (window.__REFLEX_GEN__ || 0) + 1);
 
   /* =====================================================================
@@ -5531,7 +5543,7 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
 
   /* ---------- stay current: a restored window can hold an old copy of the page, so ask the site which build is live ---------- */
   (function rxWatchBuild() {
-    const mine = "20261211-231100";
+    const mine = "20261211-233500";
     const check = () => {
       try {
         fetch("sw.js", { cache: "no-store" }).then(r => (r.ok ? r.text() : "")).then(txt => {
@@ -6893,7 +6905,7 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
   }
   function rxShortLabel(id) {
     const f = rxFacet(id), key = rxKey(id);
-    if (f === "note") return key === "C4_RH" ? "C4 ♪" : key === "C4_LH" ? "C4 𝄢" : rxLabel(id).replace(" (bass clef)", " 𝄢").replace(" (treble clef)", " ♪");
+    if (f === "note") return key === "C4_RH" ? "C4 · right" : key === "C4_LH" ? "C4 · left" : rxLabel(id).replace(" (bass clef)", " 𝄢").replace(" (treble clef)", " ♪");
     if (f === "rd") return RX_SIZE_NAME[key] + "s";
     if (f === "inm") return key;
     if (f === "ear") return key;
@@ -7660,6 +7672,32 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
     const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
     return `${plan.bars} bars${plan.key !== "C" ? ` in ${keyName} major` : ""}, both clefs${list ? `, with ${list}` : ""}. About ${plan.bpm} beats a minute.${final ? " Part of the final exam: 95% or better." : ""}`;
   }
+  // Only checks, tests and exams can send an item back to learning.
+  // Summaries use the original score even if the learner later retries a note.
+  function rxReviewBreakdown(log) {
+    const graded=log.filter(x=>x.kind==="test" || x.kind==="exam");
+    if (!graded.length) return null;
+    const pass=graded.filter(x=>x.fast).length;
+    const slow=graded.filter(x=>x.ok&&!x.fast).length;
+    return {pass,slow,miss:graded.length-pass-slow};
+  }
+  function rxReviewLine(r){
+    if (!r || ![r.pass,r.slow,r.miss].every(n=>Number.isSafeInteger(n)&&n>=0)) return "";
+    return '<span class="rx-review-line"><b>Reviews</b><span>'+r.pass+' passed</span><span>'+r.slow+' right but slow</span><span>'+r.miss+' missed</span></span>';
+  }
+  function rxDrillCaption(s,plan) {
+    if(!plan.drills || plan.exam || plan.tests || plan.checks || plan.fresh) return "";
+    const targets=s.drill.concat(s.steps).map(x=>x.id);
+    if(s.cur && !s.cur.done && s.cur.kind!=="warm") targets.push(s.cur.id);
+    const names=new Set();
+    for(const id of targets){
+      const g=RX_GROUP_OF[id];
+      const name=g ? rxShortTitle(g) : rxFacet(id)==="pair" ? "Both hands" : "";
+      if(name)names.add(name);
+    }
+    const caption=[...names].join(" · ");
+    return caption.length<=60 ? caption : "";
+  }
   function rxMemFinish() {
     const s = rxMem.s; if (!s) return;
     if (rxTakeOn) return;
@@ -7702,31 +7740,42 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
     rxTeacher().plan = null;
     const log = s.log.filter(x => x.kind !== "warm");
     if (!Array.isArray(state.guidedHistory)) state.guidedHistory = [];
+    const review=rxReviewBreakdown(log);
     const notesRt = log.filter(x => x.ok && rxFacet(x.id) === "note" && Number.isFinite(x.rt) && x.rt>0).map(x => x.rt);
-    state.guidedHistory.push({ date: rxMemToday(), level: state.guidedLevel || 1, notesAnswered: log.length, promptCount:log.length, cleanCount:log.filter(x=>x.ok).length, cleanNoteCount:notesRt.length, cleanPct: log.length ? Math.round(100 * log.filter(x => x.ok).length / log.length) : 0, medianSec: notesRt.length ? Number(((rxPct(notesRt, 0.5)) / 1000).toFixed(2)) : null, memory: 2 });
+    state.guidedHistory.push({ date: rxMemToday(), level: state.guidedLevel || 1, notesAnswered: log.length, promptCount:log.length, review, cleanCount:log.filter(x=>x.ok).length, cleanNoteCount:notesRt.length, cleanPct: log.length ? Math.round(100 * log.filter(x => x.ok).length / log.length) : 0, medianSec: notesRt.length ? Number(((rxPct(notesRt, 0.5)) / 1000).toFixed(2)) : null, memory: 2 });
     if (state.guidedHistory.length > 120) state.guidedHistory = state.guidedHistory.slice(-120);
     saveState(); updateHudAndStrips();
     try { rxRenderDailyChip(); } catch (_) {}
     const m = rxM(), ex = s.exam;
-    const tests = log.filter(x => x.kind === "test").length;
-    const passedTests = log.filter(x => x.kind === "test" && x.fast).length;
-    const back = [...new Set(s.results.fail.concat(s.results.slow))];
+    const missed=[...new Set(s.results.fail)];
+    const slow=[...new Set(s.results.slow)];
+    const drills=log.filter(x=>x.kind==="drill" || x.kind==="step");
     const memNow = [...new Set(s.results.pass.filter(id => rxStage(id) === 3))];
     const tiles = [];
-    if (ex) tiles.push([`${Math.round((ex.pct || 0) * 100)}%`, ex.pass ? `${rxExamName(ex.track)} passed` : rxExamName(ex.track), ex.pass ? "is-good" : "is-bad"]);
-    if (tests) tiles.push([`${passedTests}/${tests}`, "tests passed"]);
-    tiles.push([back.length, "back to learning", back.length ? "is-bad" : ""]);
-    tiles.push([s.introduced.length, "new"]);
+    if (review) {
+      tiles.push([review.pass,"passed","is-good"],[review.slow,"right but slow",review.slow?"is-slow":""],[review.miss,"missed",review.miss?"is-bad":""]);
+    }
+    if (!review && drills.length) tiles.push([drills.filter(x=>x.ok).length+"/"+drills.length,drills.length===1?"clean drill":"clean drills"]);
     { const pr = log.filter(x => x.kind === "pair"); if (pr.length) tiles.push([`${pr.filter(x => x.fast).length}/${pr.length}`, "both hands"]); }
     if (s.runSeq && s.runScore != null) tiles.push([`${s.runScore}%`, `reading run, ${Math.round(s.runGotBpm || 0)} bpm`]);
     const rows = [];
-    if (back.length) rows.push(["Back to learning", back, "slip"]);
+    if (missed.length) rows.push(["Missed",missed,"slip"]);
+    if (slow.length) rows.push(["Right but slow",slow,"learning"]);
+    const passed=[...new Set(log.filter(x=>(x.kind==="test"||x.kind==="exam") && x.fast).map(x=>x.id))].filter(id=>!memNow.includes(id));
+    if (passed.length) rows.push(["Passed",passed,"known"]);
     if (memNow.length) rows.push(["Memorized", memNow, "mem"]);
     if (s.introduced.length) rows.push(["New", s.introduced, "learning"]);
     if (s.runMiss && s.runMiss.length) rows.push(["Missed in the run", [...new Set(s.runMiss)], "slip"]);
-    let kicker = "Lesson complete", title = tests ? `${passedTests} of ${tests} passed` : s.introduced.length ? `${s.introduced.length} new` : "Done for today", sub = "";
+    const reviewed=review ? review.pass+review.slow+review.miss : 0;
+    let kicker=s.practice ? "Extra practice" : "Lesson complete";
+    let title=review ? reviewed+(reviewed===1?" review":" reviews") :
+      s.introduced.length ? s.introduced.length+(s.introduced.length===1?" new item":" new items") : "Practice complete";
+    let sub=missed.length&&slow.length ? "Missed and slow items return for practice." :
+      missed.length ? "Missed items return for practice." : slow.length ? "Slow items return for practice." : "";
     if (ex) {
       const e = rxExam(ex.track), name = ex.track === "final" ? "Final exam" : `${RX_TRACK_NAME[ex.track]} exam`;
+      kicker= Math.round((ex.pct||0)*100)+"% on the exam";
+      sub="";
       title = ex.pass ? `${name} passed` : `${name}: not yet`;
       if (ex.track === "final" && !ex.pass && (ex.pct || 0) >= RX_EXAM_PASS) sub = `The reading run needs 95% at ${RX_FINAL_BPM} bpm.`;
       else if (!ex.pass) sub = `It comes back once ${ex.miss.length === 1 ? "that item passes" : "those items pass"} the one-week test again.`;
@@ -7736,8 +7785,9 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
     certs.forEach(tr => { kicker = "Certified"; title = `${RX_TRACK_NAME[tr]}: certified`; sub = "Two cold exams a week apart, and every item held for three weeks."; });
     if (m.grad === rxMemToday() && ex && ex.track === "final" && ex.pass) { kicker = "Reflex"; title = "Program complete"; sub = "Every track certified, and the final exam passed twice, a week apart."; }
     showStageOverlay(kicker, title, sub, () => rxMemIdle(), "Practice more", () => rxMemPractice(), null,
-      rxTiles(tiles) + rxChipRows(rows));
+      (tiles.length ? rxTiles(tiles) : "") + rxChipRows(rows));
     document.getElementById("ovPrimaryBtn").textContent = "Done";
+    document.getElementById("rxSpaceHelp").textContent = "done";
   }
   function rxHasDrills() {
     const m=rxM();
@@ -7852,7 +7902,7 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
     const mins=state.dailySessionMins || 15;
     const title = new Date().toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"});
     const parts=plan.parts.map(k=>({read:"Notes",play:"Chords & scales",rhythm:"Rhythm"})[k]||RX_BLOCK_NAME[k]);
-    const caption=parts.length?parts.join(" · "):plan.exam?rxExamName(plan.exam.track):"Reading run";
+    const caption=rxDrillCaption(s,plan) || (parts.length?parts.join(" · "):plan.exam?rxExamName(plan.exam.track):"Reading run");
     const action=()=>{ markGuidedActivity();dealPrompt(); };
     showStageOverlay(title,`Today’s ${mins} minutes`,caption,action,null,null,null,
       `<div class="rx-program">${lines.map(v=>`<span>${rxEsc(v)}</span>`).join("")}</div>`);
@@ -7868,14 +7918,14 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
     const median=Number(entry.medianSec)>0?Number(entry.medianSec).toFixed(2).replace(/0$/,"")+" s":"—";
     if (!entry.memory) return `${clean} clean · ${median} median (earlier format)`;
     const exact=Number.isInteger(entry.cleanCount)?entry.cleanCount+" of ":"";
-    const accuracy=n?`${exact}${n} prompts clean (${clean})`:"No scored prompts";
+    const accuracy=n?`${exact}${n} ${n===1?"prompt":"prompts"} clean (${clean})`:"No scored prompts";
     const speed=entry.cleanNoteCount===0?"No clean notes to time":median+" median for "+(entry.cleanNoteCount==null?"":entry.cleanNoteCount+" ")+"clean "+(entry.cleanNoteCount===1?"note":"notes");
     return accuracy+" · "+speed;
   }
   function rxSessionDetails() {
     const hist=(Array.isArray(state.guidedHistory)?state.guidedHistory:[]).filter(Boolean).slice(-14).reverse();
     if (!hist.length) return "";
-    return `<details class="rx-session-detail"><summary>Last practice · ${rxEsc(hist[0].date)}</summary><p>Accuracy includes all prompts after warm-up. Speed uses only clean note responses.</p>${hist.map(e=>`<div><b>${rxEsc(e.date)}</b> ${rxEsc(rxStatText(e))}</div>`).join("")}</details>`;
+    return `<details class="rx-session-detail"><summary>Last practice · ${rxEsc(hist[0].date)}</summary><p>Accuracy covers all prompts after warm-up. Speed counts clean notes only. Reviews include checks, tests and exams.</p>${hist.map(e=>`<div><b>${rxEsc(e.date)}</b> ${rxEsc(rxStatText(e))}${rxReviewLine(e.review)}</div>`).join("")}</details>`;
   }
 
 

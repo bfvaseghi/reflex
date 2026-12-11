@@ -5463,7 +5463,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
 
   /* ---------- stay current: a restored window can hold an old copy of the page, so ask the site which build is live ---------- */
   (function rxWatchBuild() {
-    const mine = "20261211-220000";
+    const mine = "20261211-223500";
     const check = () => {
       try {
         fetch("sw.js", { cache: "no-store" }).then(r => (r.ok ? r.text() : "")).then(txt => {
@@ -12470,11 +12470,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
     return "downloaded";
   }
   function rxBackupHtml() {
-    if (!rxHasProgress()) {
-      return `<div class="rx-focus rx-move"><span class="rx-focus-k">Moving from the old address?</span>`
-        + `<span class="rx-prog-fine" style="flex-basis:100%">On the old Reflex, open Settings, More settings, Back up…, and tap Save a Backup. Then tap below and pick that file.</span>`
-        + `<button type="button" class="rx-fchip rx-actbtn" data-rx-act="restore"><b>Restore my progress</b></button></div>`;
-    }
+    if (!rxHasProgress()) return "";
     const last = rxTeacher().lastBackup || 0, days = last ? Math.floor((Date.now() - last) / 86400000) : null;
     if (days !== null && days < 7) return "";
     return `<div class="rx-focus"><span class="rx-focus-k">Backup</span><span class="rx-prog-fine">${days === null ? "Not backed up on this device yet." : `Last backup ${days} days ago.`}</span>`
@@ -12520,12 +12516,9 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
     }, true);
   }
   function rxPlanHtml() {
-    const plan = rxBlockPlan(null);
-    if (!plan.length) return "";
-    const chips = plan.map(p => `<span class="rx-fchip"><b>${rxEsc(RX_BLOCK_NAME[p.b])}</b> about ${Math.max(1, Math.round(p.sec / 60))} min</span>`);
-    if (rxKnownPositions(2).length >= 8) chips.push(`<span class="rx-fchip"><b>Reading run</b> to finish</span>`);
+    // the lesson moves from one part to the next on its own, so the start screen doesn't list the parts
     const fs = rxFeedSummary();
-    return `<div class="rx-focus"><span class="rx-focus-k">Today’s plan</span>${chips.join("")}</div>` + (fs ? `<p class="rx-prog-fine" style="margin:6px 0 0">${rxEsc(fs)}</p>` : "");
+    return fs ? `<p class="rx-prog-fine" style="margin:6px 0 0">${rxEsc(fs)}</p>` : "";
   }
   function updateHudAndStrips() {
     const sub = getEffectiveSubmode();

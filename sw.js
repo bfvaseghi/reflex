@@ -1,9 +1,9 @@
 /* Reflex offline cache. The page itself is fetched fresh whenever you are online,
    so a new version shows up right away; the saved copy is used only when offline. */
-const VERSION = "reflex-7.2-20261211-220000";
-const BUILD = "20261211-220000";
+const VERSION = "reflex-7.2-20261211-222900";
+const BUILD = "20261211-222900";
 const SAMPLES = "rx-piano-samples-v1";
-const CORE = ["./", "index.html", "vexflow-4.2.2.js", "tonal-5.0.0.min.js", "tone-14.8.49.js", "tonejs-midi-2.0.28.js", "ts-fsrs-5.4.2.js", "pitchy-4.1.0.js", "cormorant-garamond-500.woff2", "cormorant-garamond-600.woff2", "cormorant-garamond-500-italic.woff2", "instrument-sans-400.woff2", "instrument-sans-500.woff2", "instrument-sans-600.woff2"];
+const CORE = ["./", "index.html", "vexflow-4.2.2.js", "tonal-5.0.0.min.js", "tone-14.8.49.js", "tonejs-midi-2.0.28.js", "ts-fsrs-5.4.2.js", "pitchy-4.1.0.js", "cormorant-garamond-500.woff2", "cormorant-garamond-600.woff2", "cormorant-garamond-500-italic.woff2", "instrument-sans-400.woff2", "instrument-sans-500.woff2", "instrument-sans-600.woff2", "manifest.webmanifest", "apple-touch-icon.png", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(VERSION).then((c) => c.addAll(CORE)).then(() => self.skipWaiting()));

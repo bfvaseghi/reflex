@@ -5463,7 +5463,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
 
   /* ---------- stay current: a restored window can hold an old copy of the page, so ask the site which build is live ---------- */
   (function rxWatchBuild() {
-    const mine = "20261211-224000";
+    const mine = "20261211-224500";
     const check = () => {
       try {
         fetch("sw.js", { cache: "no-store" }).then(r => (r.ok ? r.text() : "")).then(txt => {
@@ -6745,7 +6745,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
     const ids = Object.keys(m.items);
     const learning = ids.filter(id => (m.items[id].stage || 1) === 1 && m.items[id].introDay !== today).length;
     const struggling = ids.filter(id => (m.items[id].fails || 0) >= 2 && (m.items[id].stage || 1) === 1).length;
-    return { learning, struggling, ok: learning <= 12 && struggling <= 4 };
+    return { learning, struggling, ok: learning <= 8 && struggling <= 3 };
   }
   function rxDueIds(now) {
     const m = rxM();
@@ -6756,7 +6756,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
     if (m.daily.date !== today) m.daily = { date: today, newCount: 0 };
     const due = rxDueIds(Date.now()).length;
     if (due > 40 || !rxLoad().ok) return 0;
-    const cap = due > 25 ? 7 : due > 12 ? 9 : 10;
+    const cap = due > 25 ? 4 : due > 12 ? 5 : 6;
     return Math.max(0, cap - m.daily.newCount);
   }
   function rxNextNew(rhythmOnly) { return rxNextNewIn(rhythmOnly ? "rhythm" : "read") || (rhythmOnly ? null : rxNextNewIn("play")); }
@@ -6764,7 +6764,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
   function rxDayCap() {
     const due = rxDueIds(Date.now()).length;
     if (due > 40 || !rxLoad().ok) return 0;
-    return due > 25 ? 7 : due > 12 ? 9 : 10;
+    return due > 25 ? 4 : due > 12 ? 5 : 6;
   }
   function rxBlockCap(block) {
     const c = rxDayCap(); if (!c) return 0;
@@ -7059,7 +7059,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
     // so the next note can neither be counted from the last one nor ruled out by a fixed rule
     const s = rxMem.s;
     if (id === s.lastId) return false;
-    if (s.recent && s.recent.includes(id) && Math.random() > 0.25) return false;
+    if (s.recent && s.recent.includes(id) && Math.random() > 0.1) return false;
     if (rxFacet(id) !== "note" || !s.lastNote) return true;
     const p = POS_BY_ID[rxKey(id)];
     return !(p && p.clef === s.lastNote.clef && Math.abs(p.d - s.lastNote.d) <= 2 && Math.random() > 0.3);
@@ -7191,7 +7191,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
     }
     if (s.phase === "new") {
       const pending = s.steps.filter(x => inB(x.id));
-      if (!timeUp && !s.practice && new Set(pending.map(x => x.id)).size < 5) { const nw = rxNextNewIn(b); if (nw) return { id: nw, kind: "study" }; }
+      if (!timeUp && !s.practice && new Set(pending.map(x => x.id)).size < 3) { const nw = rxNextNewIn(b); if (nw) return { id: nw, kind: "study" }; }
       if (pending.length) {
         pending.sort((a, c) => a.at - c.at);
         const ready = pending.filter(y => y.at <= s.n + 1 && rxNoteOk(y.id));
@@ -7225,7 +7225,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
     const cols = rxBuild(pk.id, study);
     s.cur = { pick: pk, id: pk.id, kind: pk.kind, phase: s.phase, t0: 0, dealt: performance.now(), wrong: [], done: false, midis: (cols[cols.length - 1].notes || []).map(n => n.midi) };
     s.lastId = pk.id;
-    s.recent = (s.recent || []).concat([pk.id]).slice(-3);
+    s.recent = (s.recent || []).concat([pk.id]).slice(-5);
     if (rxFacet(pk.id) === "note") s.lastNote = POS_BY_ID[rxKey(pk.id)];
     if (micActive) ignoreMicUntilTs = Math.max(ignoreMicUntilTs, performance.now() + 350);
     if (rxFacet(pk.id) === "ear" || (study && rxFacet(pk.id) === "rh")) {

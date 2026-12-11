@@ -1021,7 +1021,8 @@ body {
 .rx-cardhead { align-items: flex-end; flex-wrap: wrap; gap: 8px 28px; }
 .rx-title { font-family: var(--rx-serif); font-weight: 600; font-size: clamp(27px, 2.7vw, 42px); line-height: 1.05; letter-spacing: -0.005em; padding-bottom: 1px; }
 .rx-timer { margin-left: auto; font-family: var(--rx-serif); font-weight: 500; font-size: 25px; color: var(--rx-ink); padding: 0; font-variant-numeric: tabular-nums lining-nums; cursor: default; }
-.rx-timer small { font-family: system-ui, -apple-system, sans-serif; font-size: 11px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--rx-ink-3, #6E6A61); margin-right: 8px; vertical-align: 4px; }
+.rx-actbtn { cursor: pointer; border: 0; font: inherit; } .rx-actbtn:disabled { opacity: .6; cursor: default; } .rx-remtime { font: inherit; font-size: 14px; padding: 2px 6px; border-radius: 8px; border: 1px solid rgba(0,0,0,.15); background: transparent; color: inherit; } .rx-move { border-left: 3px solid var(--rx-ink, #191815); padding-left: 10px; }
+  .rx-timer small { font-family: system-ui, -apple-system, sans-serif; font-size: 11px; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; color: var(--rx-ink-3, #6E6A61); margin-right: 8px; vertical-align: 4px; }
 
 /* lesson steps, set like numbered marks along a line */
 #guidedStagesWrap { gap: 0; flex-wrap: nowrap; counter-reset: rxstep; padding-bottom: 6px; margin-left: auto; }
@@ -5461,7 +5462,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
 
   /* ---------- stay current: a restored window can hold an old copy of the page, so ask the site which build is live ---------- */
   (function rxWatchBuild() {
-    const mine = "20261211-210000";
+    const mine = "20261211-220000";
     const check = () => {
       try {
         fetch("sw.js", { cache: "no-store" }).then(r => (r.ok ? r.text() : "")).then(txt => {
@@ -6799,6 +6800,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
   /* ---------- labels ---------- */
   function rxLabel(id) {
     const f = rxFacet(id), key = rxKey(id);
+    if (f === "pair") { const [a, b] = key.split("+"); return `${rxLabel("note:" + a)} with ${rxLabel("note:" + b)}`; }
     if (f === "note") {
       if (key === "C4_RH") return "middle C (treble staff)";
       if (key === "C4_LH") return "middle C (bass staff)";
@@ -6849,7 +6851,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
       : f === "ks" ? "which major key?" : f === "ksm" ? "which minor key?"
       : f === "inm" ? `a ${RX_INT[key][2]} up`
       : f === "sc" ? `${(SCALE_SPECS[key] || {}).name || key} scale`
-      : f === "ear" ? "by ear" : "";
+      : f === "ear" ? "by ear" : f === "pair" ? "both hands together" : "";
     const head = c.kind === "step" ? "Again" : c.kind === "exam" ? `Exam ${s.exam.done + 1} of ${s.exam.n}` : (phase[c.phase] || "Memory");
     return ask ? `${head} · ${ask}` : `${head} · ${RX_TRACK_NAME[RX_GROUP_OF[c.id] ? RX_GROUP_OF[c.id].track : "notes"]}`;
   }
@@ -6887,6 +6889,10 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
   function rxChordNotes(c) { return c.tones.map(tp => tupleToStaveNoteItem("treble", rxNoteTuple(tp[0], tp[1], tp[2], tp[3]), null)).sort((a, b) => a.midi - b.midi); }
   function rxBuild(id, study) {
     const f = rxFacet(id), key = rxKey(id);
+    if (f === "pair") {
+      const [a, b] = key.split("+"), tp = POS_BY_ID[a], bp = POS_BY_ID[b];
+      return [{ clef: "both", duration: "w", slurFromPrev: false, chordMetaLabel: "Both hands · bottom note, then top", guidedSubCue: "Both hands together.", notes: [buildSingleNoteItem(bp, "C", false, null), buildSingleNoteItem(tp, "C", false, null)] }];
+    }
     rxMemKs = "C"; rxMemRhythm = false;
     if (f === "note") {
       const pos = POS_BY_ID[key];
@@ -7097,7 +7103,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
   /* The lesson runs in three parts, each with its share of the time: reading notes, then playing (chords from
      their symbols, scales, intervals, keys), then rhythm. A part ends when its work is done or its time is up;
      time a part leaves unused goes to the parts after it. A part with nothing to do today is skipped. */
-  function rxBlockOf(id) { const f = rxFacet(id); return f === "rh" ? "rhythm" : (f === "note" || f === "acc" || f === "rd" || f === "ksr") ? "read" : "play"; }
+  function rxBlockOf(id) { const f = rxFacet(id); return f === "rh" ? "rhythm" : (f === "note" || f === "acc" || f === "rd" || f === "ksr" || f === "pair") ? "read" : "play"; }
   function rxBlockHasWork(s, b) {
     const inB = (id) => rxBlockOf(id) === b;
     if (s) {
@@ -7164,6 +7170,10 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
       }
       return null;
     }
+    // now and then, two known notes at once, one in each hand, read as a pair on the grand staff
+    if (b === "read" && !timeUp && !s.practice && s.n - (s.lastPairN == null ? -99 : s.lastPairN) >= 4 && Math.random() < 0.3 && rxBlockHasWork(s, "read")) {
+      const pid = rxPairPick(s); if (pid) { s.lastPairN = s.n; return { id: pid, kind: "pair" }; }
+    }
     const stepDue = s.steps.filter(x => inB(x.id) && x.at <= s.n && rxNoteOk(x.id));
     if (stepDue.length && s.phase !== "tests") { const x = stepDue[Math.floor(Math.random() * stepDue.length)]; return { id: x.id, kind: "step", step: x }; }
     if (s.phase === "tests") { if (!timeUp && s.tests.some(inB)) return { id: rxTakeFromIn(s.tests, inB), kind: "test" }; s.phase = "checks"; }
@@ -7190,6 +7200,17 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
         if (x) return { id: x.id, kind: "step", step: x };
         return { id: pending[0].id, kind: "step", step: pending[0] };
       }
+    }
+    return null;
+  }
+
+  function rxPairPick(s) {
+    const tre = rxKnownPositions(2, p => p.clef === "treble" && !p.extra), bas = rxKnownPositions(2, p => p.clef === "bass" && !p.extra);
+    if (tre.length < 2 || bas.length < 2) return null;
+    for (let k = 0; k < 12; k++) {
+      const t = tre[Math.floor(Math.random() * tre.length)], b = bas[Math.floor(Math.random() * bas.length)];
+      const id = `pair:${t.id}+${b.id}`;
+      if (t.naturalMidi > b.naturalMidi + 2 && id !== s.lastId) return id;
     }
     return null;
   }
@@ -7315,6 +7336,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
       }
       if (!ex.queue.length && ex.track !== "final") rxExamClose(ex, null);
     }
+    if (c.kind === "pair") msg = fast ? `Both hands, ${sec} s.` : ok ? `Both hands, ${sec} s. Read the bottom note, then the top.` : `That was ${rxLabel(c.id)}.`;
     if (f === "rh" && c.kind !== "test" && c.kind !== "exam" && gradeMsg) msg = gradeMsg;
     if (c.kind !== "warm" && ok) rxMemRecordRt(c.id, c.midis, rt);
     saveState();
@@ -7626,6 +7648,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
     if (tests) tiles.push([`${passedTests}/${tests}`, "tests passed"]);
     tiles.push([back.length, "back to learning", back.length ? "is-bad" : ""]);
     tiles.push([s.introduced.length, "new"]);
+    { const pr = log.filter(x => x.kind === "pair"); if (pr.length) tiles.push([`${pr.filter(x => x.fast).length}/${pr.length}`, "both hands"]); }
     if (s.runSeq && s.runScore != null) tiles.push([`${s.runScore}%`, `reading run, ${Math.round(s.runGotBpm || 0)} bpm`]);
     const rows = [];
     if (back.length) rows.push(["Back to learning", back, "slip"]);
@@ -7725,7 +7748,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
     const mins = state.dailySessionMins || 15;
     showStageOverlay(new Date().toLocaleDateString(undefined, { weekday: "long" }), `Today’s ${mins} minutes`, m.grad ? "Program complete. The reviews keep it that way." : rxStreakLine(),
       () => { markGuidedActivity(); dealPrompt(); }, null, null, null,
-      rxTiles(tiles) + rxPlanHtml() + rxFocusHtml() + rxTrackBars());
+      rxTiles(tiles) + rxBackupHtml() + rxPlanHtml() + rxFocusHtml() + rxReminderHtml() + rxTrackBars());
     document.getElementById("ovPrimaryBtn").textContent = "Start";
   }
 
@@ -12426,6 +12449,75 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
     if (sec >= 60) parts.push(`${Math.round(sec / 60)} min played this week`);
     return parts.join(" · ");
   }
+/* ---------- keeping progress safe, moving it over, and a daily reminder ---------- */
+  function rxHasProgress() { return Object.keys(rxM().items || {}).length > 0; }
+  async function rxSaveBackup() {
+    const json = JSON.stringify(state, null, 1), name = `reflex-progress-${formatLocalISODate(new Date())}.json`;
+    const t = rxTeacher();
+    // on a phone the share sheet can save the file straight to iCloud Drive or Files
+    try {
+      if (navigator.canShare && typeof File === "function") {
+        const f = new File([json], name, { type: "application/json" });
+        if (navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: "Reflex backup" }); t.lastBackup = Date.now(); saveState(); return "shared"; }
+      }
+    } catch (e) { if (e && e.name === "AbortError") return "cancelled"; }
+    const url = URL.createObjectURL(new Blob([json], { type: "application/json" }));
+    const a = document.createElement("a"); a.href = url; a.download = name;
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+    t.lastBackup = Date.now(); saveState();
+    return "downloaded";
+  }
+  function rxBackupHtml() {
+    if (!rxHasProgress()) {
+      return `<div class="rx-focus rx-move"><span class="rx-focus-k">Moving from the old address?</span>`
+        + `<span class="rx-prog-fine" style="flex-basis:100%">On the old Reflex, open Settings, More settings, Back up…, and tap Save a Backup. Then tap below and pick that file.</span>`
+        + `<button type="button" class="rx-fchip rx-actbtn" data-rx-act="restore"><b>Restore my progress</b></button></div>`;
+    }
+    const last = rxTeacher().lastBackup || 0, days = last ? Math.floor((Date.now() - last) / 86400000) : null;
+    if (days !== null && days < 7) return "";
+    return `<div class="rx-focus"><span class="rx-focus-k">Backup</span><span class="rx-prog-fine">${days === null ? "Not backed up on this device yet." : `Last backup ${days} days ago.`}</span>`
+      + `<button type="button" class="rx-fchip rx-actbtn" data-rx-act="backup"><b>Back up now</b></button></div>`;
+  }
+  function rxReminderHtml() {
+    if (rxTeacher().reminderTime) return "";
+    return `<div class="rx-focus"><span class="rx-focus-k">Daily reminder</span><input type="time" class="rx-remtime" value="19:30" data-rx-time="1" aria-label="Reminder time">`
+      + `<button type="button" class="rx-fchip rx-actbtn" data-rx-act="remind"><b>Add to my calendar</b></button></div>`;
+  }
+  function rxAddReminder(hhmm) {
+    const [h, mi] = String(hhmm || "19:30").split(":").map(Number);
+    const d = new Date(); d.setHours(h || 19, mi || 0, 0, 0);
+    if (d.getTime() < Date.now()) d.setDate(d.getDate() + 1);
+    const p = (n) => String(n).padStart(2, "0");
+    const loc = (x) => `${x.getFullYear()}${p(x.getMonth() + 1)}${p(x.getDate())}T${p(x.getHours())}${p(x.getMinutes())}00`;
+    const end = new Date(d.getTime() + ((state.dailySessionMins || 15) * 60000));
+    const utc = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d+Z$/, "Z");
+    const ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Reflex//Practice reminder//EN", "BEGIN:VEVENT",
+      `UID:reflex-practice-${Date.now()}@reflex`, `DTSTAMP:${utc}`, `DTSTART:${loc(d)}`, `DTEND:${loc(end)}`, "RRULE:FREQ=DAILY",
+      "SUMMARY:Reflex: today’s piano lesson", `URL:${location.origin}${location.pathname}`, `DESCRIPTION:${location.origin}${location.pathname}`,
+      "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:Reflex: today’s piano lesson", "TRIGGER:PT0M", "END:VALARM",
+      "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+    const url = URL.createObjectURL(new Blob([ics], { type: "text/calendar" }));
+    const a = document.createElement("a"); a.href = url; a.download = "reflex-reminder.ics";
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 4000);
+    rxTeacher().reminderTime = `${p(h || 19)}:${p(mi || 0)}`; saveState();
+  }
+  function rxBindActions() {
+    if (window.__rxActBound) return;
+    window.__rxActBound = true;
+    // ask the browser to keep Reflex's storage, so a phone doesn't clear it to save space
+    try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {}); } catch (_) {}
+    document.addEventListener("click", async (e) => {
+      const b = e.target && e.target.closest ? e.target.closest("[data-rx-act]") : null;
+      if (!b) { if (e.target && e.target.closest && e.target.closest("[data-rx-time]")) e.stopPropagation(); return; }
+      e.preventDefault(); e.stopPropagation();
+      const act = b.getAttribute("data-rx-act");
+      if (act === "restore") { const inp = document.getElementById("importProgressInput"); if (inp) inp.click(); }
+      else if (act === "backup") { const r = await rxSaveBackup(); if (r !== "cancelled") { b.innerHTML = "<b>Saved</b>"; b.disabled = true; } }
+      else if (act === "remind") { const inp = document.querySelector("[data-rx-time]"); rxAddReminder(inp ? inp.value : "19:30"); b.innerHTML = "<b>Sent to your calendar</b>"; b.disabled = true; }
+    }, true);
+  }
   function rxPlanHtml() {
     const plan = rxBlockPlan(null);
     if (!plan.length) return "";
@@ -13084,18 +13176,12 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
       location.reload();
     });
 
-    document.getElementById("exportProgressBtn").addEventListener("click", () => {
-      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `reflex-progress-${formatLocalISODate(new Date())}.json`;
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 1200);
-      showUpgradeNotice("ok", "Saved a backup file to your Downloads folder.");
+    document.getElementById("exportProgressBtn").addEventListener("click", async () => {
+      const r = await rxSaveBackup();
+      if (r === "downloaded") showUpgradeNotice("ok", "Saved a backup file to your Downloads folder.");
+      else if (r === "shared") showUpgradeNotice("ok", "Backup saved.");
     });
+    rxBindActions();
 
     document.getElementById("importProgressInput").addEventListener("change", (e) => {
       const file = e.target.files && e.target.files[0];
@@ -13112,6 +13198,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
           loadState();
           dealPrompt();
           showUpgradeNotice("ok", "Progress restored from the backup.");
+          setTimeout(() => location.reload(), 800);
         } catch (_) {
           showUpgradeNotice("err", "Reflex could not read that file.");
         }

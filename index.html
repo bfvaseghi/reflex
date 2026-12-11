@@ -5463,7 +5463,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
 
   /* ---------- stay current: a restored window can hold an old copy of the page, so ask the site which build is live ---------- */
   (function rxWatchBuild() {
-    const mine = "20261211-223500";
+    const mine = "20261211-224000";
     const check = () => {
       try {
         fetch("sw.js", { cache: "no-store" }).then(r => (r.ok ? r.text() : "")).then(txt => {
@@ -7749,7 +7749,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
     const mins = state.dailySessionMins || 15;
     showStageOverlay(new Date().toLocaleDateString(undefined, { weekday: "long" }), `Today’s ${mins} minutes`, m.grad ? "Program complete. The reviews keep it that way." : rxStreakLine(),
       () => { markGuidedActivity(); dealPrompt(); }, null, null, null,
-      rxTiles(tiles) + rxBackupHtml() + rxPlanHtml() + rxFocusHtml() + rxReminderHtml() + rxTrackBars());
+      rxTiles(tiles) + rxBackupHtml() + rxPlanHtml() + rxReminderHtml() + rxTrackBars());
     document.getElementById("ovPrimaryBtn").textContent = "Start";
   }
 

@@ -18,7 +18,7 @@
        Remove any stored copy so it can never shadow the published version. -->
   <script>
     (function () {
-      window.REFLEX_BASE_BUILD = "7.0";
+      window.REFLEX_BASE_BUILD = "7.3";
       try { indexedDB.deleteDatabase("ReflexDynamicDockDB"); } catch (_) {}
       try { localStorage.removeItem("reflex_remote_upgrade_url"); } catch (_) {}
     })();
@@ -1253,6 +1253,73 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
 .rx-console:has(#rxMicUndoBtn:not(.hidden)) #pulseBtn { display: none; }
 @media (max-width: 640px) { .rx-console:has(#rxMicUndoBtn:not(.hidden)) #focusBtn { display: none; } }
 @media (min-width: 1000px) { .rx-ledge-tools { flex-shrink: 0; } .rx-console .rx-verdict { min-width: 0; flex: 1 1 auto; } }
+
+/* Daily. Fit the program above the piano controls, including narrow windows. */
+#subDaily.calm-subbar.rx-row{margin-inline:0;min-inline-size:0;max-inline-size:100%;padding-inline-end:0;overflow-x:auto;mask-image:none;-webkit-mask-image:none;overscroll-behavior-inline:contain}
+#subDaily>#guidedStagesWrap:empty,#subDaily>div:first-child:not(:has(button:not(.hidden):not([style*="display: none"]))){display:none}
+#subDaily #dailyProgressChip:has(.rx-chip-empty){display:none}
+#stageOverlay{justify-content:flex-start;gap:clamp(6px,1.05vh,14px);padding:clamp(12px,2.7vh,28px) clamp(16px,3vw,36px) max(9px,env(safe-area-inset-bottom));scroll-padding-bottom:80px;overscroll-behavior:contain}
+#stageOverlay>*{flex-shrink:0;min-width:0;max-width:100%}
+#stageOverlay #ovKicker{margin-top:auto;font-size:13px;font-weight:600;letter-spacing:.11em;text-transform:uppercase;color:#73603c}
+#stageOverlay #ovKicker::before,#stageOverlay #ovKicker::after{content:"";display:inline-block;vertical-align:middle;width:clamp(20px,5vw,48px);height:1px;background:#bca77f;margin:0 12px}
+#stageOverlay .rx-ov-sub:empty{display:none}
+#stageOverlay .rx-ov-actions{position:sticky;bottom:0;margin:6px 0 auto;padding:8px 0;z-index:3;background:var(--rx-paper);box-shadow:0 -9px 15px var(--rx-paper);min-width:55%;max-width:100%;border-radius:14px}
+#stageOverlay .rx-ov-title{font-size:clamp(35px,5.2vw,64px);text-wrap:balance;line-height:1.06;letter-spacing:-.022em}
+#stageOverlay.rx-today{background:radial-gradient(ellipse 68% 92% at 50% 45%,#fffcf5 3%,#f7f2e6 69%,#f0e7d4 130%);gap:12px}
+#stageOverlay.rx-today .rx-ov-sub{font-size:clamp(18px,2.4vw,27px);max-width:34ch;line-height:1.25;text-wrap:balance}
+#stageOverlay.rx-today .rx-ov-actions{background:transparent;box-shadow:none}
+#stageOverlay.rx-today #ovPrimaryBtn{width:clamp(180px,29vw,250px);justify-content:center;background:#1b493e;border-radius:12px;height:51px;font-size:17px;gap:15px;box-shadow:0 3px 5px #12332812}
+#stageOverlay.rx-today #ovPrimaryBtn:hover{background:#143a31}
+#stageOverlay .rx-program{width:fit-content;margin:6px auto 0;padding-top:16px;border-top:1px solid #d4c5a7;display:flex;flex-wrap:wrap;justify-content:center;gap:6px 0;color:#514b40;line-height:1.4;font-size:15px;font-variant-numeric:tabular-nums}
+.rx-program span{padding:0 13px}
+.rx-program span+span{border-left:1px solid #cabb9d}
+.rx-program:empty{display:none!important}
+body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidden)) #hearBtn,body:has(#stageOverlay:not(.hidden)) #pulseBtn{display:none}
+.rx-session-detail{margin:6px 0 18px;padding:14px 0;border-block:1px solid #d8cebb;font-size:14px;line-height:1.55;color:#4e493f;overflow-wrap:anywhere}
+.rx-session-detail summary{cursor:pointer;font-weight:600;color:#25241f}
+.rx-session-detail p{margin:10px 0}
+.rx-session-detail>div{padding:6px 0}
+.rx-cert-row .rx-cert-bar{display:flex;flex-direction:column;gap:5px;min-width:0}
+.rx-cert-row .rx-cert-bar small{text-align:left;white-space:normal;line-height:1.4}
+.rx-bar small{white-space:normal;line-height:1.34}
+#rxSchedule{margin:12px 0 0;border-top:1px solid var(--rx-line);padding:11px 0 4px}
+#rxSchedule>div{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:8px}
+#rxSchedule :is(button,input){min-height:42px;font-size:14px}
+#rxSchedule button{padding:0 12px;border-radius:9px;background:#1b493e;color:white}
+#optionsPanel .rx-set-help{line-height:1.4}
+#optionsPanel{overscroll-behavior:contain}
+.rx-btn-primary:focus-visible,.quiet-btn:focus-visible,#rxSchedule button:focus-visible{outline:3px solid #ae7a30;outline-offset:2px}
+@media(max-width:900px){
+  #subDaily.calm-subbar.rx-row{gap:5px;padding-left:8px;justify-content:flex-start!important}
+  #subDaily>div:last-child{padding-right:3px}
+  #dailyProgressChip{font-size:13px;white-space:normal;text-align:left}
+  #dailyProgressChip svg{display:none}
+  #dailyMinsSelect{margin:0}
+  .rx-console .rx-ledge-tools button[data-kbd]::after{display:none}
+  #focusBtn{width:42px;min-width:42px;justify-content:center}
+  .rx-console .rx-ledge-tools{gap:5px}
+}
+@media(max-width:640px){
+  #stageOverlay,#stageOverlay.rx-today{gap:7px;padding-inline:12px;padding-top:14px}
+  #stageOverlay #ovKicker{font-size:11.5px}
+  #stageOverlay .rx-program{margin-top:3px;padding-top:10px;font-size:14px}
+  #stageOverlay .rx-program span{padding:0 8px}
+  #stageOverlay.rx-today #ovPrimaryBtn{width:min(228px,90%)}
+  #stageOverlay.rx-today .rx-ov-sub{max-width:32ch}
+  #stageOverlay.rx-today .rx-ov-title{font-size:clamp(31px,9.7vw,43px)}
+  #stageOverlay .rx-tiles{flex-wrap:wrap}
+  #stageOverlay .rx-tiles .rx-tile{flex-basis:28%}
+  .rx-console .rx-verdict{min-height:32px;font-size:17px}
+}
+@media(max-height:560px){
+  #stageOverlay,#stageOverlay.rx-today{padding-top:9px;gap:3px}
+  #stageOverlay .rx-ov-title,#stageOverlay.rx-today .rx-ov-title{font-size:30px}
+  #stageOverlay.rx-today .rx-ov-actions{background:#f9f5ec;box-shadow:0 -5px 8px #f9f5ec;margin-top:3px}
+  #stageOverlay.rx-today #ovPrimaryBtn{height:44px}
+  #stageOverlay .rx-program{margin-top:0;padding-top:4px}
+  #stageOverlay .rx-ov-sub{font-size:17px}
+  .rx-console .rx-verdict{min-height:0;font-size:16px}
+}
   </style>
 </head>
 <body style="overscroll-behavior: none auto;">
@@ -1382,7 +1449,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
               <div class="rx-set-row">
                 <div>
                   <div class="rx-set-name">Back up progress</div>
-                  <div class="rx-set-help">Save or restore your practice history</div>
+                  <div id="rxLastCopy" class="rx-set-help">Save or restore your practice history</div>
                 </div>
                 <button id="dockAppBtn" type="button" class="urtext-pill">
                   <span id="dockAppLabel">Back up…</span>
@@ -1396,13 +1463,14 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
             </div>
           </details>
 
+          <div id="rxSchedule"></div>
           <div class="rx-set-foot">
-            <span><kbd>Space</kbd> hint</span>
+            <span><kbd>Space</kbd> <span id="rxSpaceHelp">hint</span></span>
             <span><kbd>P</kbd> listen</span>
             <span><kbd>M</kbd> mic</span>
             <span><kbd>R</kbd> repeat</span>
             <span><kbd>F</kbd> focus</span>
-            <span class="rx-set-ver">Reflex <span id="rxVersionTag">7.0</span></span>
+            <span class="rx-set-ver">Reflex <span id="rxVersionTag">7.3</span></span>
           </div>
         </div>
       </div>
@@ -1920,7 +1988,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
 (() => {
   "use strict";
 
-  const APP_BUILD_VERSION = "7.0";
+  const APP_BUILD_VERSION = "7.3";
   const MY_BOOT_GEN = (window.__REFLEX_GEN__ = (window.__REFLEX_GEN__ || 0) + 1);
 
   /* =====================================================================
@@ -5463,7 +5531,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
 
   /* ---------- stay current: a restored window can hold an old copy of the page, so ask the site which build is live ---------- */
   (function rxWatchBuild() {
-    const mine = "20261211-224500";
+    const mine = "20261211-231100";
     const check = () => {
       try {
         fetch("sw.js", { cache: "no-store" }).then(r => (r.ok ? r.text() : "")).then(txt => {
@@ -6772,7 +6840,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
     return block === "read" ? r : block === "play" ? p : Math.max(1, c - r - p);
   }
   function rxNextNewIn(block, peek) {
-    rxAllowance(); // starts a new day's count when the date has changed
+    if (!rxAllowance()) return null; // The same total cap for previews and lessons.
     const m = rxM(), by = (m.daily && m.daily.byBlock) || {};
     if ((by[block] || 0) >= rxBlockCap(block)) return null;
     const s = rxMem.s, perTrack = {};
@@ -6781,7 +6849,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
     rxFocusGroups().forEach((g, order) => {
       const ids = g.items.filter(x => !rxSt(x) && rxBlockOf(x) === block);
       // within a group the order is random, so the day's new items can't be predicted from yesterday's
-      if (ids.length) cands.push({ g, order, id: ids[Math.floor(Math.random() * ids.length)] });
+      if (ids.length) cands.push({ g, order, id: peek ? ids[0] : ids[Math.floor(Math.random() * ids.length)] });
     });
     if (!cands.length) return null;
     if (peek) return cands[0].id;
@@ -7049,7 +7117,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
       s.drill = Object.keys(m.items).filter(id => (m.items[id].stage || 1) === 1 && rxFacet(id) !== "rh").map(id => ({ id, run: 0, reps: 0 }));
     }
     // items still shaky from earlier days get drilled even when not due
-    Object.keys(m.items).forEach(id => { const st = m.items[id]; if (!isRh(id) && (st.stage || 1) === 1 && (st.fails || 0) >= 1 && !(st.due && st.due <= now)) rxMem.s.drill.push({ id, run: 0, reps: 0 }); });
+    if (!practiceOnly) Object.keys(m.items).forEach(id => { const st = m.items[id]; if (!isRh(id) && (st.stage || 1) === 1 && (st.fails || 0) >= 1 && !(st.due && st.due <= now)) rxMem.s.drill.push({ id, run: 0, reps: 0 }); });
     rxMemKs = "C"; rxMemRhythm = false;
   }
   function rxMemSessionSec() { return guidedStageSec.reduce((a, b) => a + (b || 0), 0); }
@@ -7634,8 +7702,8 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
     rxTeacher().plan = null;
     const log = s.log.filter(x => x.kind !== "warm");
     if (!Array.isArray(state.guidedHistory)) state.guidedHistory = [];
-    const notesRt = log.filter(x => x.ok && rxFacet(x.id) === "note").map(x => x.rt);
-    state.guidedHistory.push({ date: rxMemToday(), level: state.guidedLevel || 1, notesAnswered: log.length, cleanPct: log.length ? Math.round(100 * log.filter(x => x.ok).length / log.length) : 0, medianSec: notesRt.length ? Number(((rxPct(notesRt, 0.5)) / 1000).toFixed(2)) : null, memory: 2 });
+    const notesRt = log.filter(x => x.ok && rxFacet(x.id) === "note" && Number.isFinite(x.rt) && x.rt>0).map(x => x.rt);
+    state.guidedHistory.push({ date: rxMemToday(), level: state.guidedLevel || 1, notesAnswered: log.length, promptCount:log.length, cleanCount:log.filter(x=>x.ok).length, cleanNoteCount:notesRt.length, cleanPct: log.length ? Math.round(100 * log.filter(x => x.ok).length / log.length) : 0, medianSec: notesRt.length ? Number(((rxPct(notesRt, 0.5)) / 1000).toFixed(2)) : null, memory: 2 });
     if (state.guidedHistory.length > 120) state.guidedHistory = state.guidedHistory.slice(-120);
     saveState(); updateHudAndStrips();
     try { rxRenderDailyChip(); } catch (_) {}
@@ -7671,7 +7739,15 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
       rxTiles(tiles) + rxChipRows(rows));
     document.getElementById("ovPrimaryBtn").textContent = "Done";
   }
+  function rxHasDrills() {
+    const m=rxM();
+    return Object.keys(m.items).some(id => (m.items[id].stage || 1) === 1 && rxFacet(id) !== "rh");
+  }
   function rxMemPractice() {
+    if (!rxHasDrills()) {
+      document.querySelector('#modeNav [data-mode="notes"]').click();
+      return;
+    }
     rxResetLesson(state.guidedLevel);
     rxMemReset(true);
     dealPrompt();
@@ -7680,9 +7756,10 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
     const m = rxM(), now = Date.now();
     const next = Object.values(m.items).map(st => st.due || Infinity).filter(d => d > now).sort((a, b) => a - b)[0];
     const when = next && next < Infinity ? new Date(next).toLocaleString(undefined, { weekday: "long", hour: "numeric", minute: "2-digit" }) : "";
-    showStageOverlay("That's today", "Done for today", when ? `Next test: ${when}.` : "",
-      () => rxMemPractice(), null, null, null, rxTrackBars());
-    document.getElementById("ovPrimaryBtn").textContent = "Practice anyway";
+    showStageOverlay("Daily practice","Done for today",when?"Next review · "+when:"No more reviews due.",
+      () => rxMemPractice(),null,null,null,null);
+    document.getElementById("ovPrimaryBtn").textContent=rxHasDrills()?"Practice anyway":"Practice notes";
+    document.getElementById("rxSpaceHelp").textContent="practice";
   }
 
   /* ---------- small pieces the screens share ---------- */
@@ -7698,16 +7775,17 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
     const m = rxM(), items = rxTrackItems(tr), tot = items.length;
     const mem = items.filter(id => rxStage(id) >= 3).length, met = items.filter(id => rxStage(id) >= 1).length;
     const e = rxExam(tr), open = rxTrackOpen(tr);
-    let label = open ? `${mem} of ${tot}` : "later";
+    const learning=met-mem;
+    let label=open ? `${mem} memorized · ${learning} learning · ${tot} total` : "later";
     if (m.cert[tr]) label = "certified";
     else if (e.passes.length >= 2) label = "holding 3 weeks";
     else if (e.passes.length === 1) label = rxExamWaitDays(tr) ? `exam 2 in ${rxExamWaitDays(tr)} d` : "exam 2 ready";
     else if (open && mem === tot) label = "exam ready";
-    return { tot, mem, met, open, label, cert: !!m.cert[tr] };
+    return { tot, mem, met, learning, open, label, cert: !!m.cert[tr] };
   }
   function rxBarFill(t) {
-    const a = Math.round(100 * t.mem / t.tot), b = Math.round(100 * (t.met - t.mem) / t.tot);
-    return `<i><em class="a" style="width:${a}%"></em><em class="b" style="width:${b}%"></em></i>`;
+    const a=Math.round(100*t.mem/(t.tot||1)), b=Math.min(100-a,Math.round(100*(t.met-t.mem)/(t.tot||1)));
+    return `<i role="img" aria-label="${t.mem} memorized, ${t.met-t.mem} learning, ${t.tot} total"><em class="a" style="width:${a}%"></em><em class="b" style="width:${b}%"></em></i>`;
   }
   function rxTrackBars() {
     return `<div class="rx-bars">${RX_TRACKS.map(tr => {
@@ -7735,23 +7813,71 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
   }
 
   /* ---------- the start screen ---------- */
+  // Read the live lesson queues. Previews never advance or shuffle the lesson.
+  function rxDailySummary(s) {
+    const outstanding = new Set(["tests","checks","rhythm"].flatMap(k=>s[k]));
+    const current = s.cur && !s.cur.done && s.cur.kind !== "warm" ? s.cur : null;
+    if (current && ["check","test"].includes(current.kind)) outstanding.add(current.id);
+    const tests = [...outstanding].filter(id=>rxStage(id)>=2).length;
+    const checks = outstanding.size-tests;
+    const exam = s.exam && !s.exam.closed && (s.exam.queue.length || current?.kind==="exam") ? s.exam : null;
+    const drills = new Set(s.drill.concat(s.steps).map(x=>x.id));
+    if (current && !["exam","check","test"].includes(current.kind)) drills.add(current.id);
+    const allowance = s.practice ? 0 : rxAllowance();
+    const groups = rxFocusGroups();
+    const used = rxM().daily.byBlock || {};
+    const room = !allowance ? 0 : RX_BLOCKS.reduce((n,b)=>{
+      const free=Math.max(0,rxBlockCap(b)-(used[b]||0));
+      if (!free || !rxNextNewIn(b,true)) return n;
+      const ids = new Set(groups.flatMap(g=>g.items.filter(id=>!rxSt(id)&&rxBlockOf(id)===b)));
+      return n + Math.min(free,ids.size);
+    },0);
+    const fresh = Math.min(allowance,room);
+    const parts = RX_BLOCKS.filter(b => rxBlockHasWork(s,b) || (current && rxBlockOf(current.id)===b));
+    const available = !!(exam || current || outstanding.size || drills.size || fresh || (!s.practice && parts.length) || (s.runSeq&&!s.runRead));
+    return {tests,checks,fresh,exam,drills:drills.size,parts,available};
+  }
   function rxMemShowToday() {
     if (activeMode !== "daily" || overlayState) return;
-    const m = rxM(), now = Date.now();
-    const ex = rxExamToday();
-    const inExam = ex && ex !== "final" ? new Set(rxTrackItems(ex)) : new Set();
-    const due = rxDueIds(now).filter(id => !inExam.has(id));
-    const tests = due.filter(id => (m.items[id].stage || 1) >= 2).length, checks = due.length - tests;
-    const tiles = [];
-    if (ex) tiles.push([ex === "final" ? RX_FINAL_N : rxTrackItems(ex).length, rxExamName(ex), "is-exam"]);
-    const avail = rxFocusGroups().reduce((a, g) => a + g.items.filter(id => !rxSt(id)).length, 0);
-    tiles.push([tests, tests === 1 ? "test" : "tests"], [checks, checks === 1 ? "check" : "checks"], [Math.min(rxAllowance(), avail), "new"]);
-    const mins = state.dailySessionMins || 15;
-    showStageOverlay(new Date().toLocaleDateString(undefined, { weekday: "long" }), `Today’s ${mins} minutes`, m.grad ? "Program complete. The reviews keep it that way." : rxStreakLine(),
-      () => { markGuidedActivity(); dealPrompt(); }, null, null, null,
-      rxTiles(tiles) + rxBackupHtml() + rxPlanHtml() + rxReminderHtml() + rxTrackBars());
-    document.getElementById("ovPrimaryBtn").textContent = "Start";
+    if (!rxMem.s || rxMem.s.date !== rxMemToday()) rxMemReset();
+    const s=rxMem.s;
+    const plan=rxDailySummary(s);
+    if (!plan.available) { rxMemIdle(); return; }
+    const lines=[];
+    if (plan.exam && plan.parts.length) lines.push(rxExamName(plan.exam.track));
+    if (plan.tests) lines.push(plan.tests+(plan.tests===1?" test":" tests"));
+    if (plan.checks) lines.push(plan.checks+(plan.checks===1?" check":" checks"));
+    if (plan.drills) lines.push(plan.drills+(plan.drills===1?" drill":" drills"));
+    if (plan.fresh) lines.push("Up to "+plan.fresh+(plan.fresh===1?" new item":" new items"));
+    const mins=state.dailySessionMins || 15;
+    const title = new Date().toLocaleDateString(undefined,{weekday:"long",month:"short",day:"numeric"});
+    const parts=plan.parts.map(k=>({read:"Notes",play:"Chords & scales",rhythm:"Rhythm"})[k]||RX_BLOCK_NAME[k]);
+    const caption=parts.length?parts.join(" · "):plan.exam?rxExamName(plan.exam.track):"Reading run";
+    const action=()=>{ markGuidedActivity();dealPrompt(); };
+    showStageOverlay(title,`Today’s ${mins} minutes`,caption,action,null,null,null,
+      `<div class="rx-program">${lines.map(v=>`<span>${rxEsc(v)}</span>`).join("")}</div>`);
+    const ov = document.getElementById("stageOverlay");
+    ov.classList.add("rx-today");
+    document.getElementById("ovPrimaryBtn").textContent=s.n>0?"Continue":"Start";
+    document.getElementById("rxSpaceHelp").textContent=s.n>0?"continue":"start";
   }
+  function rxStatText(entry) {
+    if (!entry) return "";
+    const n=Number(entry.promptCount??entry.notesAnswered);
+    const clean=Number.isFinite(+entry.cleanPct)?Math.round(+entry.cleanPct)+"%":"—";
+    const median=Number(entry.medianSec)>0?Number(entry.medianSec).toFixed(2).replace(/0$/,"")+" s":"—";
+    if (!entry.memory) return `${clean} clean · ${median} median (earlier format)`;
+    const exact=Number.isInteger(entry.cleanCount)?entry.cleanCount+" of ":"";
+    const accuracy=n?`${exact}${n} prompts clean (${clean})`:"No scored prompts";
+    const speed=entry.cleanNoteCount===0?"No clean notes to time":median+" median for "+(entry.cleanNoteCount==null?"":entry.cleanNoteCount+" ")+"clean "+(entry.cleanNoteCount===1?"note":"notes");
+    return accuracy+" · "+speed;
+  }
+  function rxSessionDetails() {
+    const hist=(Array.isArray(state.guidedHistory)?state.guidedHistory:[]).filter(Boolean).slice(-14).reverse();
+    if (!hist.length) return "";
+    return `<details class="rx-session-detail"><summary>Last practice · ${rxEsc(hist[0].date)}</summary><p>Accuracy includes all prompts after warm-up. Speed uses only clean note responses.</p>${hist.map(e=>`<div><b>${rxEsc(e.date)}</b> ${rxEsc(rxStatText(e))}</div>`).join("")}</details>`;
+  }
+
 
   /* ---------- the progress page ---------- */
   function rxStaffMapSvg() {
@@ -7790,7 +7916,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
     const rows = RX_TRACKS.map(tr => {
       const t = rxTrackState(tr), e = rxExam(tr), items = rxTrackItems(tr);
       const held = items.filter(id => rxPeak(id) >= 4).length;
-      return `<div class="rx-cert-row${t.open ? "" : " is-locked"}"><b>${rxEsc(RX_TRACK_NAME[tr])}</b><span class="rx-cert-bar">${rxBarFill(t)}<small>${t.mem}/${t.tot}</small></span>`
+      return `<div class="rx-cert-row${t.open ? "" : " is-locked"}"><b>${rxEsc(RX_TRACK_NAME[tr])}</b><span class="rx-cert-bar">${rxBarFill(t)}<small>${t.mem} memorized · ${t.learning} learning · ${t.tot} total</small></span>`
         + `<span class="rx-steps">${pill(e.passes[0], e.passes[0] ? `Exam ${fmt(e.passes[0])}` : "Exam 1", "Every item, cold: 95% right and fast")}${pill(e.passes[1], e.passes[1] ? `Exam ${fmt(e.passes[1])}` : "Exam 2", "The same exam, at least a week later")}${pill(held === items.length, `3 weeks ${held}/${items.length}`, "Items that have passed a three-week test")}${pill(m.cert[tr], m.cert[tr] ? `Certified ${fmt(m.cert[tr])}` : "Certified")}</span></div>`;
     }).join("");
     const f = rxExam("final");
@@ -7813,8 +7939,8 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
       return `<details class="rx-mem-track"${slots.includes(tr) ? " open" : ""}><summary>${rxEsc(RX_TRACK_NAME[tr])} <small>${rxEsc(rxTrackState(tr).label)}</small></summary>${body}</details>`;
     }).join("");
     const fl = (b) => (rxFloor(b) / 1000).toFixed(2);
-    box.innerHTML = `${rxCertTable()}
-      <div class="rx-mem-key"><span class="rx-mem-chip rx-tier-new">not met</span><span class="rx-mem-chip rx-tier-learning">learning</span><span class="rx-mem-chip rx-tier-known">passed next day</span><span class="rx-mem-chip rx-tier-mem">memorized</span><span class="rx-prog-fine">Your baseline: ${fl("lo")} s low notes, ${fl("mid")} s middle, ${fl("hi")} s high, ${fl("multi")} s chords</span></div>
+    box.innerHTML = `${rxSessionDetails()}${rxPlanHtml()}${rxCertTable()}
+      <div class="rx-mem-key"><span class="rx-mem-chip rx-tier-new">new</span><span class="rx-mem-chip rx-tier-learning">learning</span><span class="rx-mem-chip rx-tier-known">passed next day</span><span class="rx-mem-chip rx-tier-mem">memorized</span><span class="rx-prog-fine">Your baseline: ${fl("lo")} s low notes, ${fl("mid")} s middle, ${fl("hi")} s high, ${fl("multi")} s chords</span></div>
       ${rxStaffMapSvg()}
       <div class="rx-mem-map">${tracks}</div>`;
   }
@@ -9387,7 +9513,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
         const hPct = Math.round(Math.max(22, Math.min(100, ((2.8 - Math.min(2.6, mSec)) / 2.2) * 100)));
         const metGoal = (entry.cleanPct >= 90) && (typeof entry.medianSec === "number" && entry.medianSec <= 1.5);
         const barColor = metGoal ? "#1B684F" : "#B56818";
-        const tip = `${entry.date || ""} · Lv ${entry.level || "?"} · ${fmtS(entry.medianSec)} median · ${entry.cleanPct ?? 0}% clean (${entry.notesAnswered ?? 0} notes)`;
+        const tip = rxEsc((entry.date||"")+" · "+rxStatText(entry));
         return `<div class="flex-1 min-w-[8px] max-w-[18px] h-6 bg-[#E6E0D2] rounded-[3px] flex items-end overflow-hidden" title="${tip}"><div style="height:${hPct}%;background:${barColor};width:100%;border-radius:2px;"></div></div>`;
       }).join("");
 
@@ -9439,7 +9565,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
     const hist = Array.isArray(state.guidedHistory) ? state.guidedHistory.slice(-14) : [];
     if (hist.length === 0) {
       chip.innerHTML = `<span class="rx-chip-empty">No sessions yet</span>`;
-      chip.title = "Finish a lesson to start tracking your note-reading speed.";
+      chip.removeAttribute("aria-label"); chip.title = "Finish a lesson to start tracking your note-reading speed.";
       return;
     }
     const last = hist[hist.length - 1];
@@ -9460,8 +9586,12 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
     const med = Number(last.medianSec);
     const medTxt = Number.isFinite(med) && med > 0 ? `${med.toFixed(2).replace(/0$/, "")} s` : "—";
     const cleanTxt = Number.isFinite(Number(last.cleanPct)) ? `${Math.round(Number(last.cleanPct))}% clean` : "";
-    chip.innerHTML = `${spark}<span>${medTxt}${cleanTxt ? " · " + cleanTxt : ""}</span>`;
-    chip.title = `Last session: ${medTxt} per note${cleanTxt ? ", " + cleanTxt : ""}. ${hist.length} of your last 14 sessions shown. Click for details.`;
+    const values=[];
+    if(medTxt!=="—") values.push(medTxt+(last.memory?" / clean note":" median"));
+    if(cleanTxt && last.promptCount!==0) values.push(Math.round(last.cleanPct)+(last.memory?"% prompts clean":"% clean"));
+    chip.innerHTML = spark+"<span>"+(values.join(" · ")||"Last practice")+"</span>";
+    chip.title="Last session · "+rxStatText(last);
+    chip.setAttribute("aria-label",chip.title+". Open progress.");
   }
 
   /* Focus view hides the menus so the staff can use the whole window. */
@@ -11762,13 +11892,22 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
     const meterWrap = document.getElementById("liveMeterWrap");
     const engineTag = document.getElementById("micEngineTag");
 
+    function showKeyboardFallback(){
+      // Keep the lesson playable without microphone permission.
+      if (!state.showTestStrip) {
+        state.showTestStrip=true;
+        document.getElementById("testStripSection").classList.remove("hidden");
+        const keys=document.querySelector(".rx-keys-scroll");
+        if(keys) requestAnimationFrame(()=>{keys.scrollLeft=(keys.scrollWidth-keys.clientWidth)*.5;});
+        const optTestBtn=document.getElementById("optTestStripBtn");
+        if(optTestBtn){ optTestBtn.textContent="On"; optTestBtn.classList.add("active-dark"); }
+      }
+      setVerdict("miss","Microphone unavailable. Play with the on-screen keys below.","On-screen keys");
+    }
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      dlBtn.classList.remove("hidden");
-      setVerdict("miss", "This preview frame disables microphone APIs — download reflex.html to open directly in Safari or Chrome.", "Preview Restricted");
+      showKeyboardFallback();
       return;
     }
-
-    const t0 = performance.now();
     try {
       teardownMicAudioGraph();
       rxmResetListening(); rxmFloorSeeded = false;
@@ -11783,10 +11922,12 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
 
       try {
         micStream = await navigator.mediaDevices.getUserMedia({ audio: audioConstraints });
-      } catch (_) {
+      } catch (firstErr) {
+        if (firstErr && (firstErr.name==="NotAllowedError" || firstErr.name==="SecurityError")) throw firstErr;
         try {
           micStream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
         } catch (_e) {
+          if (_e && (_e.name==="NotAllowedError" || _e.name==="SecurityError")) throw _e;
           const fallbackConstraints = deviceIdOverride ? { deviceId: { exact: deviceIdOverride } } : true;
           micStream = await navigator.mediaDevices.getUserMedia({ audio: fallbackConstraints });
         }
@@ -11839,30 +11980,13 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
       setVerdict("neutral", rxIdleText(), "Listening");
       requestAnimationFrame(pollMicrophoneLoop);
     } catch (err) {
-      const elapsed = performance.now() - t0;
-      const inIframe = (window.self !== window.top);
-      const msg = String(err && err.message ? err.message : "");
-      const isIframePolicyBlock = inIframe && (elapsed < 150 || /policy|iframe|feature|disallow/i.test(msg));
-
-      if (isIframePolicyBlock) {
-        dlBtn.classList.remove("hidden");
-        if (!state.showTestStrip) {
-          state.showTestStrip = true;
-          document.getElementById("testStripSection").classList.remove("hidden");
-          const optTestBtn = document.getElementById("optTestStripBtn");
-          if (optTestBtn) {
-            optTestBtn.textContent = "On";
-            optTestBtn.classList.add("active-dark");
-          }
-        }
-        setVerdict(
-          "octave",
-          "Embedded preview blocked microphone access — click Download reflex.html to open in Safari or Chrome with full mic access.",
-          "Open in Browser"
-        );
-      } else {
-        setVerdict("miss", "Reflex is not allowed to use the microphone. Allow it for this app in Safari or System Settings, then try again.", "Mic Blocked");
-      }
+      micActive=false;
+      teardownMicAudioGraph();
+      topBtn.classList.add("hidden");
+      mainCta.classList.remove("hidden");
+      meterWrap.classList.add("hidden");
+      meterWrap.classList.remove("flex");
+      showKeyboardFallback();
     }
   }
 
@@ -12396,7 +12520,10 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
       sBtn.classList.add("hidden");
     }
     const ov = document.getElementById("stageOverlay");
-    ov.classList.remove("hidden");
+    ov.classList.remove("hidden","rx-today");
+    ov.scrollTop=0;
+    document.getElementById("revealBtn").removeAttribute("data-kbd");
+    document.getElementById("rxSpaceHelp").textContent="continue";
     ov.classList.add("flex");
     overlayState = { onPrimary, onSecondary };
   }
@@ -12404,6 +12531,9 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
   function hideStageOverlay() {
     const ov = document.getElementById("stageOverlay");
     ov.classList.add("hidden");
+    ov.classList.remove("rx-today");
+    document.getElementById("revealBtn").setAttribute("data-kbd","Space");
+    document.getElementById("rxSpaceHelp").textContent="hint";
     ov.classList.remove("flex");
     const trendRow = document.getElementById("ovTrendRow");
     if (trendRow) { trendRow.innerHTML = ""; trendRow.classList.add("hidden"); }
@@ -12447,7 +12577,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
     for (let k = 0; k < 7; k++) { sec += log[formatLocalISODate(w)] || 0; w.setDate(w.getDate() - 1); }
     const parts = [];
     if (n >= 2) parts.push(`${n} days in a row`);
-    if (sec >= 60) parts.push(`${Math.round(sec / 60)} min played this week`);
+    if (sec >= 60) parts.push(`${Math.round(sec / 60)} min over 7 days`);
     return parts.join(" · ");
   }
 /* ---------- keeping progress safe, moving it over, and a daily reminder ---------- */
@@ -12477,13 +12607,12 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
       + `<button type="button" class="rx-fchip rx-actbtn" data-rx-act="backup"><b>Back up now</b></button></div>`;
   }
   function rxReminderHtml() {
-    if (rxTeacher().reminderTime) return "";
-    return `<div class="rx-focus"><span class="rx-focus-k">Daily reminder</span><input type="time" class="rx-remtime" value="19:30" data-rx-time="1" aria-label="Reminder time">`
-      + `<button type="button" class="rx-fchip rx-actbtn" data-rx-act="remind"><b>Add to my calendar</b></button></div>`;
+    const initial=rxTeacher().reminderTime || "19:30";
+    return '<label class="rx-set-name" for="rxReminderAt">Daily reminder</label><div><input id="rxReminderAt" type="time" class="rx-remtime" value="'+rxEsc(initial)+'" data-rx-time="1" aria-label="Reminder time"><button type="button" data-rx-act="remind">Get calendar file</button></div>';
   }
   function rxAddReminder(hhmm) {
     const [h, mi] = String(hhmm || "19:30").split(":").map(Number);
-    const d = new Date(); d.setHours(h || 19, mi || 0, 0, 0);
+    const d = new Date(); d.setHours(Number.isFinite(h) ? h : 19, mi || 0, 0, 0);
     if (d.getTime() < Date.now()) d.setDate(d.getDate() + 1);
     const p = (n) => String(n).padStart(2, "0");
     const loc = (x) => `${x.getFullYear()}${p(x.getMonth() + 1)}${p(x.getDate())}T${p(x.getHours())}${p(x.getMinutes())}00`;
@@ -12498,7 +12627,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
     const a = document.createElement("a"); a.href = url; a.download = "reflex-reminder.ics";
     document.body.appendChild(a); a.click(); document.body.removeChild(a);
     setTimeout(() => URL.revokeObjectURL(url), 4000);
-    rxTeacher().reminderTime = `${p(h || 19)}:${p(mi || 0)}`; saveState();
+    rxTeacher().reminderTime = `${p(Number.isFinite(h) ? h : 19)}:${p(mi || 0)}`; saveState();
   }
   function rxBindActions() {
     if (window.__rxActBound) return;
@@ -12512,7 +12641,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
       const act = b.getAttribute("data-rx-act");
       if (act === "restore") { const inp = document.getElementById("importProgressInput"); if (inp) inp.click(); }
       else if (act === "backup") { const r = await rxSaveBackup(); if (r !== "cancelled") { b.innerHTML = "<b>Saved</b>"; b.disabled = true; } }
-      else if (act === "remind") { const inp = document.querySelector("[data-rx-time]"); rxAddReminder(inp ? inp.value : "19:30"); b.innerHTML = "<b>Sent to your calendar</b>"; b.disabled = true; }
+      else if (act === "remind") { const inp = document.querySelector("[data-rx-time]"); rxAddReminder(inp ? inp.value : "19:30"); b.textContent = "Calendar file ready"; }
     }, true);
   }
   function rxPlanHtml() {
@@ -13227,6 +13356,8 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
       const tag = (e.target && e.target.tagName) ? e.target.tagName : "";
       if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
 
+      if (e.code === "Space" && (e.repeat || e.altKey || e.metaKey || e.ctrlKey)) return;
+      if (e.code === "Space" && (tag === "SUMMARY" || (tag === "BUTTON" && (e.target.closest("#optionsPanel,.rx-ov-actions,dialog") || e.target.matches(":focus-visible"))))) return;
       if (e.code === "Space") {
         e.preventDefault();
         if (overlayState) {
@@ -13288,12 +13419,19 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
       e.stopPropagation();
       const open = optPanel.classList.toggle("hidden") === false;
       optPanel.classList.toggle("flex", open);
+      optBtn.setAttribute("aria-expanded",String(open));
+      if(open){
+        document.getElementById("rxSchedule").innerHTML=rxReminderHtml();
+        const last=rxTeacher().lastBackup;
+        document.getElementById("rxLastCopy").textContent=last?"Last export · "+new Date(last).toLocaleDateString():"Save or restore your practice history";
+      }
       optBtn.classList.toggle("active-dark", open);
     });
     document.addEventListener("pointerdown", (e) => {
       if (!optPanel.classList.contains("hidden") && !optPanel.contains(e.target) && e.target !== optBtn) {
         optPanel.classList.add("hidden");
         optPanel.classList.remove("flex");
+        optBtn.setAttribute("aria-expanded","false");
         optBtn.classList.remove("active-dark");
       }
     });
@@ -13420,6 +13558,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
       dailyMinsSel.value = String(state.dailySessionMins || 15);
       dailyMinsSel.addEventListener("change", () => {
         state.dailySessionMins = [10, 15, 20, 30].includes(Number(dailyMinsSel.value)) ? Number(dailyMinsSel.value) : 15;
+        if (overlayState && document.getElementById("stageOverlay").classList.contains("rx-today")) document.getElementById("ovTitle").textContent="Today’s "+state.dailySessionMins+" minutes";
         saveState();
         updateHudAndStrips();
       });

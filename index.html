@@ -18,7 +18,7 @@
        Remove any stored copy so it can never shadow the published version. -->
   <script>
     (function () {
-      window.REFLEX_BASE_BUILD = "7.3.1";
+      window.REFLEX_BASE_BUILD = "7.4.0";
       try { indexedDB.deleteDatabase("ReflexDynamicDockDB"); } catch (_) {}
       try { localStorage.removeItem("reflex_remote_upgrade_url"); } catch (_) {}
     })();
@@ -1332,6 +1332,32 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
   #stageOverlay .rx-ov-sub{font-size:17px}
   .rx-console .rx-verdict{min-height:0;font-size:16px}
 }
+#stageOverlay.rx-today .rx-ov-actions:has(#ovSecondaryBtn:not(.hidden)) #ovPrimaryBtn{width:clamp(132px,25vw,205px)}
+@media(max-width:440px){
+  #stageOverlay.rx-today .rx-ov-actions:has(#ovSecondaryBtn:not(.hidden)) #ovPrimaryBtn{width:108px;height:46px}
+  #stageOverlay .rx-ov-actions [data-kbd]::after{display:none}
+}
+/* Review evidence sits directly beneath the score, aligned like a music index. */
+.rx-answers{margin:3px 0 13px;text-align:left;line-height:1.28;font-size:15px;color:var(--rx-ink);font-variant-numeric:tabular-nums}
+.rx-answer{display:flex;align-items:center;gap:12px;padding:9px 2px;border-bottom:1px solid var(--rx-line)}
+.rx-mini-staff{flex:none;width:48px;height:46px}
+.rx-answer .rx-target{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.rx-answer b{font-weight:600}
+.rx-answer small{display:block;font-size:13px;line-height:1.35;color:var(--rx-ink-2);margin-top:3px}
+.rx-answer .rx-target small:first-letter{text-transform:uppercase}
+.rx-answer .rx-outcome{text-align:right;flex:none;max-width:46%;font-size:14px}
+.rx-answer.pass .rx-outcome b{color:#196243}
+.rx-answer.late .rx-outcome b{color:#75521b}
+.rx-answer.miss .rx-outcome b{color:#923529}
+.rx-answers summary{cursor:pointer;padding:12px 0;color:var(--rx-green);font-weight:600;font-size:14px}
+.rx-weak .rx-answers{max-width:630px}
+@media(max-width:440px){
+  .rx-answer{gap:8px;padding-block:8px}
+  .rx-mini-staff{width:38px;height:42px}
+  .rx-answer .rx-outcome{max-width:40%;font-size:13px}
+  .rx-answer small{font-size:12px}
+  #stageOverlay .rx-ov-actions>button{padding-inline:13px;min-height:44px;white-space:normal}
+}
   </style>
 </head>
 <body style="overscroll-behavior: none auto;">
@@ -1482,7 +1508,7 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
             <span><kbd>M</kbd> mic</span>
             <span><kbd>R</kbd> repeat</span>
             <span><kbd>F</kbd> focus</span>
-            <span class="rx-set-ver">Reflex <span id="rxVersionTag">7.3.1</span></span>
+            <span class="rx-set-ver">Reflex <span id="rxVersionTag">7.4.0</span></span>
           </div>
         </div>
       </div>
@@ -2000,7 +2026,7 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
 (() => {
   "use strict";
 
-  const APP_BUILD_VERSION = "7.3.1";
+  const APP_BUILD_VERSION = "7.4.0";
   const MY_BOOT_GEN = (window.__REFLEX_GEN__ = (window.__REFLEX_GEN__ || 0) + 1);
 
   /* =====================================================================
@@ -4106,7 +4132,7 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
       if (Array.isArray(p.guidedHistory)) {
         state.guidedHistory = p.guidedHistory
           .filter(e => e && typeof e === "object")
-          .slice(-90);
+          .slice(-120);
       } else {
         state.guidedHistory = [];
       }
@@ -5543,7 +5569,7 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
 
   /* ---------- stay current: a restored window can hold an old copy of the page, so ask the site which build is live ---------- */
   (function rxWatchBuild() {
-    const mine = "20261211-233500";
+    const mine = "20261212-044000";
     const check = () => {
       try {
         fetch("sw.js", { cache: "no-store" }).then(r => (r.ok ? r.text() : "")).then(txt => {
@@ -6933,7 +6959,7 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
       : f === "inm" ? `a ${RX_INT[key][2]} up`
       : f === "sc" ? `${(SCALE_SPECS[key] || {}).name || key} scale`
       : f === "ear" ? "by ear" : f === "pair" ? "both hands together" : "";
-    const head = c.kind === "step" ? "Again" : c.kind === "exam" ? `Exam ${s.exam.done + 1} of ${s.exam.n}` : (phase[c.phase] || "Memory");
+    const head = c.kind === "retry" ? `Retry ${Math.min(s.n + 1, s.retry.length)} of ${s.retry.length}` : c.kind === "step" ? "Again" : c.kind === "exam" ? `Exam ${s.exam.done + 1} of ${s.exam.n}` : (phase[c.phase] || "Memory");
     return ask ? `${head} · ${ask}` : `${head} · ${RX_TRACK_NAME[RX_GROUP_OF[c.id] ? RX_GROUP_OF[c.id].track : "notes"]}`;
   }
 
@@ -7156,6 +7182,12 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
   }
   function rxMemPick() {
     const s = rxMem.s;
+    if (s.retry) {
+      const x = s.retry[s.n];
+      if (!x) return null;
+      if (rxFacet(x.id) === "rh" && !rxMemRhythm) rxRhythmBeat(true);
+      return { id: x.id, kind: "retry", goal: x.goal };
+    }
     if (s.phase === "warm") { s.phase = s.exam ? "exam" : "start"; return { id: "note:C4_RH", kind: "warm" }; }
     if (s.phase === "exam") {
       // an exam runs to the end, whatever the clock says
@@ -7331,8 +7363,19 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
     const f = rxFacet(c.id);
     let ok = rxPromptClean() && c.wrong.length === 0, gradeMsg = "";
     if (f === "rh") { const g = rxGradeRhythm(rxCurRhythm.pattern, measureStepTimes.slice()); ok = ok && g.ok; gradeMsg = g.msg; if (rxCurRhythm) rxCurRhythm.done = true; }
-    const limit = rxFastLimit(c.id, c.midis);
+    const limit = c.kind === "retry" && c.pick.goal > 0 ? c.pick.goal : rxFastLimit(c.id, c.midis);
     const fast = ok && rt <= limit;
+    const evidence = rxReviewEvidence(c, fast, limit);
+    if (f === "rh" && gradeMsg && !ok && !gradeMsg.startsWith("In time,")) evidence.timing = gradeMsg;
+    if (c.kind === "retry") {
+      s.n++;
+      s.log.push({ id: c.id, kind: c.kind, ok, rt: Math.round(rt), ...evidence });
+      if (s.n >= s.retry.length) { rxFinishRetry(s); return; }
+      const message = gradeMsg || (ok ? (fast ? "On target" : "Right but slow") + " · " + (rt / 1000).toFixed(2) + " s" : "That was " + rxLabel(c.id) + ".");
+      dealPrompt();
+      setVerdict(ok ? "hit" : "miss", message, "");
+      return;
+    }
     // what this answer is about to change, kept so a misheard answer can be thrown out (rxMemUndo)
     const snap = ["test", "exam", "step", "drill"].includes(c.kind) ? {
       id: c.id, kind: c.kind, at: Date.now(), item: m.items[c.id] ? JSON.parse(JSON.stringify(m.items[c.id])) : null,
@@ -7343,7 +7386,7 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
       exam: c.kind === "exam" ? { done: s.exam.done, fast: s.exam.fast, miss: s.exam.miss.slice(), rec: JSON.parse(JSON.stringify(rxExam(s.exam.track))), grad: m.grad || null } : null
     } : null;
     s.n++; guidedStageStep++;
-    s.log.push({ id: c.id, kind: c.kind, phase: c.phase, ok, fast, rt: Math.round(rt) });
+    s.log.push({ id: c.id, kind: c.kind, phase: c.phase, ok, rt: Math.round(rt), ...evidence });
     let st = m.items[c.id];
     let msg = "", verdict = ok ? "hit" : "miss";
     const sec = (rt / 1000).toFixed(1);
@@ -7387,7 +7430,7 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
     } else if (c.kind === "test") {
       const before = st.stage || 1;
       st.lastSeen = Date.now();
-      st.tests = (st.tests || []).concat([{ d: today, ok, rt: Math.round(rt), stage: before }]).slice(-12);
+      st.tests = (st.tests || []).concat([{ d: today, ok, rt: Math.round(rt), stage: before, ...evidence }]).slice(-12);
       if (fast) {
         climb(before);
         s.results.pass.push(c.id);
@@ -7403,7 +7446,7 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
       const ex = s.exam, before = st.stage || 1, wasDue = st.due && st.due <= Date.now();
       ex.done++;
       st.lastSeen = Date.now();
-      st.tests = (st.tests || []).concat([{ d: today, ok, rt: Math.round(rt), stage: before, exam: ex.track }]).slice(-12);
+      st.tests = (st.tests || []).concat([{ d: today, ok, rt: Math.round(rt), stage: before, exam: ex.track, ...evidence }]).slice(-12);
       if (fast) {
         ex.fast++;
         if (wasDue) { climb(before); s.results.pass.push(c.id); }
@@ -7500,7 +7543,7 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
         fd.tested[id] = 1;
         const before = st.stage || 1;
         st.lastSeen = now;
-        st.tests = (st.tests || []).concat([{ d: today, ok: clean, rt: Math.round(ms), stage: before, from: "notes tab" }]).slice(-12);
+        st.tests = (st.tests || []).concat([{ d: today, ok: clean, rt: Math.round(ms), stage: before, from: "notes tab", fast, goal: Math.round(rxFastLimit(id, pos ? [pos.naturalMidi] : [64, 67])) }]).slice(-12);
         if (fast) {
           st.stage = Math.min(4, before + 1); st.fails = 0; st.peak = Math.max(st.peak || 0, st.stage);
           st.due = now + RX_NEXT_DUE_H[st.stage] * 3600000;
@@ -7698,9 +7741,129 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
     const caption=[...names].join(" · ");
     return caption.length<=60 ? caption : "";
   }
+  /* A missed review and its optional retry have separate scores. Keep the original
+     target speed, since the player's baseline changes as other items come in. */
+  function rxReviewEvidence(c, fast, limit) {
+    const hit = c.wrong[0];
+    return {
+      fast,
+      ...(Number.isFinite(limit) ? { goal: Math.round(limit) } : {}),
+      ...(["note", "acc"].includes(rxFacet(c.id)) && Number.isInteger(hit) && hit >= 0 && hit < 128 ? { heard: hit } : {})
+    };
+  }
+  function rxRetryRows(log) {
+    // A later drill must not erase a missed test. For untested items, use the
+    // last independent attempt. Don't prime anything holding a longer gap.
+    const seen = new Map();
+    for (const x of log) {
+      if (!Object.hasOwn(RX_GROUP_OF, x.id) || rxStage(x.id) !== 1) continue;
+      if (x.kind === "test" || x.kind === "exam") seen.set(x.id, x);
+      else if (["drill", "step", "retry"].includes(x.kind) && !["test", "exam"].includes(seen.get(x.id)?.kind)) seen.set(x.id, x);
+    }
+    return [...seen.values()].filter(x => !x.fast).sort((a,b) => Number(a.ok) - Number(b.ok));
+  }
+  function rxRetryLabel(rows) {
+    return "Retry " + rows.length + (rows.length === 1 ? " item" : " items");
+  }
+  function rxBeginRetry(rows, beforeRetry = null) {
+    if (!rows.length) return rxMemIdle();
+    // No regular lesson reset here. It deals a warm-up and can start an exam.
+    rxRhythmBeat(false);
+    rxMemReset(true);
+    const s = rxMem.s;
+    s.drill = [];
+    s.retry = rows.slice();
+    s.beforeRetry = beforeRetry;
+    s.phase = "retry";
+    // Shuffle prompts, keeping rhythm together for a single change of meter.
+    for (let i = s.retry.length - 1; i > 0; i--) {
+      const k = Math.floor(Math.random() * (i + 1));
+      [s.retry[i],s.retry[k]] = [s.retry[k],s.retry[i]];
+    }
+    s.retry.sort((a,b) => Number(rxFacet(a.id) === "rh") - Number(rxFacet(b.id) === "rh"));
+    rxUndoBtn(false);
+    markGuidedActivity();
+    dealPrompt();
+  }
+  function rxRetryActive() {
+    return !!(rxMemOn && activeMode === "daily" && guidedStage === 7 && rxMem.s?.retry && !rxMem.s.ending);
+  }
+  function rxFinishRetry(s) {
+    s.ending = true;
+    rxRhythmBeat(false);
+    rxUndoBtn(false);
+    const left = rxRetryRows(s.log);
+    const n = s.log.length, onTime = s.log.filter(x => x.fast).length;
+    const sub = "Practice only. Your original results and review dates stay the same.";
+    const back = () => {
+      if (!s.beforeRetry) return rxMemIdle();
+      rxMem.s = s.beforeRetry;
+      rxMem.s.retryDone = true;
+      rxMemKs = "C";
+      rxMemRhythm = false;
+      rxMemShowToday();
+    };
+    showStageOverlay("Retry", onTime + " of " + n + " on target", sub,
+      back, left.length ? rxRetryLabel(left) : s.beforeRetry ? null : "Practice more",
+      left.length ? () => rxBeginRetry(left, s.beforeRetry) : s.beforeRetry ? null : rxMemPractice, null, rxEvidenceList(s.log));
+    document.getElementById("ovPrimaryBtn").textContent = s.beforeRetry ? "Back to Daily" : "Done";
+    document.getElementById("rxSpaceHelp").textContent = s.beforeRetry ? "back" : "done";
+    updateHudAndStrips();
+  }
+  function rxStaffSnippet(pos) {
+    // Five staff lines spaced two diatonic steps apart, with every ledger
+    // between the relevant staff and the key. The text names the clef.
+    const lo = pos.clef === "bass" ? -10 : 2, d = pos.d - lo;
+    const y = k => 35 - 3.6 * k;
+    const line = (k, ledger) => '<path d="M' + (ledger ? 15 : 1) + ' ' + y(k) + 'h' + (ledger ? 19 : 47) + '" stroke="' + (ledger ? '#534a38' : '#aaa28f') + '"/>';
+    const staff = [0,2,4,6,8].map(k => line(k,false));
+    for (let k = -2; k >= d; k -= 2) staff.push(line(k,true));
+    for (let k = 10; k <= d; k += 2) staff.push(line(k,true));
+    const top = Math.min(0, y(d) - 7), height = Math.max(42, y(d) + 7) - top;
+    return '<svg class="rx-mini-staff" viewBox="0 ' + top + ' 49 ' + height + '" aria-hidden="true">' +
+      staff.join("") + '<ellipse cx="24.5" cy="' + y(d) + '" rx="5.4" ry="3.65" transform="rotate(-20 24.5 ' + y(d) + ')" fill="currentColor"/></svg>';
+  }
+  function rxEvidenceRow(x) {
+    const p = rxFacet(x.id) === "note" && POS_BY_ID[rxKey(x.id)];
+    const status = x.fast ? "On target" : x.ok ? "Right but slow" : "Missed";
+    const seconds = n => (n / 1000).toFixed(2).replace(/0$/, "") + " s";
+    const detail = x.timing || (x.ok && x.rt > 0 && x.goal > 0 ? seconds(x.rt) + " · goal " + seconds(x.goal) :
+      !x.ok && Number.isInteger(x.heard) && x.heard >= 0 && x.heard < 128 ? "Heard " + formatMidiNoteName(x.heard).replace("#","♯") : "");
+    const name = p ? p.letter + p.octave : rxLabel(x.id);
+    const line = p ? rxPosWhere(p).replace(/^(on|in) the /, "").replace(" of the ", " · ").replace(" staff", "") : "";
+    return '<div class="rx-answer ' + (x.fast ? "pass" : x.ok ? "late" : "miss") + '">' +
+      (p ? rxStaffSnippet(p) : "") + '<div class="rx-target"><b>' + rxEsc(name) + '</b>' +
+      (line ? '<small>' + rxEsc(line) + '</small>' : "") + '</div><div class="rx-outcome"><b>' + status + '</b>' +
+      (detail ? '<small>' + rxEsc(detail) + '</small>' : "") + '</div></div>';
+  }
+  function rxEvidenceList(rows) {
+    if (!rows.length) return "";
+    const first = rows.slice(0,3).map(rxEvidenceRow).join("");
+    const rest = rows.length > 3 ? '<details><summary>Show ' + (rows.length - 3) + ' more</summary>' + rows.slice(3).map(rxEvidenceRow).join("") + '</details>' : "";
+    return '<div class="rx-answers">' + first + rest + '</div>';
+  }
+  function rxLastProblems() {
+    // Older reviews stored correctness but no speed threshold. Never infer
+    // a slow response retroactively from today's changing baseline.
+    const rows = [];
+    for (const [id,st] of Object.entries(rxM().items)) {
+      if (!Object.hasOwn(RX_GROUP_OF,id) || !Array.isArray(st?.tests) || rxStage(id) !== 1) continue;
+      const x = st.tests[st.tests.length - 1];
+      if (!x || !(x.ok === false || (x.ok === true && x.fast === false))) continue;
+      rows.push({id, d: String(x.d || ""), ok: x.ok, goal: x.goal, rt: x.rt, heard: x.heard, timing: typeof x.timing === 'string' ? x.timing.slice(0,200) : ''});
+    }
+    return rows.sort((a,b) => b.d.localeCompare(a.d) || Number(a.ok) - Number(b.ok));
+  }
+  function rxRecentErrors() {
+    const rows = rxLastProblems();
+    if (!rows.length) return "";
+    return '<details class="rx-session-detail rx-weak"><summary>Still learning · ' + rows.length +
+      '</summary><p>Latest review for each item that was missed or took too long.</p>' + rxEvidenceList(rows) + '</details>';
+  }
   function rxMemFinish() {
     const s = rxMem.s; if (!s) return;
     if (rxTakeOn) return;
+    if (s.retry) return rxFinishRetry(s);
     rxRhythmBeat(false);
     rxUndoBtn(false);
     if (!s.runDone) {
@@ -7759,8 +7922,11 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
     { const pr = log.filter(x => x.kind === "pair"); if (pr.length) tiles.push([`${pr.filter(x => x.fast).length}/${pr.length}`, "both hands"]); }
     if (s.runSeq && s.runScore != null) tiles.push([`${s.runScore}%`, `reading run, ${Math.round(s.runGotBpm || 0)} bpm`]);
     const rows = [];
-    if (missed.length) rows.push(["Missed",missed,"slip"]);
-    if (slow.length) rows.push(["Right but slow",slow,"learning"]);
+    const retry = rxRetryRows(log);
+    if (!retry.length) {
+      if (missed.length) rows.push(["Missed",missed,"slip"]);
+      if (slow.length) rows.push(["Right but slow",slow,"learning"]);
+    }
     const passed=[...new Set(log.filter(x=>(x.kind==="test"||x.kind==="exam") && x.fast).map(x=>x.id))].filter(id=>!memNow.includes(id));
     if (passed.length) rows.push(["Passed",passed,"known"]);
     if (memNow.length) rows.push(["Memorized", memNow, "mem"]);
@@ -7784,8 +7950,10 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
     }
     certs.forEach(tr => { kicker = "Certified"; title = `${RX_TRACK_NAME[tr]}: certified`; sub = "Two cold exams a week apart, and every item held for three weeks."; });
     if (m.grad === rxMemToday() && ex && ex.track === "final" && ex.pass) { kicker = "Reflex"; title = "Program complete"; sub = "Every track certified, and the final exam passed twice, a week apart."; }
-    showStageOverlay(kicker, title, sub, () => rxMemIdle(), "Practice more", () => rxMemPractice(), null,
-      (tiles.length ? rxTiles(tiles) : "") + rxChipRows(rows));
+    showStageOverlay(kicker, title, ex || !retry.length ? sub : "Retry once without changing your score or review dates.",
+      () => rxMemIdle(), retry.length ? rxRetryLabel(retry) : "Practice more",
+      () => retry.length ? rxBeginRetry(retry) : rxMemPractice(), null,
+      (tiles.length ? rxTiles(tiles) : "") + rxEvidenceList(retry) + rxChipRows(rows));
     document.getElementById("ovPrimaryBtn").textContent = "Done";
     document.getElementById("rxSpaceHelp").textContent = "done";
   }
@@ -7887,6 +8055,12 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
     const available = !!(exam || current || outstanding.size || drills.size || fresh || (!s.practice && parts.length) || (s.runSeq&&!s.runRead));
     return {tests,checks,fresh,exam,drills:drills.size,parts,available};
   }
+  function rxDailyRetries(s) {
+    if (s.exam || s.n || s.practice || s.retryDone || (s.cur && s.cur.kind !== "warm")) return [];
+    const busy = new Set([...s.tests,...s.checks,...s.rhythm]);
+    const now = Date.now();
+    return rxLastProblems().filter(x => rxSt(x.id).due > now && !busy.has(x.id)).slice(0,6);
+  }
   function rxMemShowToday() {
     if (activeMode !== "daily" || overlayState) return;
     if (!rxMem.s || rxMem.s.date !== rxMemToday()) rxMemReset();
@@ -7904,7 +8078,11 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
     const parts=plan.parts.map(k=>({read:"Notes",play:"Chords & scales",rhythm:"Rhythm"})[k]||RX_BLOCK_NAME[k]);
     const caption=rxDrillCaption(s,plan) || (parts.length?parts.join(" · "):plan.exam?rxExamName(plan.exam.track):"Reading run");
     const action=()=>{ markGuidedActivity();dealPrompt(); };
-    showStageOverlay(title,`Today’s ${mins} minutes`,caption,action,null,null,null,
+    // An optional short pass before the lesson can only use learning items
+    // outside its test queues. Returning restores the untouched session.
+    const retry = rxDailyRetries(s);
+    showStageOverlay(title,`Today’s ${mins} minutes`,caption,action,
+      retry.length ? rxRetryLabel(retry) : null, retry.length ? () => rxBeginRetry(retry,s) : null, null,
       `<div class="rx-program">${lines.map(v=>`<span>${rxEsc(v)}</span>`).join("")}</div>`);
     const ov = document.getElementById("stageOverlay");
     ov.classList.add("rx-today");
@@ -7989,7 +8167,7 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
       return `<details class="rx-mem-track"${slots.includes(tr) ? " open" : ""}><summary>${rxEsc(RX_TRACK_NAME[tr])} <small>${rxEsc(rxTrackState(tr).label)}</small></summary>${body}</details>`;
     }).join("");
     const fl = (b) => (rxFloor(b) / 1000).toFixed(2);
-    box.innerHTML = `${rxSessionDetails()}${rxPlanHtml()}${rxCertTable()}
+    box.innerHTML = `${rxRecentErrors()}${rxSessionDetails()}${rxPlanHtml()}${rxCertTable()}
       <div class="rx-mem-key"><span class="rx-mem-chip rx-tier-new">new</span><span class="rx-mem-chip rx-tier-learning">learning</span><span class="rx-mem-chip rx-tier-known">passed next day</span><span class="rx-mem-chip rx-tier-mem">memorized</span><span class="rx-prog-fine">Your baseline: ${fl("lo")} s low notes, ${fl("mid")} s middle, ${fl("hi")} s high, ${fl("multi")} s chords</span></div>
       ${rxStaffMapSvg()}
       <div class="rx-mem-map">${tracks}</div>`;
@@ -9957,6 +10135,7 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
       return;
     }
 
+    if (!hadMissOnCol && rxRetryActive()) { hadMissOnCol = true; streak = 0; }
     if (!hadMissOnCol) {
       hadMissOnCol = true;
       streak = 0;
@@ -10091,48 +10270,50 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
     }
 
     let duelToLaunch = null;
-    const reviewNowMs = Date.now();
-    col.notes.forEach(n => {
-      if (rxMemOn && (sub === "notes" || sub === "lh") && col.notes.length === 1 && n.midi === n.pos.naturalMidi) rxFeedMsg = rxMemNoteSeen(n.pos.id, cleanFirstTry, elapsedMs, "cold") || rxFeedMsg;
-      if (n._triggerDuel) duelToLaunch = n._triggerDuel;
-      const st = state.noteStats[n.pos.id];
-      if (st) {
+    if (!rxRetryActive()) {
+      const reviewNowMs = Date.now();
+      col.notes.forEach(n => {
+        if (rxMemOn && (sub === "notes" || sub === "lh") && col.notes.length === 1 && n.midi === n.pos.naturalMidi) rxFeedMsg = rxMemNoteSeen(n.pos.id, cleanFirstTry, elapsedMs, "cold") || rxFeedMsg;
+        if (n._triggerDuel) duelToLaunch = n._triggerDuel;
+        const st = state.noteStats[n.pos.id];
+        if (st) {
+          if (cleanFirstTry) {
+            st.attempts++;
+            st.cleanAttempts = (st.cleanAttempts || 0) + 1;
+            rxMarkClean(st);
+            st.avgMs = Math.round(st.avgMs * 0.72 + Math.min(3000, elapsedMs) * 0.28);
+            const noteGrade = elapsedMs <= 950 ? 4 : (elapsedMs <= 2400 ? 3 : 2);
+            fsrsReviewStat(st, noteGrade, reviewNowMs);
+          } else if (!promptAgainNoteIds.has(n.pos.id)) {
+            promptAgainNoteIds.add(n.pos.id);
+            st.attempts++;
+            fsrsReviewStat(st, 1, reviewNowMs);
+          }
+        }
+      });
+
+      if (col.chordId && state.chordStats[col.chordId]) {
+        const cst = state.chordStats[col.chordId];
         if (cleanFirstTry) {
-          st.attempts++;
-          st.cleanAttempts = (st.cleanAttempts || 0) + 1;
-          rxMarkClean(st);
-          st.avgMs = Math.round(st.avgMs * 0.72 + Math.min(3000, elapsedMs) * 0.28);
-          const noteGrade = elapsedMs <= 950 ? 4 : (elapsedMs <= 2400 ? 3 : 2);
-          fsrsReviewStat(st, noteGrade, reviewNowMs);
-        } else if (!promptAgainNoteIds.has(n.pos.id)) {
-          promptAgainNoteIds.add(n.pos.id);
-          st.attempts++;
-          fsrsReviewStat(st, 1, reviewNowMs);
+          cst.attempts++;
+          cst.cleanAttempts = (cst.cleanAttempts || 0) + 1;
+          cst.avgMs = Math.round(cst.avgMs * 0.70 + Math.min(3500, elapsedMs) * 0.30);
+          const chordGrade = elapsedMs <= 1150 ? 4 : (elapsedMs <= 2650 ? 3 : 2);
+          fsrsReviewStat(cst, chordGrade, reviewNowMs);
+        } else if (!promptAgainChordIds.has(col.chordId)) {
+          promptAgainChordIds.add(col.chordId);
+          cst.attempts++;
+          fsrsReviewStat(cst, 1, reviewNowMs);
         }
       }
-    });
-
-    if (col.chordId && state.chordStats[col.chordId]) {
-      const cst = state.chordStats[col.chordId];
-      if (cleanFirstTry) {
-        cst.attempts++;
-        cst.cleanAttempts = (cst.cleanAttempts || 0) + 1;
-        cst.avgMs = Math.round(cst.avgMs * 0.70 + Math.min(3500, elapsedMs) * 0.30);
-        const chordGrade = elapsedMs <= 1150 ? 4 : (elapsedMs <= 2650 ? 3 : 2);
-        fsrsReviewStat(cst, chordGrade, reviewNowMs);
-      } else if (!promptAgainChordIds.has(col.chordId)) {
-        promptAgainChordIds.add(col.chordId);
-        cst.attempts++;
-        fsrsReviewStat(cst, 1, reviewNowMs);
+      rxChordAnswered(col, cleanFirstTry, elapsedMs);
+      if (rxMemOn && sub === "chords" && col.chordId && RX_CHORD[col.chordId] && !activeChordInv) rxFeedMsg = rxMemFeed("chy:" + col.chordId, cleanFirstTry, elapsedMs, "seen") || rxFeedMsg;
+      if (col._refresherLvl && cleanFirstTry && state.guidedCompleted[col._refresherLvl]) {
+        state.guidedCompleted[col._refresherLvl].refreshStage = Math.min(3, (state.guidedCompleted[col._refresherLvl].refreshStage || 0) + 1);
+        state.guidedCompleted[col._refresherLvl].doneAt = reviewNowMs;
       }
+      saveState();
     }
-    rxChordAnswered(col, cleanFirstTry, elapsedMs);
-    if (rxMemOn && sub === "chords" && col.chordId && RX_CHORD[col.chordId] && !activeChordInv) rxFeedMsg = rxMemFeed("chy:" + col.chordId, cleanFirstTry, elapsedMs, "seen") || rxFeedMsg;
-    if (col._refresherLvl && cleanFirstTry && state.guidedCompleted[col._refresherLvl]) {
-      state.guidedCompleted[col._refresherLvl].refreshStage = Math.min(3, (state.guidedCompleted[col._refresherLvl].refreshStage || 0) + 1);
-      state.guidedCompleted[col._refresherLvl].doneAt = reviewNowMs;
-    }
-    saveState();
 
     const isLastCol = !currentCols.slice(activeColIdx + 1).some(c => !c.rxRest && !c.isLookaheadCol) && !currentCols.slice(activeColIdx + 1).some(c => !c.rxRest);
     const evennessInfo = (isLastCol && currentCols.length >= 4) ? computeEvennessSuffix() : "";
@@ -10505,7 +10686,7 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
     if (hintStage === 0) {
       hintStage = 1;
       streak = 0;
-      if (!target.pos.ext && state.noteStats[target.pos.id]) {
+      if (!rxRetryActive() && !target.pos.ext && state.noteStats[target.pos.id]) {
         sprintWeakMap[target.pos.id] = (sprintWeakMap[target.pos.id] || 0) + 1;
         remediationQueue.push({ wait: 3, posId: target.pos.id });
       }
@@ -10527,10 +10708,10 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
     if (hintStage === 1) {
       hintStage = 2;
       revealOpen = true;
-      if (!target.pos.ext && state.noteStats[target.pos.id]) {
+      if (!rxRetryActive() && !target.pos.ext && state.noteStats[target.pos.id]) {
         remediationQueue.push({ wait: 6, posId: target.pos.id });
       }
-      if (col.chordId && state.chordDrill === "spaced") {
+      if (!rxRetryActive() && col.chordId && state.chordDrill === "spaced") {
         chordLockInQueue = { chordId: col.chordId, repsLeft: 5 };
       }
 
@@ -12754,6 +12935,14 @@ body:has(#stageOverlay:not(.hidden)) #revealBtn,body:has(#stageOverlay:not(.hidd
         const passTag = guidedPiecePass > 0 ? " · Pass 2" : "";
         badge.textContent = `Level ${gSpec.level} · ${mp.name} · Bar ${bNum} of ${mp.bars.length}${passTag}`;
         progressPct = Math.max(((GUIDED_BOTH_WARMUP + guidedPieceBarIdx) / (GUIDED_BOTH_WARMUP + mp.bars.length)) * 100, (curSec / (stageMin * 60)) * 100);
+      }
+      if (rxRetryActive()) {
+        const r = rxMem.s;
+        progressPct = Math.min(100, 100 * r.n / r.retry.length);
+        if (timerEl) {
+          timerEl.textContent = "Unscored";
+          timerEl.title = "This retry leaves your review schedule and score intact.";
+        }
       }
       const baseCue = (rxMemOn && guidedStage === 7) ? (currentCols[0]?.guidedSubCue || "") : (currentCols[0]?.guidedSubCue || currentCols[0]?.pieceTip || currentCols[0]?.chordRuleCue || gSpec.cue);
       const dayNum = ((state.guidedCompleted[gSpec.level]?.sessions) || 0) + 1;

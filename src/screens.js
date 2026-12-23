@@ -197,20 +197,22 @@
     let n = 0; for (let m = lo; m <= hi; m++) if (rxIsWhite(m)) n++;
     const foot = muFoot() * 0.85, ww = W / n, gap = ww < 30 ? 1.7 : 2.4, r = Math.min(11, ww * 0.25), lip = 5, bw = ww * (ww < 30 ? 0.62 : 0.58), bh = (H - foot) * 0.6, br = Math.min(7, bw * 0.26);
     const size = Math.max(12.5, Math.min(17, ww * 0.5)), fr = Math.max(8.6, Math.min(14, ww * 0.37)), bs = Math.max(11.5, Math.min(14, bw * 0.62)), bfr = Math.max(8, Math.min(11.5, bw * 0.47));
+    // when answers are tapped each key is a button with a name, for VoiceOver and anything else that presses by name
+    const as = (m) => tap ? ` role="button" aria-label="${m === 60 ? "middle C" : rxNice(formatMidiNoteName(m, false))}"` : "";
     let x = 0, whites = "", blacks = "";
     for (let m = lo; m <= hi; m++) {
       if (rxIsWhite(m)) {
         const w = ww - gap;
-        whites += `<g class="w" data-midi="${m}" transform="translate(${(x + gap / 2).toFixed(2)} 0)"><path class="edge" d="${rxKeyShape(0, w, H, r)}"/><path class="face" d="${rxKeyShape(0, w, H - lip, r)}" style="--dn:${((H - lip * 0.3) / (H - lip)).toFixed(4)}"/>`
+        whites += `<g class="w" data-midi="${m}"${as(m)} transform="translate(${(x + gap / 2).toFixed(2)} 0)"><path class="edge" d="${rxKeyShape(0, w, H, r)}"/><path class="face" d="${rxKeyShape(0, w, H - lip, r)}" style="--dn:${((H - lip * 0.3) / (H - lip)).toFixed(4)}"/>`
           + (m === 60 ? `<circle class="mid" cx="${(w / 2).toFixed(1)}" cy="${(H - lip - 13 - foot).toFixed(1)}" r="3"/>` : "")
           + `<g class="tag" data-x="${(w / 2).toFixed(2)}" data-y="${(H - lip - size * 0.72 - foot).toFixed(1)}" data-s="${size.toFixed(1)}" data-r="${fr.toFixed(1)}"></g></g>`;
         x += ww;
       } else {
-        blacks += `<g class="b" data-midi="${m}" transform="translate(${(x - bw / 2).toFixed(2)} 0)"><path class="cast" d="${rxKeyShape(-1.4, bw + 2.8, bh + 3.5, br + 1)}"/><path class="edge" d="${rxKeyShape(0, bw, bh, br)}"/><path class="face" d="${rxKeyShape(bw * 0.16, bw * 0.68, bh - Math.max(7, bh * 0.07), br * 0.62)}" style="--dn:1.03"/>`
+        blacks += `<g class="b" data-midi="${m}"${as(m)} transform="translate(${(x - bw / 2).toFixed(2)} 0)"><path class="cast" d="${rxKeyShape(-1.4, bw + 2.8, bh + 3.5, br + 1)}"/><path class="edge" d="${rxKeyShape(0, bw, bh, br)}"/><path class="face" d="${rxKeyShape(bw * 0.16, bw * 0.68, bh - Math.max(7, bh * 0.07), br * 0.62)}" style="--dn:1.03"/>`
           + `<g class="tag" data-x="${(bw / 2).toFixed(2)}" data-y="${(bh - Math.max(7, bh * 0.075) - bs * 0.62).toFixed(1)}" data-s="${bs.toFixed(1)}" data-r="${bfr.toFixed(1)}" data-w="${(bw - 1.5).toFixed(1)}"></g></g>`;
       }
     }
-    return `<svg class="kb${tap ? " is-tap" : ""}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img">${whites}${blacks}</svg>`;
+    return `<svg class="kb${tap ? " is-tap" : ""}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="${tap ? "group" : "img"}">${whites}${blacks}</svg>`;
   }
   function rxKeysDraw(box, range, marks, tap) {
     const W = box.clientWidth, H = box.clientHeight; if (!W || !H) return;

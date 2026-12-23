@@ -10837,7 +10837,7 @@
 
 
     // a switch is drawn by the style sheet; this keeps its state in step for the eye and for a screen reader
-    const rxSwitch = (b, on) => { b.classList.toggle("active-dark", !!on); b.setAttribute("aria-checked", on ? "true" : "false"); b.setAttribute("aria-label", b.closest(".row").querySelector("b").textContent); };
+    const rxSwitch = (b, on) => { b.classList.toggle("active-dark", !!on); b.setAttribute("aria-checked", on ? "true" : "false"); b.textContent = on ? "On" : "Off"; b.setAttribute("aria-label", b.closest(".row").querySelector("b").textContent); };
     const optChordCueBtn = document.getElementById("optChordCueBtn");
     const syncChordCueUI = () => rxSwitch(optChordCueBtn, state.showChordFirstCue);
     syncChordCueUI();

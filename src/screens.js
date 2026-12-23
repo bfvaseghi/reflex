@@ -192,7 +192,7 @@
         const bx = x - BW / 2;
         blacks += `<rect class="k-hit" data-midi="${m}" x="${bx}" y="0" width="${BW}" height="${BH}" rx="3" fill="${mk ? mk.fill : "#2A2733"}"${mk ? ' stroke="#fff" stroke-width="1.5"' : ""}/>`;
         if (mk && mk.fg) labels += `<text class="k-fin" ${fin} x="${x}" y="${BH - (wide ? 24 : 12)}" text-anchor="middle" fill="${mk.ink}">${mk.fg}</text>`;
-        if (mk && mk.name && wide) labels += `<text class="k-lab" x="${x}" y="${BH - 9}" text-anchor="middle" fill="${mk.ink}" textLength="${mk.name.length > 1 ? 12 : 7}">${mk.name}</text>`;
+        if (mk && mk.name && wide) labels += `<text class="k-lab" x="${x}" y="${BH - 9}" text-anchor="middle" fill="${mk.ink}" textLength="${mk.name.length > 1 ? 12.5 : 7}" lengthAdjust="spacingAndGlyphs">${mk.name}</text>`;
       }
     }
     return `<svg viewBox="0 0 ${x} ${(H + 1).toFixed(1)}" class="${tap ? "is-tap" : ""}" role="img" aria-label="${marks.size ? "The keys to play" : "Piano keys"}">${whites}${blacks}<g pointer-events="none">${labels}</g></svg>`;
@@ -215,7 +215,7 @@
     if (rxAns && rxAns.kind !== "warm") {
       if (rxAns.all && rxAns.kind === "reveal") currentCols.slice(activeColIdx + 1).forEach(c => c.notes.forEach(n => lit(n, RX_K[1], RX_INK)));
       col.notes.forEach(n => lit(n, n.solved ? RX_OK : RX_BLUE));
-      if (!col.notes.every(n => n.solved)) rxHeardKeys().forEach(m => { if (!col.notes.some(n => n.midi === m)) marks.set(m, { fill: RX_NO, ink: "#fff", name: formatMidiNoteName(m, false).replace(/-?\d+$/, "").replace("#", "♯").replace("b", "♭") }); });
+      if (!col.notes.every(n => n.solved)) rxHeardKeys().forEach(m => { if (!col.notes.some(n => n.midi === m)) marks.set(m, { fill: RX_NO, ink: "#fff", name: (Array.isArray(rxAns.heard) && rxHeardNames[((m % 12) + 12) % 12]) || formatMidiNoteName(m, (KEY_SIGS[getCurrentKeySigId()] || KEY_SIGS.C).type === "flat").replace(/-?\d+$/, "").replace("#", "♯").replace("b", "♭") }); });
     } else if (col.notes.length > 1) col.notes.filter(n => n.solved).forEach(n => lit(n, RX_OK));   // the part of a chord heard so far
     return marks;
   }

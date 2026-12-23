@@ -7415,6 +7415,7 @@
 
   // Some keys went down together and they weren't the chord. A full chord with a wrong key in it is a wrong answer.
   // Fewer keys than that may be a finger finding its place, so Reflex just says what it heard and waits.
+  let rxHeardNames = {};
   function rxHeardChord(keys, odd) {
     const col = currentCols[activeColIdx];
     if (!col || advancingTimer || overlayState || rxTakeOn) return;
@@ -7423,6 +7424,8 @@
     // a chord he knows by name is told by its name: C minor for C major is a mix-up worth seeing
     const pcs = new Set(keys.map(pc)), known = pcs.size >= 3 && Object.values(RX_CHORD).find(c => c.tones.length === pcs.size && c.tones.every(tp => pcs.has(pc(tp[3]))) && pc(c.tones[0][3]) === pc(keys[0]));
     const said = known ? known.name : [...new Set(keys.map(name))].join(" ");
+    // spelled as in the chord he played: E♭ in C minor, C♯ in A major
+    rxHeardNames = {}; keys.forEach(m => { const tp = known && known.tones.find(t => pc(t[3]) === pc(m)); rxHeardNames[pc(m)] = tp ? tp[0] + rxAccName(tp[2]) : name(m); });
     if (odd.length && keys.length >= Math.min(3, col.notes.length)) {
       if (rxAns && (rxAns.kind === "miss" || rxAns.kind === "reveal" || rxAns.kind === "study")) { setVerdict(rxAns.kind === "study" ? "octave" : "miss", rxAns.kind === "study" ? `That was ${said}` : document.getElementById("verdictText").textContent, null, rxAns.kind === "study" ? "The lit keys are the chord." : `You played ${said}.`); return; }
       markGuidedActivity();

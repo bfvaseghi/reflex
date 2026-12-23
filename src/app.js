@@ -7420,14 +7420,18 @@
     if (!col || advancingTimer || overlayState || rxTakeOn) return;
     const pc = m => ((m % 12) + 12) % 12;
     const name = m => { const n = col.notes.find(x => pc(x.midi) === pc(m)); return n ? rxNoteName(n) : rxNice(formatMidiNoteName(m, !col.notes.some(x => /♯/.test(rxNoteName(x)))).replace(/-?\d+$/, "")); };
-    const said = [...new Set(keys.map(name))].join(" ");
+    // a chord he knows by name is told by its name: C minor for C major is a mix-up worth seeing
+    const pcs = new Set(keys.map(pc)), known = pcs.size >= 3 && Object.values(RX_CHORD).find(c => c.tones.length === pcs.size && c.tones.every(tp => pcs.has(pc(tp[3]))) && pc(c.tones[0][3]) === pc(keys[0]));
+    const said = known ? known.name : [...new Set(keys.map(name))].join(" ");
     if (odd.length && keys.length >= Math.min(3, col.notes.length)) {
       if (rxAns && (rxAns.kind === "miss" || rxAns.kind === "reveal" || rxAns.kind === "study")) { setVerdict(rxAns.kind === "study" ? "octave" : "miss", rxAns.kind === "study" ? `That was ${said}` : document.getElementById("verdictText").textContent, null, rxAns.kind === "study" ? "The lit keys are the chord." : `You played ${said}.`); return; }
       markGuidedActivity();
       handleWrongKeys(odd, said);
       return;
     }
-    if (!odd.length && col.rxBass && keys.length >= col.notes.length && pc(keys[0]) !== pc(col.notes[0].midi) && !(rxAns && rxAns.kind === "study")) {
+    // the note that belongs at the bottom was heard above another key, so this is another position whatever the third key was
+    const bass = pc(col.notes[0].midi);
+    if (!odd.length && col.rxBass && pc(keys[0]) !== bass && (keys.length >= col.notes.length || keys.some(m => pc(m) === bass)) && !(rxAns && rxAns.kind === "study")) {
       markGuidedActivity();
       handleWrongKeys([keys[0]], `${name(keys[0])} at the bottom`);
       return;
@@ -8829,10 +8833,13 @@
     for (let m = 43; m <= 93; m++) {
       const hz = rxmPartialHz(m, 1), sp = hz < 1200 ? rxmSpecB : rxmSpecA, q = rxmPartial(sp, hz, sampleRate);
       if (q.edge || q.snr < 14 || q.rise < 6 || !rxmTruePeak(sp, hz, sampleRate)) continue;
-      const overtone = found.some(o => { for (let k = 2; k <= 10; k++) if (Math.abs(1200 * Math.log2(hz / rxmPartialHz(o.midi, k))) < 40) return true; return false; });
-      // a string sounds its octave or its twelfth along with itself; the knock of the keys does not
-      const string = [2, 3].some(k => { const h = rxmPartialHz(m, k), s2 = h < 1200 ? rxmSpecB : rxmSpecA, o = rxmPartial(s2, h, sampleRate); return !o.edge && o.snr >= 8 && o.rise >= 6 && rxmTruePeak(s2, h, sampleRate); });
-      if (!overtone) found.push({ midi: m, db: q.db, string });
+      // How much louder than the key's own pitch its overtones may be. A small microphone hears little of the bass, so more there.
+      const over = hz < 170 ? 24 : 18;
+      if (found.some(o => { if (!o.string || o.db < q.db - (rxmPartialHz(o.midi, 1) < 170 ? 24 : 18)) return false; for (let k = 2; k <= 10; k++) if (Math.abs(1200 * Math.log2(hz / rxmPartialHz(o.midi, k))) < 40) return true; return false; })) continue;
+      // A string sounds its octave or its twelfth along with itself; the knock of the keys does not. If what is there is far
+      // louder than the pitch below it, that is another key, and this is the knock.
+      const string = [2, 3].some(k => { const h = rxmPartialHz(m, k), s2 = h < 1200 ? rxmSpecB : rxmSpecA, o = rxmPartial(s2, h, sampleRate); return !o.edge && o.snr >= 8 && o.rise >= 6 && o.db < q.db + over && rxmTruePeak(s2, h, sampleRate); });
+      found.push({ midi: m, db: q.db, string });
     }
     const top = found.reduce((x, y) => Math.max(x, y.db), -200);
     return found.filter(x => x.db > top - 22);
@@ -8974,7 +8981,7 @@
     if (since <= 340) {
       y.n++;
       const tones = rxmTones(audioCtx.sampleRate), top = tones.reduce((v, x) => Math.max(v, x.db), -200);
-      tones.forEach(x => { const c = y.tally.get(x.midi) || [0, 0]; c[0]++; if (x.string) c[1]++; y.tally.set(x.midi, c); if (x.string && x.db > top - 14) y.top.set(x.midi, (y.top.get(x.midi) || 0) + 1); });
+      tones.forEach(x => { const c = y.tally.get(x.midi) || [0, 0]; c[0]++; if (x.string) c[1]++; y.tally.set(x.midi, c); if (x.string && x.db > top - 18) y.top.set(x.midi, (y.top.get(x.midi) || 0) + 1); });
       if (col.rxAnyOctave && y.n >= 3) {
         const { keys, maybe } = sum(), faint = often(0).filter(m => m > keys[0] && m - keys[0] <= 14);   // high up, a key's overtones can be too weak to see
         const got = new Set([...keys, ...maybe, ...faint].map(pc));
@@ -8988,7 +8995,10 @@
     if (y.n < 5) return null;
     const { keys, maybe } = sum();
     keys.forEach(m => y.kept.add(m)); maybe.forEach(m => y.kept.add(m));
-    return keys.length ? { right: false, keys: [...keys, ...maybe.filter(m => want.has(pc(m)))].sort((p, q) => p - q), odd: keys.filter(m => !want.has(pc(m))) } : null;
+    if (!keys.length) return null;
+    // a key that might only be an overtone still counts once the others show that this isn't the chord
+    const odd = keys.filter(m => !want.has(pc(m)));
+    return { right: false, keys: [...keys, ...maybe.filter(m => odd.length || want.has(pc(m)))].sort((p, q) => p - q), odd };
   }
 
   /* Rhythm has its own ear. Only the moment of each strike matters there, not its pitch, and quick repeated notes are
@@ -9061,7 +9071,7 @@
   function rxmLower(col) {
     const y = rxmTry; if (!y || y.col !== col || y.last !== rxmOnsetTs || y.n < 1) return null;
     const lo = Math.min(...col.notes.map(n => n.midi));
-    return [...y.top].some(([m, c]) => m < lo && lo - m <= 14 && c >= 0.6 * y.n);
+    return [...y.top].some(([m, c]) => m < lo && lo - m <= 14 && c >= (col.rxBass ? 0.35 : 0.6) * y.n);
   }
   function rxmTargetMidis() {
     const col = currentCols && currentCols[activeColIdx];
@@ -9231,10 +9241,11 @@
         if ((d === 12 || d === -12 || d === 24 || d === -24) && entry.clarity < 0.93) return { rms, gate, meterOn, armed: true, entry, why: 'unsure' };
       }
     }
-    // in a chord step, single notes count only when they belong to the chord (the chord check covers the rest)
+    // where several notes are asked for at once, the chord check and the keys heard decide; one pitch caught in the mixture
+    // says nothing about which position was played
     const col = currentCols && currentCols[activeColIdx];
     const multi = !!(col && col.notes && col.notes.length > 1);
-    if (multi && !col.notes.some(n => n.midi === entry.midi)) return { rms, gate, meterOn, armed: true, entry, why: 'not-in-chord' };
+    if (multi) return { rms, gate, meterOn, armed: true, entry, why: 'chord' };
     if (rxmUsedMidis.has(entry.midi)) return { rms, gate, meterOn, armed: true, entry };
 
     rxmUsedMidis.add(entry.midi);
@@ -9472,7 +9483,7 @@
         if (engineTag && cc.status.length) engineTag.textContent = "Chord: " + cc.status.map(x => (x.heard ? "" : "?") + rxmNoteLabel(x.midi, null)).join(" ");
         const got = rxmChordTry(now, activeCol);
         // where the octave or the position matters, make sure nothing is sounding underneath
-        const lower = activeCol.clef === "both" || (activeCol.rxAnyOctave && !activeCol.rxBass) || unsolvedNotes.length < activeCol.notes.length ? false : now - rxmOnsetTs < 160 ? null : rxmLower(activeCol);
+        const lower = activeCol.clef === "both" || (activeCol.rxAnyOctave && !activeCol.rxBass) || unsolvedNotes.length < activeCol.notes.length ? false : now - rxmOnsetTs < (activeCol.rxBass ? 220 : 160) ? null : rxmLower(activeCol);
         if (cc.complete && lower === false) {
           chordVoteFrames = 0; voteFrames = 0; rxmUsed = true;
           if (engineTag) engineTag.textContent = "Heard chord " + cc.status.map(x => rxmNoteLabel(x.midi, null)).join(" ");

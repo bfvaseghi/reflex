@@ -4194,9 +4194,13 @@
      Every item climbs four stages, and only a test after a real gap moves it up:
        1 learning      introduced, not yet recalled on a later day
        2 next day      right and fast after at least 14 hours without practice
-       3 one week      right and fast after at least 6.5 days without practice  ("memorized")
-       4 three weeks   right and fast after at least 20 days without practice
+       3 one week      right and fast after at least 6 days; what builds on it can open
+       4 memorized     right and fast after four weeks without practice
      A miss, or a right answer that is too slow, sends the item back to stage 1.
+
+     Three later days, widely spaced, are what Rawson and Dunlosky (2011) advise after the day something is learned, and a month
+     between sessions was remembered best eight years on (Bahrick and Phelps 1987). After that it is asked every eight weeks,
+     the widest gap those studies tried (Bahrick and others 1993). His Anki dashboard counts a note the same way.
 
      "Fast" is measured against your own baseline: how fast you play notes you know cold, kept separately for
      low, middle and high notes and for chords, so the microphone and the reach to the key are not held
@@ -4213,12 +4217,15 @@
   const RX_HAND = { r: "right hand", l: "left hand", b: "hands together" };
   // the times on file have always included the 0.28 s the page used to wait after an answer, so new ones add it too
   const RX_RT_PAD = 280;
-  const RX_STAGE_NAME = { 0: "not met yet", 1: "learning", 2: "held overnight", 3: "held a week", 4: "held three weeks" };
-  const RX_NEXT_DUE_H = { 1: 16, 2: 7 * 24, 3: 21 * 24, 4: 45 * 24 };
+  const RX_STAGE_NAME = { 0: "not met yet", 1: "learning", 2: "held overnight", 3: "held a week", 4: "memorized" };
+  const RX_NEXT_DUE_H = { 1: 16, 2: 7 * 24, 3: 28 * 24 - 8, 4: 56 * 24 };
   // how far above your baseline an answer may be and still count as known on sight (ms); scales are per note
   const RX_MARGIN = { acc: 600, note: 500, rd: 700, chs: 900, chy: 1100, inv: 1500, inm: 1300, ear: 1600, ks: 900, ksm: 1200, ksr: 700, sc: 450 };
   const RX_FLOOR_DEFAULT = { lo: 900, mid: 750, hi: 800, multi: 1300 };
   const RX_FLOOR_CAP = { lo: 1100, mid: 1000, hi: 1050, multi: 1700 };
+  /* The 24 notes on the two staves also have to come at a sight-reader's speed before they count as memorized. The middle group of
+     pianists in Waters, Townsend and Underwood (1998) named a note in about 0.7 s; finding the key adds about 0.3 (an estimate). */
+  const RX_SIGHT = { lo: 1100, mid: 1000, hi: 1000 };
   const RX_INT = {
     m2: [1, 2, "minor second"], M2: [2, 2, "major second"], m3: [3, 3, "minor third"], M3: [4, 3, "major third"],
     P4: [5, 4, "perfect fourth"], TT: [6, 4, "tritone"], P5: [7, 5, "perfect fifth"],
@@ -4333,7 +4340,7 @@
   })();
   const RX_GROUP_OF = {};
   RX_GROUPS.forEach(g => g.items.forEach(id => { RX_GROUP_OF[id] = g; }));
-  // a track opens once the notes it reads are memorized (passed the one-week test)
+  // a track opens once the notes it reads have held a week
   const RX_TRACK_OPENS = { notes: [], rhythm: [], chords: [], scales: [], accidentals: ["N1", "N2", "N3", "N4"], intervals: ["N1", "N2", "N3"], keys: ["N1", "N2", "N3", "N4", "A1", "A2"] };
   const RX_BLOCKS = ["read", "play", "rhythm"];
   const RX_BLOCK_NAME = { read: "Reading", play: "Chords and scales", rhythm: "Rhythm" };
@@ -4347,6 +4354,10 @@
     if (!m.daily) m.daily = { date: "", newCount: 0 };
     if (!m.exams) m.exams = {};
     if (!m.cert) m.cert = {};
+    if (m.rule !== 2) {   // Dec 23, 2026: the last test went from three weeks to four
+      Object.values(m.items).forEach(st => { const k = st.back ? "back" : "due"; if (st.stage === 3 && st[k]) st[k] += (RX_NEXT_DUE_H[3] - 21 * 24) * 3600000; });
+      m.rule = 2;
+    }
     return m;
   }
   function rxMemToday() { return formatLocalISODate(new Date()); }
@@ -4380,7 +4391,7 @@
     return Math.min(RX_FLOOR_CAP[band], rxPct(meds, 0.3));
   }
   /* The aim tightens as an item ages. The day after meeting a note, answering it without counting is enough, which a
-     little extra time allows; by the three-week test it has to come at once. */
+     little extra time allows; by the four-week test it has to come at once. */
   const RX_EASE = { 1: 450, 2: 200 };
   function rxTestLimit(id, midis, stage) { return rxFastLimit(id, midis) + (RX_EASE[stage] || 0) * (rxFacet(id) === "sc" ? 4 : 1); }
   function rxFastLimit(id, midis) {
@@ -4404,7 +4415,7 @@
     return open;
   }
   function rxItemNeeds(id) {
-    // a chord read on the staff needs its notes memorized first
+    // a chord read on the staff needs its notes to have held a week first
     const f = rxFacet(id);
     if (f === "chs") {
       const c = RX_CHORD[rxKey(id)];
@@ -4446,7 +4457,7 @@
   }
 
   /* A track is finished for the focus slots once its first cold exam passes. It is certified once the exam
-     has passed twice, at least a week apart, and every item in it has passed its three-week test. The whole
+     has passed twice, at least a week apart, and every item in it is memorized. The whole
      program is complete when every track is certified and the final exam (sixty mixed items plus a reading
      run at 60 beats a minute) has passed twice, a week apart. */
   const RX_EXAM_PASS = 0.95, RX_EXAM_GAP_D = 7, RX_FINAL_N = 60, RX_FINAL_BPM = 60;
@@ -4851,31 +4862,44 @@
   function rxMemSessionSec() { return guidedStageSec.reduce((a, b) => a + (b || 0), 0); }
   /* ---------- leaving things alone, and speed ----------
      An item whose own delayed test is coming up is left out of practice, so the test measures a real gap: the last five
-     days before a one-week test, fourteen before the three-week test, twenty-one before the ones after that. */
-  const RX_REST_D = { 2: 5, 3: 14, 4: 21 };
+     days before a one-week test, and the last four weeks before the tests after that. */
+  const RX_REST_D = { 2: 5, 3: 28, 4: 28 };
   /* A pass only moves an item up when the whole gap has gone by since it last moved. An item asked early, because it
      slipped in practice, keeps its place when it passes and goes back to the date it already had. */
-  const RX_GAP_H = { 1: 10, 2: 6 * 24, 3: 20 * 24, 4: 0 };
+  const RX_GAP_H = { 1: 10, 2: 6 * 24, 3: 27 * 24 + 8, 4: 0 };
   function rxSince(st) {
     if (st.at) return st.at;
     // records from before version 8 don't say when a stage began, so go by the last test before today
     const old = (st.tests || []).filter(t => t.d !== rxMemToday());
     return Math.max(old.length ? Date.parse(old[old.length - 1].d + "T20:00:00") || 0 : 0, st.intro || 0);
   }
-  function rxPassed(st) {
+  // the typical time of the last five right answers, this one included, so that one lucky or slow answer decides nothing
+  function rxTypical(st, rt) { return rxPct((st.rts || []).concat(rt ? [rt] : []).slice(-5), 0.5) - RX_RT_PAD; }
+  function rxSightAim(id) { return /^N[1-4]$/.test((RX_GROUP_OF[id] || {}).id || "") ? RX_SIGHT[rxBand(id, [rxItemMid(id)])] : Infinity; }
+  function rxPassed(st, id, rt) {
     const before = st.stage || 1, now = Date.now(), whole = now - rxSince(st) >= RX_GAP_H[before] * 3600000;
     st.fails = 0;
+    if (whole && before === 3 && rxTypical(st, rt) > rxSightAim(id)) {
+      // it has lasted; what it lacks is speed, so it goes into the speed work and is asked again in a week
+      st.lasted = 1; st.due = now + 7 * 24 * 3600000; delete st.back;
+      return "slow";
+    }
+    delete st.lasted;
     if (whole) { st.stage = Math.min(4, before + 1); st.at = now; st.due = now + RX_NEXT_DUE_H[st.stage] * 3600000; }
     else st.due = Math.max(st.back || 0, rxSince(st) + RX_NEXT_DUE_H[before] * 3600000, now + RX_NEXT_DUE_H[1] * 3600000);
     delete st.back;
     st.peak = Math.max(st.peak || 0, st.stage || 1);
     return whole;
   }
-  function rxFailed(st) { st.stage = 1; st.at = Date.now(); st.fails = (st.fails || 0) + 1; st.due = Date.now() + RX_NEXT_DUE_H[1] * 3600000; delete st.back; }
+  function rxFailed(st) { st.stage = 1; st.at = Date.now(); st.fails = (st.fails || 0) + 1; st.due = Date.now() + RX_NEXT_DUE_H[1] * 3600000; delete st.back; delete st.lasted; }
+  function rxPassWords(up, before, id, st, rt) {
+    if (up === "slow") return `Held four weeks, but usually ${(Math.ceil(rxTypical(st, rt) / 100) / 10).toFixed(1)} s. Aim for ${(rxSightAim(id) / 1000).toFixed(1)} s`;
+    return !up || before === 4 ? "Still there" : before === 1 ? "Held overnight" : before === 2 ? "Held a week" : "Memorized";
+  }
   // a slip on something already passed: ask it again tomorrow, and remember when its own test was due
   function rxAskSoon(st, ts) { if (st.due && st.due > ts) { if ((st.stage || 1) >= 2) st.back = st.back || st.due; st.due = ts; } }
   function rxResting(id) {
-    const st = rxSt(id), d = st && RX_REST_D[st.stage || 1];
+    const st = rxSt(id), d = st && !st.lasted && RX_REST_D[st.stage || 1];
     return !!(d && st.due && st.due - Date.now() < d * 86400000);
   }
   /* Once a part's tests and new items are through, the time it has left goes to speed: things you know, the slowest
@@ -5191,9 +5215,9 @@
       st.lastSeen = Date.now();
       st.tests = (st.tests || []).concat([{ d: today, ok, rt: Math.round(rt), stage: before }]).slice(-12);
       if (fast) {
-        const up = rxPassed(st);
+        const up = rxPassed(st, c.id, rt);
         s.results.pass.push(c.id);
-        if (f !== "rh") more = !up || before === 4 ? `${sec}. Still there.` : before === 1 ? `${sec}. Held overnight.` : before === 2 ? `${sec}. Held a week: you know it.` : `${sec}. Held three weeks.`;
+        if (f !== "rh") more = `${sec}. ${rxPassWords(up, before, c.id, st, rt)}.`;
       } else {
         backToLearning();
         (ok ? s.results.slow : s.results.fail).push(c.id);
@@ -5206,7 +5230,7 @@
       st.tests = (st.tests || []).concat([{ d: today, ok, rt: Math.round(rt), stage: before, exam: ex.track }]).slice(-12);
       if (fast) {
         ex.fast++;
-        if (wasDue) { rxPassed(st); s.results.pass.push(c.id); }
+        if (wasDue) { rxPassed(st, c.id, rt); s.results.pass.push(c.id); }
       } else {
         ex.miss.push(c.id);
         backToLearning();
@@ -5227,7 +5251,7 @@
     if (c.kind === "warm") return 380;
     if (f === "rh") return 1900;
     if (c.kind === "study") return 900;
-    return fast ? (more === sec ? 640 : 1150) : ok ? 1250 : 1050;
+    return fast ? (more === sec ? 640 : more.length > 40 ? 2600 : 1150) : ok ? 1250 : 1050;
   }
   function rxMemNext() {
     if (!rxMem.s || rxMem.s.ending) return;
@@ -5311,6 +5335,7 @@
   const RX_FEED_ADDS = 6;
   function rxMemFeed(id, clean, ms, how) {
     if (!RX_GROUP_OF[id]) return "";
+    ms += RX_RT_PAD;
     const m = rxM(), today = rxMemToday(), now = Date.now();
     if (!m.feed || m.feed.date !== today) m.feed = { date: today, hits: {}, tested: {}, adds: 0, passed: 0, failed: 0 };
     const fd = m.feed;
@@ -5326,9 +5351,9 @@
         st.lastSeen = now;
         st.tests = (st.tests || []).concat([{ d: today, ok: clean, rt: Math.round(ms), stage: before, from: "notes tab" }]).slice(-12);
         if (fast) {
-          const up = rxPassed(st);
+          const up = rxPassed(st, id, ms);
           fd.passed++;
-          msg = !up || before === 4 ? "still there" : before === 1 ? "held overnight" : before === 2 ? "held a week: you know it" : "held three weeks";
+          msg = lc(rxPassWords(up, before, id, st, ms)).replace(". A", ", a");
         } else {
           rxFailed(st);
           fd.failed++;
@@ -5547,14 +5572,15 @@
     const tests = log.filter(x => x.kind === "test"), held = tests.filter(x => x.fast).length;
     const back = [...new Set(s.results.fail.concat(s.results.slow))];
     const uniq = (list) => [...new Set(list)];
-    const known = uniq(s.results.pass.filter(id => rxStage(id) >= 3)), night = uniq(s.results.pass.filter(id => rxStage(id) === 2));
+    const mem = uniq(s.results.pass.filter(id => rxStage(id) === 4)), week = uniq(s.results.pass.filter(id => rxStage(id) === 3)), night = uniq(s.results.pass.filter(id => rxStage(id) === 2));
     const mins = Math.max(1, Math.round(rxMemSessionSec() / 60));
     const stats = [[mins, mins === 1 ? "minute" : "minutes"]];
     if (ex) stats.push([`${Math.round((ex.pct || 0) * 100)}%`, "on the exam"]);
     if (tests.length) stats.push([`${held} of ${tests.length}`, "remembered"]);
     if (s.runSeq && s.runScore != null) stats.push([s.runScore, "reading run"]);
     const lists = [];
-    if (known.length) lists.push(["Held a week or more", known, "t3"]);
+    if (mem.length) lists.push(["Memorized", mem, "t4"]);
+    if (week.length) lists.push(["Held a week", week, "t3"]);
     if (night.length) lists.push(["Held overnight", night, "t2"]);
     if (s.introduced.length) lists.push(["New today", s.introduced, "t1"]);
     if (back.length) lists.push(["Coming back tomorrow", back, "is-no"]);
@@ -5566,9 +5592,9 @@
       if (ex.track === "final" && !ex.pass && (ex.pct || 0) >= RX_EXAM_PASS) sub = `The reading run needs 95 at ${RX_FINAL_BPM} beats a minute.`;
       else if (!ex.pass) sub = `It needs ${Math.round(RX_EXAM_PASS * 100)}%. It comes back once ${ex.miss.length === 1 ? "the one you missed has" : "the ones you missed have"} held for a week again.`;
       else if (e.passes.length === 1) sub = `The second one opens in ${RX_EXAM_GAP_D} days.`;
-      else if (ex.track !== "final" && !m.cert[ex.track]) sub = "It’s certified once everything in it has held for three weeks.";
+      else if (ex.track !== "final" && !m.cert[ex.track]) sub = "It’s certified once everything in it is memorized.";
     }
-    certs.forEach(tr => { kicker = RX_TRACK_NAME[tr]; title = "Certified"; sub = "Two exams a week apart, and every item held for three weeks."; });
+    certs.forEach(tr => { kicker = RX_TRACK_NAME[tr]; title = "Certified"; sub = "Two exams a week apart, and every item memorized."; });
     if (m.grad === rxMemToday() && ex && ex.track === "final" && ex.pass) { kicker = "Reflex"; title = "Program complete"; sub = "Every track certified, and the final exam passed twice, a week apart."; }
     showStageOverlay(kicker, title, sub, () => rxCloseStage(), "Practice more", () => rxMemPractice(), stats, rxTagLists(lists));
     document.getElementById("ovPrimaryBtn").textContent = "Done";
@@ -5587,13 +5613,13 @@
   function rxTrackState(tr) {
     const m = rxM(), items = rxTrackItems(tr), tot = items.length;
     const n = [0, 1, 2, 3, 4].map(k => items.filter(id => rxStage(id) === k).length);
-    const e = rxExam(tr), open = rxTrackOpen(tr), mem = n[3] + n[4];
+    const e = rxExam(tr), open = rxTrackOpen(tr), mem = n[4], held = n[3] + n[4];
     let label = open ? `${mem} of ${tot}` : "later";
     if (m.cert[tr]) label = "certified";
     else if (e.passes.length >= 2) label = "exams passed";
     else if (e.passes.length === 1) label = rxExamWaitDays(tr) ? `second exam in ${rxExamWaitDays(tr)} days` : "second exam ready";
-    else if (open && mem === tot) label = "exam ready";
-    return { tot, mem, met: tot - n[0], n, open, label, cert: !!m.cert[tr] };
+    else if (open && held === tot) label = "exam ready";
+    return { tot, mem, held, met: tot - n[0], n, open, label, cert: !!m.cert[tr] };
   }
 
   /* ---------- the start screen ---------- */

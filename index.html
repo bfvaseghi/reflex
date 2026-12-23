@@ -1186,6 +1186,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
 .rx-mem-key { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0 14px; }
 .rx-tier-mem { background: #1B684F; border-color: #1B684F; color: #fff; }
 .rx-tier-known { background: #DCEBE3; border-color: #9CC4B1; color: #1E4F3D; }
+.rx-tier-week { background: #A9D0BE; border-color: #6FA98F; color: #123D2D; }
 .rx-tier-learning { background: #F5E7CF; border-color: #DDBB86; color: #6B4A16; }
 .rx-tier-slip { background: #F6DAD7; border-color: #D79A94; color: #8A231C; }
 .rx-tier-new { background: transparent; color: #8C877C; border-style: dashed; }
@@ -5463,7 +5464,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
 
   /* ---------- stay current: a restored window can hold an old copy of the page, so ask the site which build is live ---------- */
   (function rxWatchBuild() {
-    const mine = "20261211-224500";
+    const mine = "20261223-013000";
     const check = () => {
       try {
         fetch("sw.js", { cache: "no-store" }).then(r => (r.ok ? r.text() : "")).then(txt => {
@@ -6438,9 +6439,13 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
      Every item climbs four stages, and only a test after a real gap moves it up:
        1 learning      introduced, not yet recalled on a later day
        2 next day      right and fast after at least 14 hours without practice
-       3 one week      right and fast after at least 6.5 days without practice  ("memorized")
-       4 three weeks   right and fast after at least 20 days without practice
+       3 one week      right and fast after at least 6.5 days without practice; what builds on it can open
+       4 memorized     right and fast four weeks after its last test
      A miss, or a right answer that is too slow, sends the item back to stage 1.
+
+     Three later days, widely spaced, are what Rawson and Dunlosky (2011) advise after the day something is learned, and a month
+     between sessions was remembered best eight years on (Bahrick and Phelps 1987). After that it is asked every eight weeks,
+     the widest gap those studies tried (Bahrick and others 1993). His Anki dashboard counts a note the same way.
 
      "Fast" is measured against your own baseline: how fast you play notes you know cold, kept separately for
      low, middle and high notes and for chords, so the microphone and the reach to the key are not held
@@ -6454,12 +6459,16 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
   let rxMemKs = "C", rxMemRhythm = false;
   const RX_TRACKS = ["notes", "rhythm", "accidentals", "intervals", "chords", "keys"];
   const RX_TRACK_NAME = { notes: "Notes", rhythm: "Rhythm", accidentals: "Sharps and flats", intervals: "Intervals", chords: "Chords", keys: "Keys and scales" };
-  const RX_STAGE_NAME = { 0: "not yet met", 1: "learning", 2: "next day", 3: "one week", 4: "three weeks" };
-  const RX_NEXT_DUE_H = { 1: 16, 2: 7 * 24, 3: 21 * 24, 4: 45 * 24 };
+  const RX_STAGE_NAME = { 0: "not yet met", 1: "learning", 2: "next day", 3: "one week", 4: "memorized" };
+  const RX_NEXT_DUE_H = { 1: 16, 2: 7 * 24, 3: 28 * 24 - 8, 4: 56 * 24 };
   // how far above your baseline an answer may be and still count as known on sight (ms); scales are per note
   const RX_MARGIN = { acc: 600, note: 500, rd: 700, chs: 900, chy: 1100, inv: 1500, inm: 1300, ear: 1600, ks: 900, ksm: 1200, ksr: 700, sc: 450 };
   const RX_FLOOR_DEFAULT = { lo: 900, mid: 750, hi: 800, multi: 1300 };
   const RX_FLOOR_CAP = { lo: 1100, mid: 1000, hi: 1050, multi: 1700 };
+  /* The 24 notes on the two staves also have to come at a sight-reader's speed before they count as memorized. The middle group of
+     pianists in Waters, Townsend and Underwood (1998) named a note in about 0.7 s; finding the key adds about 0.3 (an estimate), and
+     the times kept here include the 0.28 s the page waits after an answer. */
+  const RX_SIGHT = { lo: 1380, mid: 1280, hi: 1280 };
   const RX_INT = {
     m2: [1, 2, "minor second"], M2: [2, 2, "major second"], m3: [3, 3, "minor third"], M3: [4, 3, "major third"],
     P4: [5, 4, "perfect fourth"], TT: [6, 4, "tritone"], P5: [7, 5, "perfect fifth"],
@@ -6568,7 +6577,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
   (function () { const i = RX_GROUPS.findIndex(g => g.id === "K0"), j = RX_GROUPS.findIndex(g => g.track === "keys"); if (i > j && j >= 0) RX_GROUPS.splice(j, 0, RX_GROUPS.splice(i, 1)[0]); })();
   const RX_GROUP_OF = {};
   RX_GROUPS.forEach(g => g.items.forEach(id => { RX_GROUP_OF[id] = g; }));
-  // a track opens once the notes it reads are memorized (passed the one-week test)
+  // a track opens once the notes it reads have held a week
   const RX_TRACK_OPENS = { notes: [], rhythm: [], accidentals: ["N1", "N2", "N3", "N4"], intervals: ["N1", "N2", "N3"], chords: [], keys: [] };
   const RX_BLOCKS = ["read", "play", "rhythm"];
   const RX_BLOCK_NAME = { read: "Reading notes", play: "Chords and scales", rhythm: "Rhythm" };
@@ -6582,6 +6591,10 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
     if (!m.daily) m.daily = { date: "", newCount: 0 };
     if (!m.exams) m.exams = {};
     if (!m.cert) m.cert = {};
+    if (m.rule !== 2) {   // Dec 23, 2026: the last test went from three weeks to four
+      Object.values(m.items).forEach(st => { if (st.stage === 3 && st.due) st.due += (RX_NEXT_DUE_H[3] - 21 * 24) * 3600000; });
+      m.rule = 2;
+    }
     return m;
   }
   function rxMemToday() { return formatLocalISODate(new Date()); }
@@ -6622,6 +6635,27 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
     return rxFloor(rxBand(id, midis)) + (RX_MARGIN[f] || 600);
   }
 
+  /* ---------- moving up ----------
+     The four-week test only counts four weeks after the last one: asked early, because it slipped somewhere, an item keeps its
+     place and the four weeks start again. One of the 24 staff notes that has lasted but is usually too slow keeps its place too,
+     and is asked again in a week. The typical time is the middle of the last five right answers, this one included. */
+  function rxTypical(st, rt) { return rxPct((st.rts || []).concat([rt]).slice(-5), 0.5); }
+  function rxSightAim(id) { return /^N[1-4]$/.test((RX_GROUP_OF[id] || {}).id || "") ? RX_SIGHT[rxBand(id, [rxItemMid(id)])] : Infinity; }
+  function rxClimb(st, id, rt) {
+    const before = st.stage || 1, now = Date.now(), old = (st.tests || []).filter(t => t.d !== rxMemToday()), last = old[old.length - 1];
+    st.fails = 0;
+    if (before === 3 && !st.lasted && last && now - Date.parse(last.d + "T20:00:00") < 27 * 86400000) { st.due = now + RX_NEXT_DUE_H[3] * 3600000; return "early"; }
+    if (before === 3 && rxTypical(st, rt) > rxSightAim(id)) { st.lasted = 1; st.due = now + 7 * 24 * 3600000; return "slow"; }
+    delete st.lasted;
+    st.stage = Math.min(4, before + 1); st.peak = Math.max(st.peak || 0, st.stage);
+    st.due = now + RX_NEXT_DUE_H[st.stage] * 3600000;
+    return "up";
+  }
+  function rxClimbWords(how, before, id, st, rt) {
+    if (how === "slow") return `held four weeks, but usually ${(Math.ceil(rxTypical(st, rt) / 100) / 10).toFixed(1)} s. Aim for ${(rxSightAim(id) / 1000).toFixed(1)}`;
+    return how === "early" || before === 4 ? "still there" : before === 1 ? "held overnight" : before === 2 ? "held a week" : "memorized";
+  }
+
   /* ---------- what is open ---------- */
   function rxGroupAll(g, minStage) { return g.items.every(id => rxPeak(id) >= minStage); }
   function rxTrackOpen(track) {
@@ -6634,7 +6668,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
     return open;
   }
   function rxItemNeeds(id) {
-    // a chord read on the staff needs its notes memorized first
+    // a chord read on the staff needs its notes to have held a week first
     const f = rxFacet(id);
     if (f === "chs") {
       const c = RX_CHORD[rxKey(id)];
@@ -6678,7 +6712,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
      the first open track, which keeps it until everything in that track is memorized. Earlier tracks still come
      back for their delayed tests, but nothing new starts elsewhere. */
   /* A track is finished for the focus slots once its first cold exam passes. It is certified once the exam
-     has passed twice, at least a week apart, and every item in it has passed its three-week test. The whole
+     has passed twice, at least a week apart, and every item in it is memorized. The whole
      program is complete when every track is certified and the final exam (sixty mixed items plus a reading
      run at 60 beats a minute) has passed twice, a week apart. */
   const RX_EXAM_PASS = 0.95, RX_EXAM_GAP_D = 7, RX_FINAL_N = 60, RX_FINAL_BPM = 60;
@@ -7269,15 +7303,11 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
     const sec = (rt / 1000).toFixed(1);
     const where = f === "note" ? `, ${rxPosWhere(POS_BY_ID[rxKey(c.id)])}` : "";
     const backToLearning = () => {
-      st.stage = 1; st.fails = (st.fails || 0) + 1;
+      st.stage = 1; st.fails = (st.fails || 0) + 1; delete st.lasted;
       st.due = Date.now() + RX_NEXT_DUE_H[1] * 3600000;
       s.drill.push({ id: c.id, run: 0, reps: 0 });
       const pt = rxPartner(c.id);
       if (!ok && pt && m.items[pt] && !s.drill.some(x => x.id === pt)) s.drill.push({ id: pt, run: 0, reps: 0 });
-    };
-    const climb = (before) => {
-      st.stage = Math.min(4, before + 1); st.fails = 0; st.peak = Math.max(st.peak || 0, st.stage);
-      st.due = Date.now() + RX_NEXT_DUE_H[st.stage] * 3600000;
     };
     if (c.kind === "warm") {
       msg = ok ? "Warmed up." : "Warm-up done.";
@@ -7309,9 +7339,9 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
       st.lastSeen = Date.now();
       st.tests = (st.tests || []).concat([{ d: today, ok, rt: Math.round(rt), stage: before }]).slice(-12);
       if (fast) {
-        climb(before);
+        const how = rxClimb(st, c.id, rt);
         s.results.pass.push(c.id);
-        msg = st.stage === 3 && before === 2 ? `${rxLabel(c.id)}: memorized.` : st.stage === 4 && before === 3 ? `${rxLabel(c.id)}: three weeks.` : `Right, ${sec} s.`;
+        msg = before === 1 ? `Right, ${sec} s.` : `${rxLabel(c.id)}: ${rxClimbWords(how, before, c.id, st, rt)}.`;
       } else {
         backToLearning();
         (ok ? s.results.slow : s.results.fail).push(c.id);
@@ -7326,7 +7356,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
       st.tests = (st.tests || []).concat([{ d: today, ok, rt: Math.round(rt), stage: before, exam: ex.track }]).slice(-12);
       if (fast) {
         ex.fast++;
-        if (wasDue) { climb(before); s.results.pass.push(c.id); }
+        if (wasDue) { rxClimb(st, c.id, rt); s.results.pass.push(c.id); }
         msg = `Right, ${sec} s.`;
       } else {
         ex.miss.push(c.id);
@@ -7422,12 +7452,11 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
         st.lastSeen = now;
         st.tests = (st.tests || []).concat([{ d: today, ok: clean, rt: Math.round(ms), stage: before, from: "notes tab" }]).slice(-12);
         if (fast) {
-          st.stage = Math.min(4, before + 1); st.fails = 0; st.peak = Math.max(st.peak || 0, st.stage);
-          st.due = now + RX_NEXT_DUE_H[st.stage] * 3600000;
+          const how = rxClimb(st, id, ms);
           fd.passed++;
-          msg = before === 1 ? `${rxShortLabel(id)}: next-day check passed` : st.stage === 3 ? `${rxShortLabel(id)}: memorized` : `${rxShortLabel(id)}: test passed`;
+          msg = `${rxShortLabel(id)}: ${rxClimbWords(how, before, id, st, ms)}`;
         } else {
-          st.stage = 1; st.fails = (st.fails || 0) + 1; st.due = now + RX_NEXT_DUE_H[1] * 3600000;
+          st.stage = 1; st.fails = (st.fails || 0) + 1; st.due = now + RX_NEXT_DUE_H[1] * 3600000; delete st.lasted;
           fd.failed++;
           msg = `${rxShortLabel(id)}: back to learning`;
         }
@@ -7643,7 +7672,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
     const tests = log.filter(x => x.kind === "test").length;
     const passedTests = log.filter(x => x.kind === "test" && x.fast).length;
     const back = [...new Set(s.results.fail.concat(s.results.slow))];
-    const memNow = [...new Set(s.results.pass.filter(id => rxStage(id) === 3))];
+    const memNow = [...new Set(s.results.pass.filter(id => rxStage(id) === 4))], weekNow = [...new Set(s.results.pass.filter(id => rxStage(id) === 3))];
     const tiles = [];
     if (ex) tiles.push([`${Math.round((ex.pct || 0) * 100)}%`, ex.pass ? `${rxExamName(ex.track)} passed` : rxExamName(ex.track), ex.pass ? "is-good" : "is-bad"]);
     if (tests) tiles.push([`${passedTests}/${tests}`, "tests passed"]);
@@ -7654,6 +7683,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
     const rows = [];
     if (back.length) rows.push(["Back to learning", back, "slip"]);
     if (memNow.length) rows.push(["Memorized", memNow, "mem"]);
+    if (weekNow.length) rows.push(["Held a week", weekNow, "week"]);
     if (s.introduced.length) rows.push(["New", s.introduced, "learning"]);
     if (s.runMiss && s.runMiss.length) rows.push(["Missed in the run", [...new Set(s.runMiss)], "slip"]);
     let kicker = "Lesson complete", title = tests ? `${passedTests} of ${tests} passed` : s.introduced.length ? `${s.introduced.length} new` : "Done for today", sub = "";
@@ -7663,9 +7693,9 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
       if (ex.track === "final" && !ex.pass && (ex.pct || 0) >= RX_EXAM_PASS) sub = `The reading run needs 95% at ${RX_FINAL_BPM} bpm.`;
       else if (!ex.pass) sub = `It comes back once ${ex.miss.length === 1 ? "that item passes" : "those items pass"} the one-week test again.`;
       else if (e.passes.length === 1) sub = `The second exam opens in ${RX_EXAM_GAP_D} days.`;
-      else if (ex.track !== "final" && !m.cert[ex.track]) sub = "Certified once every item has passed its three-week test.";
+      else if (ex.track !== "final" && !m.cert[ex.track]) sub = "Certified once every item is memorized.";
     }
-    certs.forEach(tr => { kicker = "Certified"; title = `${RX_TRACK_NAME[tr]}: certified`; sub = "Two cold exams a week apart, and every item held for three weeks."; });
+    certs.forEach(tr => { kicker = "Certified"; title = `${RX_TRACK_NAME[tr]}: certified`; sub = "Two cold exams a week apart, and every item memorized."; });
     if (m.grad === rxMemToday() && ex && ex.track === "final" && ex.pass) { kicker = "Reflex"; title = "Program complete"; sub = "Every track certified, and the final exam passed twice, a week apart."; }
     showStageOverlay(kicker, title, sub, () => rxMemIdle(), "Practice more", () => rxMemPractice(), null,
       rxTiles(tiles) + rxChipRows(rows));
@@ -7696,14 +7726,14 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
   }
   function rxTrackState(tr) {
     const m = rxM(), items = rxTrackItems(tr), tot = items.length;
-    const mem = items.filter(id => rxStage(id) >= 3).length, met = items.filter(id => rxStage(id) >= 1).length;
+    const mem = items.filter(id => rxStage(id) === 4).length, held = items.filter(id => rxStage(id) >= 3).length, met = items.filter(id => rxStage(id) >= 1).length;
     const e = rxExam(tr), open = rxTrackOpen(tr);
     let label = open ? `${mem} of ${tot}` : "later";
     if (m.cert[tr]) label = "certified";
-    else if (e.passes.length >= 2) label = "holding 3 weeks";
+    else if (e.passes.length >= 2) label = `${mem} of ${tot}`;
     else if (e.passes.length === 1) label = rxExamWaitDays(tr) ? `exam 2 in ${rxExamWaitDays(tr)} d` : "exam 2 ready";
-    else if (open && mem === tot) label = "exam ready";
-    return { tot, mem, met, open, label, cert: !!m.cert[tr] };
+    else if (open && held === tot) label = "exam ready";
+    return { tot, mem, held, met, open, label, cert: !!m.cert[tr] };
   }
   function rxBarFill(t) {
     const a = Math.round(100 * t.mem / t.tot), b = Math.round(100 * (t.met - t.mem) / t.tot);
@@ -7791,7 +7821,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
       const t = rxTrackState(tr), e = rxExam(tr), items = rxTrackItems(tr);
       const held = items.filter(id => rxPeak(id) >= 4).length;
       return `<div class="rx-cert-row${t.open ? "" : " is-locked"}"><b>${rxEsc(RX_TRACK_NAME[tr])}</b><span class="rx-cert-bar">${rxBarFill(t)}<small>${t.mem}/${t.tot}</small></span>`
-        + `<span class="rx-steps">${pill(e.passes[0], e.passes[0] ? `Exam ${fmt(e.passes[0])}` : "Exam 1", "Every item, cold: 95% right and fast")}${pill(e.passes[1], e.passes[1] ? `Exam ${fmt(e.passes[1])}` : "Exam 2", "The same exam, at least a week later")}${pill(held === items.length, `3 weeks ${held}/${items.length}`, "Items that have passed a three-week test")}${pill(m.cert[tr], m.cert[tr] ? `Certified ${fmt(m.cert[tr])}` : "Certified")}</span></div>`;
+        + `<span class="rx-steps">${pill(e.passes[0], e.passes[0] ? `Exam ${fmt(e.passes[0])}` : "Exam 1", "Every item, cold: 95% right and fast")}${pill(e.passes[1], e.passes[1] ? `Exam ${fmt(e.passes[1])}` : "Exam 2", "The same exam, at least a week later")}${pill(held === items.length, `Memorized ${held}/${items.length}`, "Right and fast the next day, after a week, and four weeks after that")}${pill(m.cert[tr], m.cert[tr] ? `Certified ${fmt(m.cert[tr])}` : "Certified")}</span></div>`;
     }).join("");
     const f = rxExam("final");
     const final = `<div class="rx-cert-row rx-cert-final${RX_TRACKS.every(t => m.cert[t]) ? "" : " is-locked"}"><b>Final</b><span class="rx-cert-note">${RX_FINAL_N} mixed items and a reading run at ${RX_FINAL_BPM} bpm</span>`
@@ -7799,12 +7829,12 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
     return `<div class="rx-cert">${rows}${final}</div>`;
   }
   function rxMemRenderMap(box) {
-    const cls = { 0: "new", 1: "learning", 2: "known", 3: "mem", 4: "mem" };
+    const cls = { 0: "new", 1: "learning", 2: "known", 3: "week", 4: "mem" };
     const slots = rxSlots();
     const tracks = RX_TRACKS.map(tr => {
       const gs = RX_GROUPS.filter(g => g.track === tr);
       const body = gs.map(g => {
-        const done = g.items.filter(id => rxStage(id) >= 3).length;
+        const done = g.items.filter(id => rxStage(id) === 4).length;
         const open = rxGroupOpen(g);
         const status = done === g.items.length ? "memorized" : open ? `${done}/${g.items.length}` : "waiting";
         const chips = g.items.map(id => `<span class="rx-mem-chip rx-tier-${cls[rxStage(id)]}" title="${rxEsc(rxLabel(id))}: ${rxEsc(RX_STAGE_NAME[rxStage(id)])}">${rxEsc(rxShortLabel(id))}</span>`).join("");
@@ -7814,7 +7844,7 @@ body.rx-focus .folio-shell { padding-top: env(safe-area-inset-top, 0px); }
     }).join("");
     const fl = (b) => (rxFloor(b) / 1000).toFixed(2);
     box.innerHTML = `${rxCertTable()}
-      <div class="rx-mem-key"><span class="rx-mem-chip rx-tier-new">not met</span><span class="rx-mem-chip rx-tier-learning">learning</span><span class="rx-mem-chip rx-tier-known">passed next day</span><span class="rx-mem-chip rx-tier-mem">memorized</span><span class="rx-prog-fine">Your baseline: ${fl("lo")} s low notes, ${fl("mid")} s middle, ${fl("hi")} s high, ${fl("multi")} s chords</span></div>
+      <div class="rx-mem-key"><span class="rx-mem-chip rx-tier-new">not met</span><span class="rx-mem-chip rx-tier-learning">learning</span><span class="rx-mem-chip rx-tier-known">passed next day</span><span class="rx-mem-chip rx-tier-week">held a week</span><span class="rx-mem-chip rx-tier-mem">memorized</span><span class="rx-prog-fine">Your baseline: ${fl("lo")} s low notes, ${fl("mid")} s middle, ${fl("hi")} s high, ${fl("multi")} s chords</span></div>
       ${rxStaffMapSvg()}
       <div class="rx-mem-map">${tracks}</div>`;
   }

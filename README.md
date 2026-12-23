@@ -15,6 +15,12 @@ Live at https://bfvaseghi.github.io/reflex/
 
 The page in `new/` starts from the progress already in the browser and keeps its own record. It never writes to the live one.
 
+## What counts as memorized
+
+An item is memorized once it has been right and fast on three later days: the next day, a week after that, and after four weeks. The 24 notes on the two staves also have to come in about a second, a typical sight-reader's 0.7 s and an estimated 0.3 to reach the key. After that each item is asked every eight weeks. A miss or a slow answer sends it back to learning. New tracks and exams still open once the items they need have held a week.
+
+The spacing follows Rawson and Dunlosky (2011), Bahrick and Phelps (1987) and Bahrick and others (1993), and the speed Waters, Townsend and Underwood (1998). The Piano page of the Anki dashboard uses the same rule, so change both together. The numbers are `RX_NEXT_DUE_H`, `RX_REST_D`, `RX_GAP_H` and `RX_SIGHT` in `src/app.js`, and `RX_NEXT_DUE_H` and `RX_SIGHT` in the live `index.html`.
+
 ## Building
 
 `src/` is joined into a single page, because that is what the offline copy and the Dock and Home Screen apps load. It needs only Python; if Node is installed, the script is checked before anything is written.

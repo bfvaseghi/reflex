@@ -376,7 +376,7 @@
     return { ex, due: due.length, news, sec, mins: total >= budget * 0.8 ? Math.max(rxLessonMins(), Math.round(total / 60)) : Math.max(2, Math.round(total / 60)), short: total < budget * 0.8, parts: live.map(b => Math.round(100 * RX_BLOCK_SHARE[b] / tot) / 100) };
   }
   /* The staff you are filling in: every note Reflex teaches, low to high on each staff. White is still to come; blue
-     deepens as a note holds overnight, for a week, for three. */
+     deepens as a note holds overnight, for a week, and is memorized. */
   function rxStaffPicture(el, big) {
     const w = Math.max(300, Math.min(900, el.clientWidth || 350)), sp = w < 420 ? 7.6 : w < 600 ? 9.5 : w < 760 ? 11.5 : 12.6, half = sp / 2;
     const notes = RX_GROUPS.filter(g => g.track === "notes").flatMap(g => g.items).map(id => ({ id, p: POS_BY_ID[rxKey(id)] })).filter(x => x.p);
@@ -406,7 +406,7 @@
   }
   function rxNoteCounts() {
     const ids = rxTrackItems("notes");
-    return { all: ids.length, known: ids.filter(id => rxStage(id) >= 3).length, way: ids.filter(id => rxStage(id) === 1 || rxStage(id) === 2).length };
+    return { all: ids.length, known: ids.filter(id => rxStage(id) === 4).length, way: ids.filter(id => rxStage(id) >= 1 && rxStage(id) <= 3).length };
   }
   function rxRenderToday() {
     const d = new Date(), s = rxMem.s, now = Date.now();
@@ -416,7 +416,7 @@
     rxEl("tdDay").textContent = d.toLocaleDateString("en-US", { weekday: "long" });
     rxEl("tdMins").textContent = done ? "" : going ? `${Math.max(1, Math.round((s.planSec || rxMemBudgetSec()) / 60 - rxMemSessionSec() / 60))} minutes left` : plan.short ? `about ${plan.mins} minutes` : `${plan.mins} minutes`;
     rxStaffPicture(rxEl("tdStaff"));
-    rxEl("tdKnown").innerHTML = c.known ? `<b>${c.known} of ${c.all}</b> notes known${c.way ? `, <b>${c.way}</b> on the way` : ""}` : c.way ? `<b>${c.way} of ${c.all}</b> notes on the way. Hold one for a week and it’s known.` : `${c.all} notes to learn by heart`;
+    rxEl("tdKnown").innerHTML = c.known ? `<b>${c.known} of ${c.all}</b> notes memorized${c.way ? `, <b>${c.way}</b> on the way` : ""}` : c.way ? `<b>${c.way} of ${c.all}</b> notes on the way. One is memorized after a four-week break.` : `${c.all} notes to learn by heart`;
     const next = Object.keys(rxM().items).filter(id => RX_GROUP_OF[id]).map(id => rxM().items[id].due || Infinity).filter(t => t > now).sort((a, b) => a - b)[0];
     let work;
     if (done) work = "Done for today";
@@ -539,7 +539,7 @@
   const RX_FIFTHS = ["C", "G", "D", "A", "E", "B", "F#", "Db", "Ab", "Eb", "Bb", "F"];
   function rxStageBar(ids) {
     const n = [0, 0, 0, 0, 0]; ids.forEach(id => n[rxStage(id)]++);
-    return `<span class="bar" role="img" aria-label="${n[3] + n[4]} of ${ids.length} known">${[4, 3, 2, 1].map(k => n[k] ? `<i style="width:${100 * n[k] / ids.length}%;background:${RX_K[k]}"></i>` : "").join("")}</span>`;
+    return `<span class="bar" role="img" aria-label="${n[4]} of ${ids.length} memorized">${[4, 3, 2, 1].map(k => n[k] ? `<i style="width:${100 * n[k] / ids.length}%;background:${RX_K[k]}"></i>` : "").join("")}</span>`;
   }
   function rxGroupLines(groups) {
     return `<div class="lines">${groups.map(g => { const met = g.items.some(id => rxSt(id)); return `<div class="line${met ? "" : " is-off"}"><span>${rxEsc(g.title)}</span>${rxStageBar(g.items)}</div>`; }).join("")}</div>`;
@@ -572,15 +572,15 @@
   function rxExamLine(tr) {
     const m = rxM(), e = rxExam(tr), t = rxTrackState(tr), day = (d) => new Date(d + "T12:00:00").toLocaleDateString("en-US", { month: "short", day: "numeric" });
     if (m.cert[tr]) return `Certified ${day(m.cert[tr])}`;
-    if (e.passes.length >= 2) return "Both exams passed. Certified once everything has held three weeks.";
+    if (e.passes.length >= 2) return "Both exams passed. Certified once everything is memorized.";
     if (e.passes.length === 1) return rxExamWaitDays(tr) ? `Exam passed ${day(e.passes[0])}. The second opens in ${rxExamWaitDays(tr)} days.` : "The second exam is ready.";
     if (!t.open) { const gs = RX_TRACK_OPENS[tr].map(g => RX_GROUPS.find(x => x.id === g)); return `Opens once ${gs.length > 3 ? "the notes and sharps it uses have" : "the notes on both staves have"} held a week.`; }
-    return t.mem === t.tot ? "The exam is ready." : "";
+    return t.held === t.tot ? "The exam is ready." : "";
   }
-  function rxHead(tr) { const t = rxTrackState(tr); return `<div class="pg-h"><h2>${rxEsc(RX_TRACK_NAME[tr])}</h2><span>${t.mem} of ${t.tot} known</span></div>`; }
+  function rxHead(tr) { const t = rxTrackState(tr); return `<div class="pg-h"><h2>${rxEsc(RX_TRACK_NAME[tr])}</h2><span>${t.mem} of ${t.tot} memorized</span></div>`; }
   function rxRenderProgress() {
     const box = rxEl("practicePlanProgressBox"), m = rxM();
-    const all = RX_TRACKS.flatMap(rxTrackItems), known = all.filter(id => rxStage(id) >= 3).length, way = all.filter(id => rxStage(id) === 1 || rxStage(id) === 2).length;
+    const all = RX_TRACKS.flatMap(rxTrackItems), known = all.filter(id => rxStage(id) === 4).length, way = all.filter(id => rxStage(id) >= 1 && rxStage(id) <= 3).length;
     const log = rxTeacher().practiceLog || {}; let wk = 0; { const x = new Date(); for (let k = 0; k < 7; k++) { wk += log[formatLocalISODate(x)] || 0; x.setDate(x.getDate() - 1); } }
     const G = (tr, f) => RX_GROUPS.filter(g => g.track === tr && (!f || f(g)));
     const chordSq = (id, label) => { const st = rxStage(id); return `<span class="sq t${st}" title="${rxEsc(rxLabel(id))}: ${RX_STAGE_NAME[st]}">${rxEsc(label)}</span>`; };
@@ -591,8 +591,8 @@
     const simple = (tr) => `<section class="pg">${rxHead(tr)}${exam(tr)}${rxStageBar(rxTrackItems(tr)).replace('class="bar"', 'class="bar bar-big"')}${more("See every group", rxGroupLines(G(tr)))}</section>`;
     const f = rxExam("final"), certs = RX_TRACKS.filter(tr => m.cert[tr]).length;
     box.innerHTML = `
-      <div class="pg-sum"><div><b>${known}</b>of ${all.length} known</div><div><b>${way}</b>on the way</div><div><b>${Math.round(wk / 60)}</b>minutes in 7 days</div></div>
-      <div class="pg-key"><span><i style="background:#fff;box-shadow:inset 0 0 0 1.5px #93A5DF"></i>to come</span><span><i style="background:${RX_K[1]}"></i>learning</span><span><i style="background:${RX_K[2]}"></i>held overnight</span><span><i style="background:${RX_K[3]}"></i>held a week: known</span><span><i style="background:${RX_K[4]}"></i>three weeks</span></div>
+      <div class="pg-sum"><div><b>${known}</b>of ${all.length} memorized</div><div><b>${way}</b>on the way</div><div><b>${Math.round(wk / 60)}</b>minutes in 7 days</div></div>
+      <div class="pg-key"><span><i style="background:#fff;box-shadow:inset 0 0 0 1.5px #93A5DF"></i>to come</span><span><i style="background:${RX_K[1]}"></i>learning</span><span><i style="background:${RX_K[2]}"></i>held overnight</span><span><i style="background:${RX_K[3]}"></i>held a week</span><span><i style="background:${RX_K[4]}"></i>memorized</span></div>
       <section class="pg pg-first">${rxHead("notes")}${exam("notes")}<div id="pgStaff" class="pg-staff"></div><p class="pg-pick" id="pgPick">Tap a note to see how it’s going.</p>${rxSpeedLine()}${more("See every group", rxGroupLines(G("notes")))}</section>
       <div class="pg-two">
         <section class="pg">${rxHead("scales")}${exam("scales")}${rxScaleRing()}<p class="pg-sub">Harmonic minors</p><div class="grid-ch">${["Am_harm", "Em_harm", "Dm_harm", "Cm_harm"].map(k => { const ids = [`sc:${k}`, `sc:${k}|l`, `sc:${k}|b`], st = Math.min(...ids.map(rxStage)); return `<span class="sq t${st}" title="Right, left and together: ${ids.map(x => RX_STAGE_NAME[rxStage(x)]).join(", ")}">${k[0]}m</span>`; }).join("")}</div></section>

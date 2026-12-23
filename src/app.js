@@ -1648,6 +1648,8 @@
       if (!raw) return;
       const p = JSON.parse(raw);
       state.sample = !!p.sample;
+      // the record as version 7 left it is kept aside once, so that going back to it would lose nothing
+      if (!RX_TRIAL && !p.rx8 && !localStorage.getItem("reflex_before_8")) try { localStorage.setItem("reflex_before_8", raw); } catch (_) {}
 
       if (p.schemaV3Upgraded) {
         state.unlockedCount = Math.max(3, Math.min(34, p.unlockedCount || 24));

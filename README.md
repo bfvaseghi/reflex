@@ -12,35 +12,31 @@ Live at https://bfvaseghi.github.io/reflex/
 
 | | |
 |---|---|
-| `index.html`, `sw.js`, `manifest.webmanifest`, fonts, icons, libraries | the live page, version 7.2 |
-| `new/` | version 8, to try at https://bfvaseghi.github.io/reflex/new/ |
-| `src/`, `build.py` | what version 8 is built from |
+| `index.html`, `sw.js`, `manifest.webmanifest`, fonts, icons, libraries, `piano.bin` | the live page, version 8 since December 23, 2026 |
+| `src/`, `build.py` | what it is built from |
+| `new/` | where version 8 was tried first; it now leads to the live page |
 | `licenses/` | the licenses of the type, the icons and the piano |
-
-The page in `new/` starts from the progress already in the browser and keeps its own record. It never writes to the live one.
 
 ## What counts as memorized
 
 An item is memorized once it has been right and fast on three later days: the next day, a week after that, and after four weeks. The 24 notes on the two staves also have to come in about a second, a typical sight-reader's 0.7 s and an estimated 0.3 to reach the key. After that each item is asked every eight weeks. A miss or a slow answer sends it back to learning. New tracks open once the items they need have held a week.
 
-Version 8 lets you test yourself whenever you like, so there the last gap is measured from the last time the item was asked: asking for it early starts its four weeks again. "Test me" therefore goes round the ones that are waiting, and a track's exam opens once everything in it is memorized, where the live page opens it after a week. Meeting a note in a piece or in the reading run doesn't count as being asked.
+You can test yourself whenever you like, so the last gap is measured from the last time the item was asked: asking for it early starts its four weeks again. "Test me" therefore goes round the ones that are waiting, and a track's exam opens once everything in it is memorized. Meeting a note in a piece or in the reading run doesn't count as being asked.
 
-The spacing follows Rawson and Dunlosky (2011), Bahrick and Phelps (1987) and Bahrick and others (1993), and the speed Waters, Townsend and Underwood (1998). The Piano page of the Anki dashboard uses the same rule, so change both together. The numbers are `RX_NEXT_DUE_H`, `RX_REST_D`, `RX_GAP_H` and `RX_SIGHT` in `src/app.js`, and `RX_NEXT_DUE_H` and `RX_SIGHT` in the live `index.html`.
+The spacing follows Rawson and Dunlosky (2011), Bahrick and Phelps (1987) and Bahrick and others (1993), and the speed Waters, Townsend and Underwood (1998). The Piano page of the Anki dashboard uses the same rule, so change both together. The numbers are `RX_NEXT_DUE_H`, `RX_REST_D`, `RX_GAP_H` and `RX_SIGHT` in `src/app.js`.
 
 ## Building
 
 `src/` is joined into a single page, because that is what the offline copy and the Dock and Home Screen apps load. It needs only Python; if Node is installed, the script is checked before anything is written.
 
-    python3 build.py --trial    version 8 into new/, leaving the live page alone
-    python3 build.py            version 8 as the live page
+    python3 build.py            the live page
+    python3 build.py --trial    a copy to try, into new/, leaving the live page alone
 
-## Making version 8 the live page
+Commit and push to `main`. An open copy of the page notices the new build and reloads itself. A trial copy starts from the progress already in the browser and keeps its own record; whatever was practised in it joins the live record the first time the live page opens after the trial ends.
 
-1. Run `python3 build.py`. It writes the root files and turns `new/` into a pointer to them.
-2. Remove what only version 7 used: `git rm cormorant-*.woff2 instrument-sans-*.woff2 tone-14.8.49.js`.
-3. Commit and push to `main`. An open copy of the page notices the new build and reloads itself.
+## Going back to version 7
 
-Whatever was practised in `new/` joins the live record the first time the live page opens. To go back, restore the root files from the commit before the change.
+Restore the root files from the commit before version 8 went live: `git checkout 351f44b -- index.html sw.js manifest.webmanifest apple-touch-icon.png icon-192.png icon-512.png`, then commit and push. The fonts and the library that only version 7 used (`cormorant-*.woff2`, `instrument-sans-*.woff2`, `tone-14.8.49.js`) are still in the folder for that reason. The record as version 7 last left it is kept in the browser under `reflex_before_8`.
 
 ## Made with
 

@@ -295,9 +295,11 @@
     const on = new Set(col.notes.map(n => n.pos && n.pos.clef)), v = svg.viewBox.baseVal, strings = [];
     svg.querySelectorAll(".vf-stave").forEach((s, i) => { if (!on.has(i ? "bass" : "treble")) return; s.querySelectorAll("path").forEach((p, j) => { const d = p.getAttribute("d"), m = d.match(/^M([-\d.]+) ([-\d.]+)L([-\d.]+) /); if (m) strings.push({ p, d, j, x0: Number(m[1]), y: Number(m[2]), x1: Number(m[3]) }); }); });
     if (!strings.length) return;
-    const t0 = performance.now(), N = 36;
+    // timed from the first picture it draws: a frame's own clock can run behind the page's on a busy device, and time never runs backwards here
+    let t0 = -1; const N = 36;
     const step = (t) => {
-      const k = (t - t0) / 1000, over = k > 0.56;
+      if (t0 < 0) t0 = t;
+      const k = Math.max(0, t - t0) / 1000, over = k > 0.56;
       strings.forEach(q => {
         if (over) { q.p.setAttribute("d", q.d); return; }
         const a = Math.max(q.x0, v.x - 2), b = Math.min(q.x1, v.x + v.width + 2), amp = 2.1 * Math.exp(-6.2 * k) * Math.cos(2 * Math.PI * (10.5 + q.j * 1.15) * k); let d = `M${q.x0} ${q.y}L${a} ${q.y}`;

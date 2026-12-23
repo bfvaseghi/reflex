@@ -7619,9 +7619,11 @@
       return;
     }
 
-    const primaryTarget = col.notes.find(n => !n.solved) || col.notes[0];
+    // with two notes far apart, a wrong key is judged against the one it was played beside
+    const near = (n) => Math.abs(n.midi - midi), open = col.notes.filter(n => !n.solved);
+    const primaryTarget = open.length ? open.reduce((a, b) => near(b) < near(a) ? b : a) : col.notes[0];
 
-    const octaveMatch = col.notes.find(n => !n.solved && ((n.midi % 12) === (midi % 12)));
+    const octaveMatch = open.find(n => n.midi % 12 === midi % 12 && !(near(n) > 12 && col.notes.some(k => near(k) <= 4)));
     if (octaveMatch && octaveMatch.midi !== midi) {
       const diff = octaveMatch.midi - midi;
       const octCount = Math.max(1, Math.round(Math.abs(diff) / 12));

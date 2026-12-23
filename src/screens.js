@@ -5,6 +5,8 @@
      ===================================================================== */
   // clefs, noteheads, flags and rests as engraved in Bravura (OFL), one staff space to ten units
   const RXG = {
+    sharp: "M9.5-4.7C9.8-4.8 10-5.2 10-5.4L10-8.2C10-8.4 9.8-8.6 9.7-8.6C9.6-8.6 9.6-8.6 9.5-8.5C9.5-8.5 8.7-8.2 8.5-8.2C8.2-8.2 7.9-8.4 7.9-8.7L7.9-13.6C7.9-13.8 7.7-14 7.4-14C7-14 6.7-13.8 6.7-13.6L6.7-8.4C6.7-8 6.6-7.4 6.2-7.2C5.7-6.9 4.4-6.4 3.7-6.2C3.3-6.2 3.2-6.7 3.2-7L3.2-11.8C3.2-12 2.9-12.2 2.6-12.2C2.2-12.2 2-12 2-11.8L2-6.4C2-5.8 1.8-5.4 1.5-5.3C1.3-5.2 0.5-4.9 0.5-4.9C0.2-4.8 0-4.5 0-4.2L0-1.4C0-1.2 0.1-1 0.4-1L0.4-1.1C0.5-1.1 1.1-1.3 1.4-1.5L1.4-1.5C1.8-1.5 2-1.1 2-0.8L2 3.2C2 3.6 1.8 4 1.6 4.1C1.3 4.2 0.5 4.5 0.5 4.5C0.2 4.6 0 4.9 0 5.2L0 8C0 8.2 0.1 8.4 0.4 8.4L0.4 8.3C0.5 8.3 1 8.1 1.4 8C1.4 7.9 1.5 7.9 1.5 7.9C1.8 7.9 2 8.4 2 8.6L2 13.5C2 13.7 2.2 13.9 2.5 13.9C2.9 13.9 3.2 13.7 3.2 13.5L3.2 7.9C3.2 7.4 3.4 7.1 3.6 7L6 6C6 6 6.1 6 6.1 6L6.2 6C6.5 6 6.7 6.5 6.7 6.7L6.7 11.7C6.7 12 7 12.2 7.2 12.2C7.7 12.2 7.9 12 7.9 11.7L7.9 6C7.9 5.7 8.1 5.2 8.4 5.1C8.6 5 9.5 4.7 9.5 4.7C9.8 4.6 10 4.2 10 4L10 1.2C10 1 9.8 0.8 9.7 0.8C9.6 0.8 9.6 0.8 9.5 0.9L8.4 1.3C8.2 1.3 7.9 1 7.9 0.6L7.9-3.2C7.9-3.4 8.1-4.2 8.4-4.3ZM6.7 1.8C6.5 2.6 4.6 3.4 3.7 3.4C3.4 3.4 3.2 3.3 3.2 3.2C3.1 3 3.1 2.2 3.1 1.2C3.1-0 3.1-1.4 3.2-1.8C3.3-2.4 5.1-3.3 6.1-3.3C6.4-3.3 6.6-3.2 6.7-3C6.8-2.8 6.9-1.8 6.9-0.8C6.9 0.3 6.8 1.4 6.7 1.8Z",
+    flat: "M0.5 6.8C0.6 7 0.7 7 0.8 7C1 7 1.1 6.9 1.1 6.9C2.3 6.2 3.2 5.2 4.2 4.5C7.8 2 9-0.4 9-2.3C9-4.6 7.3-6 5.4-6.1C4.8-6.1 3.8-5.8 3.2-5.4C3-5.2 2.6-4.9 2.4-4.9C2.3-4.9 2.2-4.9 2.2-4.9C1.9-5 1.7-5.3 1.7-5.6C1.8-6.5 2-16.1 2-16.9C2-17.3 1.6-17.6 1.2-17.6C0.7-17.6 0-17.2 0-16.4C0-16.4 0.2 6.4 0.5 6.8ZM1.9 3.2C1.9 3.2 1.8 0.8 1.8-0.8C1.8-1.4 1.8-1.9 1.8-2C2.1-2.8 3.7-4 4.6-4C5.8-4 6.3-2.7 6.3-1.7C6.3 0.5 4.4 2.6 2.7 3.7C2.6 3.8 2.4 3.8 2.3 3.8C2 3.8 1.9 3.4 1.9 3.2Z",
     gClef: "M15.6-17.2C15.5-17.7 15.6-17.7 15.8-18C20.3-22.2 23.7-27.4 23.7-33.8C23.7-37.4 22.7-41 21-43.5C20.4-44.4 19.3-45.5 18.9-45.5C18.3-45.5 17-44.5 16.2-43.5C13.1-40.1 12.1-35 12.1-30.6C12.1-28.3 12.4-25.5 12.7-23.8C12.8-23.4 12.8-23.3 12.3-22.8C6.3-17.9 0-12 0-3.6C0 3.6 4.9 10.5 15.1 10.5C16 10.5 17.1 10.4 18 10.2C18.4 10.1 18.5 10.1 18.6 10.6C19.1 13.4 19.7 17 19.7 18.9C19.7 25.1 15.6 25.8 13.1 25.8C10.9 25.8 9.8 25.1 9.8 24.6C9.8 24.3 10.2 24.2 11.1 23.9C12.4 23.5 13.9 22.4 13.9 20C13.9 17.7 12.4 15.8 9.9 15.8C7.1 15.8 5.5 18 5.5 20.5C5.5 23.2 7.1 27.3 13.4 27.3C16.1 27.3 21.5 26 21.5 19C21.5 16.6 20.8 12.7 20.3 10.1C20.2 9.6 20.3 9.7 20.9 9.4C25.1 7.7 27.8 4.2 27.8-0.5C27.8-5.8 23.9-10.5 17.8-10.5C16.8-10.5 16.8-10.5 16.6-11.2M19.5-39.1C20.9-39.1 22-38 22-35.7C22-31.1 18-27.4 14.8-24.5C14.5-24.2 14.3-24.3 14.2-24.9C14.1-25.9 14-27.3 14-28.7C14-35.1 17-39.1 19.5-39.1M15-10.9C15.1-10.1 15.1-10.1 14.3-9.9C10.7-8.6 8.3-5.4 8.3-1.8C8.3 1.9 10.3 4.5 13.1 5.5C13.5 5.6 13.9 5.8 14.2 5.8C14.5 5.8 14.7 5.6 14.7 5.3C14.7 5 14.4 4.9 14.1 4.8C12.4 4 11.1 2.2 11.1 0.3C11.1-2 12.7-3.8 15.3-4.5C15.9-4.7 16-4.6 16.1-4.2L18.2 8.2C18.3 8.6 18.2 8.6 17.6 8.8C16.9 8.9 16.1 9 15.3 9C8 9 3.3 4.9 3.3-0.8C3.3-3.3 3.7-6.6 7.2-10.5C9.7-13.2 11.6-14.8 13.5-16.3C13.9-16.7 14-16.6 14.1-16.2M17.8-4.3C17.7-4.8 17.8-4.9 18.3-4.8C21.7-4.5 24.4-1.7 24.4 1.9C24.4 4.5 22.8 6.6 20.5 7.8C20 8 20 8 19.9 7.5",
     fClef: "M10.5-10.9C3.2-10.9 0-5.6 0-1.6C0 1.7 1.7 4.5 5.1 4.5C7.7 4.5 9.5 2.7 9.5 0.2C9.5-2.5 7.5-4.1 5.5-4.1C4.4-4.1 4-3.9 3.5-3.9C2.9-3.9 2.8-4.2 2.8-4.6C2.8-6.2 5.3-9.3 9.5-9.3C13.9-9.3 15.8-5 15.8 1.5C15.8 13.1 10.1 19.6 0.4 25.1C0 25.3-0.2 25.5-0.2 25.8C-0.2 26.1 0 26.3 0.3 26.3C0.5 26.3 0.8 26.3 1 26.1C11.2 21.1 22 13.8 22 1.2C22-6 17.6-10.9 10.5-10.9M26.1-7.5C24.8-7.5 23.8-6.5 23.8-5.2C23.8-3.9 24.8-2.9 26.1-2.9C27.4-2.9 28.4-3.9 28.4-5.2C28.4-6.5 27.4-7.5 26.1-7.5M26.1 2.9C24.9 2.9 23.9 3.9 23.9 5.2C23.9 6.5 24.9 7.4 26.1 7.4C27.4 7.4 28.4 6.5 28.4 5.2C28.4 3.9 27.4 2.9 26.1 2.9",
     noteheadBlack: "M4 5.2C7.7 5.2 12.2 1.8 12.2-1.7C12.2-3.9 10.6-5.2 8.2-5.2C3.7-5.2 0-1.8 0 1.7C0 3.9 1.8 5.2 4 5.2",
@@ -22,9 +24,11 @@
 
   /* ---------- pages ---------- */
   function rxGo(view) {
+    if (view !== "topic" || rxView !== "topic") rxPicked.clear();
     rxView = view;
     document.body.dataset.view = view;
-    document.querySelectorAll("#tabs [data-tab]").forEach(b => { const on = b.dataset.tab === view; b.classList.toggle("is-on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
+    const tab = view === "topic" ? "practice" : view;
+    document.querySelectorAll("#tabs [data-tab]").forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle("is-on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
     document.querySelectorAll("#pages [data-page]").forEach(p => { p.hidden = p.dataset.page !== view; });
     // off the stage nothing that is heard counts; on Today, middle C starts the lesson if the microphone is still on
     overlayState = { onPrimary: () => { if (rxView === "today") rxStartLesson(); else rxGo(rxView); }, onSecondary: null };
@@ -37,8 +41,10 @@
     if (m) m.content = !rxPlaying && rxView === "today" ? "#E8EDFB" : "#FFFFFF";
   }
   function rxRenderPage(view) {
+    if (view !== "topic") rxEl("pickBar").classList.add("hidden");
     if (view === "today") rxRenderToday();
     else if (view === "practice") rxRenderPractice();
+    else if (view === "topic") rxRenderTopic();
     else if (view === "progress") rxRenderProgress();
     else if (view === "settings") rxRenderSettings();
   }
@@ -77,7 +83,9 @@
     for (let k = 0; pulsePresetIdx !== 0 && k < 4; k++) cycleTempoPulse();
     if (duelState) duelState = null;
     rxEl("optSheet").classList.add("hidden");
-    const back = rxPlaying === "drill" ? "practice" : "today";
+    const only = rxPlaying === "lesson" && rxMem.s && rxMem.s.only, back = only || rxPlaying === "drill" ? rxMem.from || "practice" : "today";
+    if (only) rxOnlyLeave();
+    rxMem.from = "";
     rxPlaying = ""; rxAns = null; ghostNote = null;
     document.body.classList.remove("is-playing", "is-lesson", "is-drill");
     rxEl("stage").hidden = true;
@@ -86,6 +94,7 @@
     rxGo(back);
   }
   function rxStartLesson() {
+    if (rxMem.s && rxMem.s.only) rxOnlyLeave();
     if (rxMem.s && rxMem.s.ending && rxMem.s.date === rxMemToday()) { activeMode = "daily"; syncVisibleSubbar(); rxMemPractice(); rxMicOn(); return; }
     activeMode = "daily"; customWeakPoolIds = null; duelState = null;
     syncVisibleSubbar();
@@ -107,7 +116,6 @@
   function rxOpenDrill(mode, opts) {
     activeMode = mode; duelState = null;
     customWeakPoolIds = (opts && opts.only) || null;
-    document.querySelectorAll("#modeNav .seg-btn").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
     resetSprintMetrics();
     syncVisibleSubbar();
     rxOpenStage("drill");
@@ -136,6 +144,7 @@
   function rxBindScreens() {
     rxEl("tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) rxGo(b.dataset.tab); });
     rxEl("tdStart").addEventListener("click", () => rxStartLesson());
+    rxEl("pgSeg").addEventListener("click", e => { const b = e.target.closest("[data-pg]"); if (b) { rxPg = b.dataset.pg; rxRenderProgress(); } });
     rxEl("stClose").addEventListener("click", () => rxCloseStage());
     rxEl("micBtn").addEventListener("click", () => toggleMicrophone());
     rxEl("stOptions").addEventListener("click", () => { rxOptionStrips(); rxEl("optSheet").classList.remove("hidden"); });
@@ -147,10 +156,11 @@
       e.preventDefault();
       handleDetectedPitch(Number(k.dataset.midi), "test");
     });
-    rxEl("tdStaff").addEventListener("click", () => rxGo("progress"));
+    rxEl("tdOctave").addEventListener("click", e => { const k = e.target.closest("[data-track]"); if (k) rxOpenTopic(k.dataset.track); });
+    rxBindMemorize();
     // a click leaves a button focused, and the space bar would then press it again instead of showing the answer
     rxEl("stage").addEventListener("click", e => { const b = e.target.closest("button"); if (b && e.detail > 0) b.blur(); });
-    window.addEventListener("resize", () => { if (!rxPlaying) rxRenderPage(rxView); });
+    window.addEventListener("resize", () => { if (rxPlaying) rxPanel(); else rxRenderPage(rxView); });
     document.addEventListener("visibilitychange", () => { if (!document.hidden && !rxPlaying) rxRenderPage(rxView); });
   }
 
@@ -162,40 +172,67 @@
   }
   const RX_WHITE = [0, 2, 4, 5, 7, 9, 11];
   function rxIsWhite(m) { return RX_WHITE.includes(((m % 12) + 12) % 12); }
-  // whole octaves, from C to C: at least two, and enough to hold every note of the question
+  // Whole octaves, from C to C. A phone shows two, moved to where the question is; a wider screen shows up to five, and
+  // those stay put, so a key is always in the same place.
   function rxKeyRange(midis) {
+    const wide = Math.max(2, Math.min(5, Math.floor((rxEl("panelKeys").clientWidth || 390) / 266)));
     const lo = Math.min(...midis), hi = Math.max(...midis);
+    if (wide > 2) {
+      let a = wide === 3 ? 48 : 36;
+      while (lo < a && a > 24) a -= 12;
+      while (hi > a + 12 * wide) a += 12;
+      if (lo >= a) return [a, a + 12 * wide];
+    }
     let a = Math.floor(lo / 12) * 12, b = Math.ceil(hi / 12) * 12;
     if (b - a <= 12) {
       const mid = (lo + hi) / 2;
       a = [a - 12, a].sort((x, y) => Math.abs(x + 12 - mid) - Math.abs(y + 12 - mid))[0];
       b = a + 24;
     }
+    if (b - a > 24 && hi - lo <= 24) { a = rxIsWhite(lo) ? lo : lo - 1; b = rxIsWhite(hi) ? hi : hi + 1; while (b - a < 24) b++; if (!rxIsWhite(b)) b++; return [a, b]; }
     a = Math.max(24, a); b = Math.min(96, Math.max(b, a + 24));
     return [a, b];
   }
-  function rxKeysSvg(range, marks, tap) {
-    // the drawing is always as tall on the page, however many octaves it holds, so the panel never changes height
-    const [lo, hi] = range, W = 24, k = (hi - lo) / 24, H = 104 * k, BW = 15, BH = 64 * k;
-    let x = 0, whites = "", blacks = "", labels = "";
-    const wide = (hi - lo) <= 24, fin = `style="font-size:${Math.min(21, 15 * k).toFixed(1)}px"`;
+  // a key's outline, square at the back and rounded at the front
+  function rxKeyShape(x, w, h, r) { return `M${x.toFixed(2)} 0h${w.toFixed(2)}v${(h - r).toFixed(2)}a${r} ${r} 0 0 1-${r} ${r}h${(2 * r - w).toFixed(2)}a${r} ${r} 0 0 1-${r}-${r}z`; }
+  /* The keyboard fills its box to the edges, in screen pixels, so it is sharp at any size. It is built once for a size and
+     a range; after that only the keys that change are touched, so a key really goes down and comes back up. */
+  function rxKeysSvg([lo, hi], W, H, tap) {
+    let n = 0; for (let m = lo; m <= hi; m++) if (rxIsWhite(m)) n++;
+    const ww = W / n, gap = ww < 30 ? 1.6 : 2.4, r = Math.min(9, ww * 0.2), lip = Math.max(5, Math.min(9, H * 0.036)), bw = ww * (ww < 30 ? 0.64 : 0.6), bh = H * 0.615, br = Math.min(6, bw * 0.24);
+    const size = Math.max(12.5, Math.min(17, ww * 0.5)), fr = Math.max(8.6, Math.min(14, ww * 0.37)), bs = Math.max(11.5, Math.min(14, bw * 0.62)), bfr = Math.max(8, Math.min(11.5, bw * 0.47));
+    let x = 0, whites = "", blacks = "";
     for (let m = lo; m <= hi; m++) {
-      const mk = marks.get(m);
       if (rxIsWhite(m)) {
-        whites += `<rect class="k-hit" data-midi="${m}" x="${x + 0.75}" y="0" width="${W - 1.5}" height="${H}" rx="4" fill="${mk ? mk.fill : "#fff"}" stroke="#BCC6E4" stroke-width="1"/>`;
-        if (mk) {
-          if (mk.fg) labels += `<text class="k-fin" ${fin} x="${x + W / 2}" y="${H - (wide ? 27 : 14)}" text-anchor="middle" fill="${mk.ink}">${mk.fg}</text>`;
-          if (mk.name && wide) labels += `<text class="k-lab" x="${x + W / 2}" y="${H - 9}" text-anchor="middle" fill="${mk.ink}">${mk.name}</text>`;
-        } else if (m === 60) labels += `<circle cx="${x + W / 2}" cy="${H - 12}" r="3" fill="#9AA6D0"/>`;
-        x += W;
+        const w = ww - gap;
+        whites += `<g class="w" data-midi="${m}" transform="translate(${(x + gap / 2).toFixed(2)} 0)"><path class="edge" d="${rxKeyShape(0, w, H, r)}"/><path class="face" d="${rxKeyShape(0, w, H - lip, r)}" style="--dn:${((H - lip * 0.3) / (H - lip)).toFixed(4)}"/>`
+          + (m === 60 ? `<circle class="mid" cx="${(w / 2).toFixed(1)}" cy="${(H - lip - 13).toFixed(1)}" r="3.2"/>` : "")
+          + `<g class="tag" data-x="${(w / 2).toFixed(2)}" data-y="${(H - lip - size * 0.72).toFixed(1)}" data-s="${size.toFixed(1)}" data-r="${fr.toFixed(1)}"></g></g>`;
+        x += ww;
       } else {
-        const bx = x - BW / 2;
-        blacks += `<rect class="k-hit" data-midi="${m}" x="${bx}" y="0" width="${BW}" height="${BH}" rx="3" fill="${mk ? mk.fill : "#2A2733"}"${mk ? ' stroke="#fff" stroke-width="1.5"' : ""}/>`;
-        if (mk && mk.fg) labels += `<text class="k-fin" ${fin} x="${x}" y="${BH - (wide ? 24 : 12)}" text-anchor="middle" fill="${mk.ink}">${mk.fg}</text>`;
-        if (mk && mk.name && wide) labels += `<text class="k-lab" x="${x}" y="${BH - 9}" text-anchor="middle" fill="${mk.ink}" textLength="${mk.name.length > 1 ? 12.5 : 7}" lengthAdjust="spacingAndGlyphs">${mk.name}</text>`;
+        blacks += `<g class="b" data-midi="${m}" transform="translate(${(x - bw / 2).toFixed(2)} 0)"><path class="cast" d="${rxKeyShape(-1.4, bw + 2.8, bh + 3.5, br + 1)}"/><path class="edge" d="${rxKeyShape(0, bw, bh, br)}"/><path class="face" d="${rxKeyShape(bw * 0.13, bw * 0.74, bh - Math.max(7, bh * 0.075), br * 0.8)}" style="--dn:1.03"/>`
+          + `<g class="tag" data-x="${(bw / 2).toFixed(2)}" data-y="${(bh - Math.max(7, bh * 0.075) - bs * 0.62).toFixed(1)}" data-s="${bs.toFixed(1)}" data-r="${bfr.toFixed(1)}" data-w="${(bw - 1.5).toFixed(1)}"></g></g>`;
       }
     }
-    return `<svg viewBox="0 0 ${x} ${(H + 1).toFixed(1)}" class="${tap ? "is-tap" : ""}" role="img" aria-label="${marks.size ? "The keys to play" : "Piano keys"}">${whites}${blacks}<g pointer-events="none">${labels}</g></svg>`;
+    return `<svg class="kb${tap ? " is-tap" : ""}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img"><defs><linearGradient id="kbShade" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#1B2A6B" stop-opacity=".30"/><stop offset="1" stop-color="#1B2A6B" stop-opacity="0"/></linearGradient></defs>${whites}<rect class="shade" width="${W}" height="${Math.min(16, H * 0.09).toFixed(1)}" fill="url(#kbShade)"/>${blacks}</svg>`;
+  }
+  function rxKeysDraw(box, range, marks, tap) {
+    const W = box.clientWidth, H = box.clientHeight; if (!W || !H) return;
+    const sig = [range, W, H, tap].join("|");
+    if (box.dataset.sig !== sig || !box.firstElementChild || !box.firstElementChild.classList.contains("kb")) { box.innerHTML = rxKeysSvg(range, W, H, tap); box.dataset.sig = sig; }
+    const svg = box.firstElementChild;
+    svg.setAttribute("aria-label", marks.size ? `Keys: ${[...marks].filter(([m]) => m >= range[0] && m <= range[1]).map(([, k]) => k.name).join(", ")}` : "Piano keys");
+    svg.querySelectorAll("[data-midi]").forEach(k => {
+      const mk = marks.get(Number(k.dataset.midi)), is = mk ? [mk.tone, mk.name || "", mk.fg || ""].join("|") : "";
+      if ((k.dataset.is || "") === is) return;
+      k.dataset.is = is; k.dataset.tone = mk ? mk.tone : "";
+      k.classList.toggle("is-down", !!mk && mk.tone !== "pale");
+      const t = k.querySelector(".tag"), d = t.dataset, x = d.x, y = Number(d.y), size = Number(d.s), r = Number(d.r);
+      if (!mk) { t.innerHTML = ""; return; }
+      const fit = d.w && mk.name && mk.name.length > 1 ? ` textLength="${Math.min(Number(d.w), size * 1.12).toFixed(1)}" lengthAdjust="spacingAndGlyphs"` : "", cy = y - size * 0.92 - r;
+      t.innerHTML = (mk.name ? `<text class="nm" x="${x}" y="${y}" font-size="${size}"${fit}>${mk.name}</text>` : "")
+        + (mk.fg ? `<circle class="fd" cx="${x}" cy="${cy.toFixed(1)}" r="${r}"/><text class="fn" x="${x}" y="${(cy + r * 0.5).toFixed(1)}" font-size="${(r * 1.42).toFixed(1)}">${mk.fg}</text>` : "");
+    });
   }
   // which keys to light: blue for the answer, green once played, red for a wrong one, pale for the rest of a new shape
   // the wrong key, or keys, just played (a chord played in another octave is shown where the chord is written)
@@ -208,35 +245,37 @@
   function rxKeyMarks() {
     const marks = new Map(), col = currentCols[activeColIdx];
     if (!col) return marks;
-    const lit = (n, fill, ink) => marks.set(n.midi, { fill, ink: ink || "#fff", name: rxNoteName(n), fg: n.fg || n.finger || null });
+    const lit = (n, tone) => marks.set(n.midi, { tone, name: rxNoteName(n), fg: n.fg || n.finger || null });
     const given = currentCols.find(c => c.rxGiven);
-    if (given) given.notes.forEach(n => lit(n, RX_K[1], RX_INK));
-    if (rxAns && rxAns.kind === "study" && currentCols.length > 1) currentCols.forEach((c, i) => { if (i !== activeColIdx && !c.rxGiven) c.notes.forEach(n => lit(n, n.solved ? "#BFE3CC" : RX_K[1], RX_INK)); });
+    if (given) given.notes.forEach(n => lit(n, "pale"));
+    if (rxAns && rxAns.kind === "study" && currentCols.length > 1) currentCols.forEach((c, i) => { if (i !== activeColIdx && !c.rxGiven) c.notes.forEach(n => lit(n, n.solved ? "done" : "pale")); });
     if (rxAns && rxAns.kind !== "warm") {
-      if (rxAns.all && rxAns.kind === "reveal") currentCols.slice(activeColIdx + 1).forEach(c => c.notes.forEach(n => lit(n, RX_K[1], RX_INK)));
-      col.notes.forEach(n => lit(n, n.solved ? RX_OK : RX_BLUE));
-      if (!col.notes.every(n => n.solved)) rxHeardKeys().forEach(m => { if (!col.notes.some(n => n.midi === m)) marks.set(m, { fill: RX_NO, ink: "#fff", name: (Array.isArray(rxAns.heard) && rxHeardNames[((m % 12) + 12) % 12]) || formatMidiNoteName(m, (KEY_SIGS[getCurrentKeySigId()] || KEY_SIGS.C).type === "flat").replace(/-?\d+$/, "").replace("#", "♯").replace("b", "♭") }); });
-    } else if (col.notes.length > 1) col.notes.filter(n => n.solved).forEach(n => lit(n, RX_OK));   // the part of a chord heard so far
+      if (rxAns.all && rxAns.kind === "reveal") currentCols.slice(activeColIdx + 1).forEach(c => c.notes.forEach(n => lit(n, "pale")));
+      col.notes.forEach(n => lit(n, n.solved ? "ok" : "blue"));
+      if (!col.notes.every(n => n.solved)) rxHeardKeys().forEach(m => { if (!col.notes.some(n => n.midi === m)) marks.set(m, { tone: "no", name: (Array.isArray(rxAns.heard) && rxHeardNames[((m % 12) + 12) % 12]) || formatMidiNoteName(m, (KEY_SIGS[getCurrentKeySigId()] || KEY_SIGS.C).type === "flat").replace(/-?\d+$/, "").replace("#", "♯").replace("b", "♭") }); });
+    } else if (col.notes.length > 1) col.notes.filter(n => n.solved).forEach(n => lit(n, "ok"));   // the part of a chord heard so far
     return marks;
   }
   function rxPanel() {
     const box = rxEl("panelKeys"); if (!box || !rxPlaying) return;
     rxToolSync();
-    if (!currentCols.length) { box.innerHTML = ""; return; }
+    if (!currentCols.length) { box.innerHTML = ""; box.dataset.sig = ""; return; }
     if (rxPlaying === "lesson" && rxMemRhythm) {
-      if (rxAns && rxAns.rhythm) { box.innerHTML = rxAns.rhythm; return; }
+      box.dataset.sig = "";
+      box.classList.toggle("is-rhythm", !!(rxAns && rxAns.rhythm) || rxTapping());
+      if (rxAns && rxAns.rhythm) { box.innerHTML = rxAns.rhythm; box.dataset.kind = "strip"; return; }
       const kind = rxTapping() ? "tap" : "beat";
-      if (box.dataset.kind !== kind || !box.firstElementChild || box.firstElementChild.dataset.beats !== String(rxBeatsShown())) {
-        box.innerHTML = kind === "tap" ? `<button type="button" class="tap-pad" data-midi="67" data-beats="${rxBeatsShown()}">Tap the rhythm here</button>` : rxBeatsHtml();
+      if (box.dataset.kind !== kind || !box.firstElementChild || box.firstElementChild.dataset.beats !== String(rxBeatsShown()) || (kind === "beat" && Number(box.firstElementChild.getAttribute("width")) !== box.clientWidth)) {
+        box.innerHTML = kind === "tap" ? `<button type="button" class="tap-pad" data-midi="67" data-beats="${rxBeatsShown()}"><span>Tap the rhythm here</span></button>` : rxBeatsHtml();
       }
       box.dataset.kind = kind;
       return;
     }
-    box.dataset.kind = "";
+    box.dataset.kind = ""; box.classList.remove("is-rhythm");
     let midis = currentCols.flatMap(c => c.isLookaheadCol ? [] : c.notes.map(n => n.midi));
     midis.push(...rxHeardKeys().filter(m => Math.abs(m - midis[0]) <= 24));
     if (Math.max(...midis) - Math.min(...midis) > 43) midis = (currentCols[activeColIdx] || currentCols[0]).notes.map(n => n.midi);
-    box.innerHTML = rxKeysSvg(rxKeyRange(midis), rxKeyMarks(), rxTapping());
+    rxKeysDraw(box, rxKeyRange(midis), rxKeyMarks(), rxTapping());
   }
   function rxToolSync() {
     const s = rxMem.s, c = rxPlaying === "lesson" && s && s.cur, k = c ? c.kind : "";
@@ -244,7 +283,7 @@
     rxEl("hearBtn").classList.toggle("hidden", k === "warm");
     // the big microphone button is for the first question only; after that the small one at the top does
     rxEl("mainMicCta").classList.toggle("hidden", rxHearing() || !!state.showTestStrip || sprintTotalCount > 0);
-    rxEl("revealBtn").textContent = rxAns && (rxAns.kind === "reveal" || rxAns.kind === "miss") && currentCols.length > 2 ? "Show all" : "Show me";
+    rxEl("revealBtn").lastElementChild.textContent = rxAns && (rxAns.kind === "reveal" || rxAns.kind === "miss") && currentCols.length > 2 ? "Show all" : "Show me";
   }
 
   /* ---------- a chord asked for by name ---------- */
@@ -252,16 +291,21 @@
     const c = rxPlaying === "lesson" && rxMem.s && rxMem.s.cur;
     if (!c || c.kind === "study" || c.done || rxAns) return "";
     const f = rxFacet(c.id), key = rxKey(c.id);
-    if (f === "chy") return `<b>${rxEsc((RX_CHORD[key] || {}).symbol || key)}</b><span>${RX_HAND[c.pick.hand || "r"]}</span>`;
-    if (f === "inv") return `<b>${rxEsc(rxShortLabel(c.id))}</b><span>right hand</span>`;
+    if (f === "chy") return `<b>${rxSymHtml((RX_CHORD[key] || {}).symbol || key)}</b><span>${RX_HAND[c.pick.hand || "r"]}</span>`;
+    if (f === "inv") return `<b class="is-long">${rxSymHtml(rxShortLabel(c.id))}</b><span>right hand</span>`;
     return "";
+  }
+  // a chord's name set as a lead sheet sets it: the letter large, its sharp or flat and any 7 raised, the m small beside it
+  function rxSymHtml(name) {
+    return String(name).split("/").map(p => { const m = p.match(/^([A-G])([♯♭]?)(m?)(.*)$/); return m ? `${m[1]}${m[2] ? `<sup class="ac">${m[2]}</sup>` : ""}${m[3] ? "<sub>m</sub>" : ""}${m[4] ? `<sup>${rxEsc(m[4])}</sup>` : ""}` : rxEsc(p); }).join("<i>/</i>");
   }
 
   /* ---------- how far through ---------- */
   function rxLessonBar() {
     const el = rxEl("stProg"), s = rxMem.s; if (!el || !s) return;
     let parts, done;
-    if (s.exam && (s.phase === "exam" || s.phase === "warm") && !s.block) { parts = [1]; done = s.exam.done / Math.max(1, s.exam.n); }
+    if (s.only) { parts = [1]; done = rxOnlyDone(s); }
+    else if (s.exam && (s.phase === "exam" || s.phase === "warm") && !s.block) { parts = [1]; done = s.exam.done / Math.max(1, s.exam.n); }
     else {
       parts = (s.parts && s.parts.length ? s.parts : [1]);
       done = s.ending || s.runDone ? 1 : Math.min(0.98, Math.max(s.barAt || 0, rxMemSessionSec() / Math.max(60, s.planSec || rxMemBudgetSec())));
@@ -275,15 +319,17 @@
 
   /* ---------- rhythm ---------- */
   function rxBeatsShown() { return rxCompound ? 6 : rxAccentEvery(); }
+  // the beats of the bar take the keyboard's place: one wide key each, going down with the click
   function rxBeatsHtml() {
-    const n = rxBeatsShown();
-    return `<div class="beats" data-beats="${n}">${Array.from({ length: n }, (_, i) => `<i class="${i === 0 || (rxCompound && i === 3) ? "is-strong" : ""}"></i>`).join("")}</div>`;
+    const n = rxBeatsShown(), box = rxEl("panelKeys"), W = box.clientWidth || 390, H = box.clientHeight || 180, w = W / n, r = Math.min(14, w * 0.14), lip = Math.max(6, Math.min(10, H * 0.04)), size = Math.max(26, Math.min(46, H * 0.21));
+    const keys = Array.from({ length: n }, (_, i) => `<g class="w" data-beat="${i}" transform="translate(${(i * w + 1.5).toFixed(2)} 0)"><path class="edge" d="${rxKeyShape(0, w - 3, H, r)}"/><path class="face" d="${rxKeyShape(0, w - 3, H - lip, r)}" style="--dn:${((H - lip * 0.3) / (H - lip)).toFixed(4)}"/><text class="bn${i === 0 || (rxCompound && i === 3) ? " is-strong" : ""}" x="${((w - 3) / 2).toFixed(1)}" y="${(H - lip - size * 0.55).toFixed(1)}" font-size="${size.toFixed(1)}">${i + 1}</text></g>`).join("");
+    return `<svg class="kb beats" data-beats="${n}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${n} beats"><defs><linearGradient id="kbShade" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#1B2A6B" stop-opacity=".30"/><stop offset="1" stop-color="#1B2A6B" stop-opacity="0"/></linearGradient></defs>${keys}<rect class="shade" width="${W}" height="${(H * 0.08).toFixed(1)}" fill="url(#kbShade)"/></svg>`;
   }
-  // called on every click of the beat: the dots count along, and count in first
+  // called on every click of the beat: the keys count along, and count in first
   function rxBeatShow(k, countIn) {
-    const row = document.querySelector("#panelKeys .beats"); if (!row) return;
-    const n = row.children.length;
-    Array.from(row.children).forEach((d, i) => { d.classList.toggle("is-now", i === ((k % n) + n) % n); d.classList.toggle("is-in", !!countIn); });
+    const keys = document.querySelectorAll("#panelKeys [data-beat]"); if (!keys.length) return;
+    const n = keys.length;
+    keys.forEach((d, i) => { const on = i === ((k % n) + n) % n; d.classList.toggle("is-down", on); d.dataset.tone = on ? (countIn ? "pale" : "blue") : ""; });
   }
   // where each note fell against where it belonged: rings on the beat, dots as played
   function rxRhythmStrip(pattern, times, ok) {
@@ -358,10 +404,9 @@
     const due = rxDueIds(now).filter(id => RX_GROUP_OF[id] && !inExam.has(id));
     const used = (m.daily && m.daily.date === today && m.daily.byBlock) || {};
     const fresh = {}, ahead = rxNewAhead(new Set(due));
-    RX_BLOCKS.forEach(b => { fresh[b] = Math.min(Math.max(0, rxBlockCap(b) - (used[b] || 0)), ahead.filter(id => rxBlockOf(id) === b).length); });
-    const news = RX_BLOCKS.reduce((a, b) => a + fresh[b], 0);
-    // seconds a question takes, from your own last lessons once there are some
-    const each = Object.assign({ read: 3.4, play: 6, rhythm: 10 }, rxTeacher().pace || {}), budget = rxLessonMins() * 60, need = {};
+    RX_BLOCKS.forEach(b => { fresh[b] = Math.min(Math.max(0, rxBlockCap(b, ahead) - (used[b] || 0)), ahead.filter(id => rxBlockOf(id) === b).length); });
+    const news = Math.min(RX_BLOCKS.reduce((a, b) => a + fresh[b], 0), Math.max(0, rxDayCap(true) - rxNewToday()));
+    const each = rxPace(), budget = rxLessonMins() * 60, need = {};
     let again = 0;
     RX_BLOCKS.forEach(b => {
       // whatever is held overnight today joins the speed work as well as what is free already
@@ -371,52 +416,149 @@
     });
     const run = rxKnownPositions(2).length >= 8 ? 90 : 0, exam = ex ? (ex === "final" ? RX_FINAL_N : rxTrackItems(ex).length) * (ex === "rhythm" || ex === "scales" ? 9 : 4) : 0;
     const live = RX_BLOCKS.filter(b => need[b] > 0), tot = live.reduce((a, b) => a + RX_BLOCK_SHARE[b], 0) || 1;
-    const sec = Math.min(rxMemBudgetSec(), Math.max(60, live.reduce((a, b) => a + Math.min(need[b], rxMemBudgetSec() * RX_BLOCK_SHARE[b] * 1.6), 0) + again));
-    const total = Math.min(budget, sec + run) + exam;
+    const sec = Math.min(rxMemBudgetSec(), Math.max(60, live.reduce((a, b) => a + need[b], 0) + again));
+    // an exam runs to its end; the rest of the lesson takes whatever time that leaves
+    const total = Math.max(exam + (exam ? run : 0), Math.min(budget, exam + sec + run));
     return { ex, due: due.length, news, sec, mins: total >= budget * 0.8 ? Math.max(rxLessonMins(), Math.round(total / 60)) : Math.max(2, Math.round(total / 60)), short: total < budget * 0.8, parts: live.map(b => Math.round(100 * RX_BLOCK_SHARE[b] / tot) / 100) };
   }
-  /* The staff you are filling in: every note Reflex teaches, low to high on each staff. White is still to come; blue
-     deepens as a note holds overnight, for a week, and is memorized. */
-  function rxStaffPicture(el, big) {
-    const w = Math.max(300, Math.min(900, el.clientWidth || 350)), sp = w < 420 ? 7.6 : w < 600 ? 9.5 : w < 760 ? 11.5 : 12.6, half = sp / 2;
+  /* The octave you are filling in. Seven tracks, seven white keys: each fills from its front edge as its items are learned,
+     darkest where they have held the longest. now: ids moved up in the lesson just finished, shown in green. */
+  const RX_KEY_NAME = { notes: "Notes", rhythm: "Rhythm", chords: "Chords", scales: "Scales", accidentals: "Sharps", intervals: "Intervals", keys: "Keys" };
+  function rxOctave(el, now) {
+    const W = el.clientWidth || 360, H = el.clientHeight || 230, ww = W / 7, gap = ww < 70 ? 2.4 : 3, r = Math.min(13, ww * 0.19), lip = Math.max(6, Math.min(10, H * 0.034)), Hf = H - lip;
+    const bw = ww * 0.6, bh = H * 0.56, size = Math.max(12.5, Math.min(17, ww * 0.245)), big = size * 1.6, cap = big * 0.72, foot = Hf - size * 1.75, id = el.id, f = (v) => v.toFixed(1);
+    let defs = "", keys = "", sharps = "";
+    RX_TRACKS.forEach((tr, i) => {
+      const ids = rxTrackItems(tr), n = [0, 0, 0, 0, 0], w = ww - gap, x = i * ww + gap / 2; ids.forEach(q => n[rxStage(q)]++);
+      const met = ids.length - n[0], per = foot / ids.length, up = now ? ids.filter(q => now.has(q)).length : 0, base = n[4] ? 4 : n[3] ? 3 : n[2] ? 2 : n[1] ? 1 : 0;
+      // the name stands on the foot of the key; the sound fills the key from there up, and the count rides on top of it
+      let y = foot, fill = base ? `<rect y="${f(foot)}" width="${f(w)}" height="${f(Hf - foot)}" fill="${RX_K[base]}"/>` : "", dark = base >= 3 ? foot : Hf;
+      [4, 3, 2, 1].forEach(k => { if (!n[k]) return; const h = Math.max(3, n[k] * per); y -= h; fill += `<rect y="${f(y)}" width="${f(w)}" height="${f(h + 0.6)}" fill="${RX_K[k]}"/>`; if (k >= 3) dark = y; });
+      if (up) fill += `<rect class="up" y="${f(y)}" width="${f(w)}" height="${f(Math.max(4, up * per))}" fill="#1F9D61"/>`;
+      const slim = String(met).length * big * 0.6 < ww - bw - 4, lid = slim ? H * 0.08 : bh + 5;   // a slim number fits between the black keys too
+      const above = y - size * 0.45 - cap > lid, ny = above ? y - size * 0.45 : Math.min(foot - size * 0.3, Math.max(y + (up ? 3 : 0), slim ? 0 : bh) + cap + size * 0.6);
+      const words = (c) => `<text class="ob" x="${f(w / 2)}" y="${f(ny)}" font-size="${f(big)}" fill="${c}">${met || ""}</text><text class="on" x="${f(w / 2)}" y="${f(Hf - size * 0.6)}" font-size="${f(size)}" fill="${c}">${RX_KEY_NAME[tr]}</text>`;
+      defs += `<clipPath id="${id}f${i}"><path d="${rxKeyShape(0, w, Hf, r)}"/></clipPath><clipPath id="${id}d${i}"><rect y="${f(dark)}" width="${f(w)}" height="${f(Hf - dark)}"/></clipPath>`;
+      keys += `<g data-track="${tr}" transform="translate(${x.toFixed(2)} 0)"><title>${RX_TRACK_NAME[tr]}: ${met} of ${ids.length} so far, ${n[4]} memorized</title><path d="${rxKeyShape(0, w, H, r)}" fill="${["#C3D1F8", "#8FA8EA", "#5272D2", "#1E3CAE", "#121F50"][base]}"/><path d="${rxKeyShape(0, w, Hf, r)}" fill="#fff"/><g clip-path="url(#${id}f${i})"><g class="fill">${fill}</g></g>${words(met ? RX_INK : "#625E69")}${dark < Hf ? `<g clip-path="url(#${id}d${i})">${words("#fff")}</g>` : ""}</g>`;
+      if (i !== 2 && i !== 6) sharps += `<g transform="translate(${((i + 1) * ww - bw / 2).toFixed(2)} 0)"><path d="${rxKeyShape(-2, bw + 4, bh + 5, r * 0.7 + 1)}" fill="#1B2A6B" opacity=".16"/><path d="${rxKeyShape(0, bw, bh, r * 0.7)}" fill="#1B2A6B"/><path d="${rxKeyShape(bw * 0.13, bw * 0.74, bh - Math.max(8, bh * 0.07), r * 0.5)}" fill="#34468F"/></g>`;
+    });
+    el.innerHTML = `<svg width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${RX_TRACKS.map(tr => `${RX_TRACK_NAME[tr]}: ${rxTrackItems(tr).filter(q => rxStage(q)).length} of ${rxTrackItems(tr).length}`).join(". ")}"><defs>${defs}<linearGradient id="${id}s" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#1B2A6B" stop-opacity=".26"/><stop offset="1" stop-color="#1B2A6B" stop-opacity="0"/></linearGradient></defs>${keys}<rect width="${W}" height="${(H * 0.07).toFixed(1)}" fill="url(#${id}s)" pointer-events="none"/><g pointer-events="none">${sharps}</g></svg>`;
+  }
+  /* A page of music, the way it is printed: as many bars to a line as fit, spaced by how much is in them, eighth notes
+     joined by beams, the time signature once at the start and a bar number at the head of each line.
+     opt: size on a phone, now (the bar you are on), onBar(i) when one is tapped, color(k, column) for the marks after a take. */
+  function rxEngrave(box, piece, idxs, opt) {
+    const VF = window.Vex && window.Vex.Flow; box.innerHTML = ""; if (!VF || !idxs.length) return;
+    const W = Math.max(280, box.clientWidth || 340), k = W < 560 ? opt.size || 0.72 : W < 900 ? 0.9 : 1, width = W / k, L = 15, gap = 94;
+    const m = rxMeterOf(piece), ks = KEY_SIGS[piece.ks] || KEY_SIGS.C, vexKs = ks.vex && ks.vex !== "C" && ks.vex !== "Am" ? ks.vex : null;
+    const head = 46 + ((ks.trebleD && ks.trebleD.length) || 0) * 11, soft = VF.Voice.Mode.SOFT, last = piece.bars.length - 1;
+    const bars = idxs.map((bi, n) => {
+      const cols = rxMarkBar(buildSinglePieceBarCols(piece.bars[bi], false), piece, bi), fingers = [];
+      const rs = rxStaffTickables(VF, cols, (clef, notes, col, cIdx, dur) => {
+        const sn = new VF.StaveNote({ clef, keys: notes.map(x => x.key), duration: dur, auto_stem: true }), c = opt.color && opt.color(n, col.rxCi != null ? col.rxCi : cIdx);
+        notes.forEach((x, i) => { if (x.explicitAcc) sn.addModifier(new VF.Accidental(x.explicitAcc), i); });
+        rxDots(VF, sn, dur);
+        const main = c ? c.main : RX_INK; sn.setStyle({ fillStyle: main, strokeStyle: main });
+        if (c) notes.forEach((x, i) => { const own = c.of(x.midi); if (own) sn.setKeyStyle(i, { fillStyle: own, strokeStyle: own }); });
+        if (notes.length === 1 && notes[0].finger) fingers.push({ sn, clef, finger: notes[0].finger, color: "#5F5B69" });
+        return sn;
+      });
+      const voice = (list) => new VF.Voice({ num_beats: 4, beat_value: 4 }).setMode(soft).addTickables(list), tv = voice(rs.t), bv = voice(rs.b), fmt = new VF.Formatter();
+      fmt.joinVoices([tv]).joinVoices([bv]);
+      return { bi, rs, tv, bv, fmt, fingers, need: Math.max(38 + 25 * new Set(cols.map(c => c.rxAt)).size, fmt.preCalculateMinTotalWidth([tv, bv]) * 1.06 + 26) };
+    });
+    // lines: as few as will hold the bars, and among those the split that fills them most evenly
+    const room = width - L - 3, N = bars.length, leadOf = (i) => head + (bars[i].bi === 0 && m.ts ? 24 : 0), best = [[0, 0, -1]];
+    for (let e = 1; e <= N; e++) {
+      let sum = 0, top = null;
+      for (let i = e - 1; i >= 0 && e - i <= 6; i--) {
+        sum += bars[i].need; const all = sum + leadOf(i); if (all > room && i < e - 1) break;
+        const c = [best[i][0] + 1, best[i][1] + Math.pow(Math.max(0, 1 - all / room), 2), i];
+        if (!top || c[0] < top[0] || (c[0] === top[0] && c[1] < top[1])) top = c;
+      }
+      best[e] = top;
+    }
+    const lines = []; for (let e = N; e > 0; e = best[e][2]) { const i = best[e][2], own = bars.slice(i, e), lead = leadOf(i); lines.unshift({ bars: own, lead, sum: lead + own.reduce((t, x) => t + x.need, 0) }); }
+    lines.forEach((l) => {
+      const div = document.createElement("div"); div.className = "page-line"; box.appendChild(div);
+      const rend = new VF.Renderer(div, VF.Renderer.Backends.SVG); rend.resize(width, 260);
+      const ctx = rend.getContext(), natural = l.sum - l.lead, spread = l.sum < room * 0.5 ? 1.5 : (room - l.lead) / natural;
+      let x = L; const at = [];
+      l.bars.forEach((b, i) => {
+        const w = b.need * spread + (i ? 0 : l.lead), o = { fill_style: RX_LINE }, T = new VF.Stave(x, 26, w, o), B = new VF.Stave(x, 26 + gap, w, o);
+        if (!i) {
+          T.addClef("treble"); B.addClef("bass");
+          if (vexKs) { T.addKeySignature(vexKs); B.addKeySignature(vexKs); }
+          if (b.bi === 0 && m.ts) { T.addTimeSignature(m.ts); B.addTimeSignature(m.ts); }
+        }
+        ctx.setFillStyle(RX_INK); ctx.setStrokeStyle(RX_INK);
+        T.setContext(ctx).draw(); B.setContext(ctx).draw();
+        const join = (kind) => new VF.StaveConnector(T, B).setType(VF.StaveConnector.type[kind]).setContext(ctx).draw();
+        if (!i) { join("BRACE"); join("SINGLE_LEFT"); }
+        join(b.bi === last ? "BOLD_DOUBLE_RIGHT" : "SINGLE_RIGHT");
+        const from = Math.max(T.getNoteStartX(), B.getNoteStartX()) + (i ? 4 : 0); T.setNoteStartX(from); B.setNoteStartX(from);
+        b.fmt.format([b.tv, b.bv], Math.max(20, x + w - from - 20));
+        b.tv.draw(ctx, T); b.bv.draw(ctx, B);
+        rxDrawStaffExtras(VF, ctx, b.rs, T, B, !opt.color ? null : (own) => { const cs = own.map(c => { const r = opt.color(idxs.indexOf(b.bi), c); return r ? r.main : RX_INK; }); return cs.every(c => c === cs[0]) ? cs[0] : RX_INK; });
+        rxDrawFingers(ctx, b.fingers, 12.5);
+        at.push({ bi: b.bi, x: i ? x : L, w });
+        x += w;
+      });
+      const svg = div.querySelector("svg"), ns = "http://www.w3.org/2000/svg";
+      let top = 20, bot = 26 + gap + 84;
+      try { svg.querySelectorAll("path,rect,text").forEach(el => { const q = el.getBBox(); if (q.width || q.height) { top = Math.min(top, q.y); bot = Math.max(bot, q.y + q.height); } }); } catch (_) {}
+      const y0 = Math.floor(top - 14), h = Math.ceil(bot - y0 + 6), num = document.createElementNS(ns, "text");
+      num.setAttribute("x", L + 1); num.setAttribute("y", y0 + 11); num.setAttribute("class", "page-num"); num.textContent = l.bars[0].bi + 1; svg.appendChild(num);
+      if (opt.onBar) at.forEach(b => {
+        const r = document.createElementNS(ns, "rect"), now = b.bi === opt.now;
+        Object.entries({ x: b.x + 1.5, y: y0 + 16, width: b.w - 3, height: h - 18, rx: 10, class: "page-bar" + (now ? " is-now" : ""), role: "button", tabindex: 0, "aria-label": `Bar ${b.bi + 1}${now ? ", where you are" : ""}` }).forEach(([a, v]) => r.setAttribute(a, v));
+        r.addEventListener("click", () => opt.onBar(b.bi));
+        r.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); opt.onBar(b.bi); } });
+        svg.insertBefore(r, svg.firstChild);
+      });
+      svg.setAttribute("viewBox", `0 ${y0} ${width.toFixed(1)} ${h}`); svg.removeAttribute("width"); svg.removeAttribute("height"); svg.style.width = "100%"; svg.style.height = "auto";
+    });
+  }
+  /* Every note Reflex teaches, low to high on each staff. White is still to come; blue deepens as a note holds overnight,
+     for a week, and once it is memorized. Beyond the staff, each ledger line runs on for as long as there are notes that need it. */
+  function rxStaffPicture(el) {
+    const w = Math.max(300, Math.min(1000, el.clientWidth || 350)), sp = w < 420 ? 8.4 : w < 600 ? 10 : w < 760 ? 12 : 13.4, half = sp / 2;
     const notes = RX_GROUPS.filter(g => g.track === "notes").flatMap(g => g.items).map(id => ({ id, p: POS_BY_ID[rxKey(id)] })).filter(x => x.p);
-    const tre = notes.filter(x => x.p.clef === "treble").sort((a, b) => a.p.d - b.p.d), bas = notes.filter(x => x.p.clef === "bass").sort((a, b) => a.p.d - b.p.d);
-    const nh = 1.02 * sp / 10, top = (Math.max(...tre.map(x => x.p.d)) - 10) * half + sp * 0.9;
-    const yT = top + 10 * half;                                          // where middle C would sit on the treble side
-    const gap = (2 - Math.min(...tre.map(x => x.p.d))) * half + (Math.max(...bas.map(x => x.p.d)) + 2) * half + sp * 0.4;
-    const yB = yT - 2 * half + gap - 2 * half;                            // and on the bass side
-    const h = yB + (-Math.min(...bas.map(x => x.p.d))) * half + sp;
-    const line = "#9FAAD2", x0 = 1, x1 = w - 1, clefW = sp * 4.2;
-    let s = "";
-    [[yT, [2, 4, 6, 8, 10]], [yB, [-10, -8, -6, -4, -2]]].forEach(([y, ds]) => ds.forEach(d => { s += `<line x1="${x0}" x2="${x1}" y1="${(y - d * half).toFixed(1)}" y2="${(y - d * half).toFixed(1)}" stroke="${line}" stroke-width="1"/>`; }));
-    s += `<line x1="${x0}" x2="${x0}" y1="${(yT - 10 * half).toFixed(1)}" y2="${(yB + 10 * half).toFixed(1)}" stroke="${line}" stroke-width="1.6"/>`;
-    s += rxG("gClef", sp * 0.6, yT - 4 * half, sp / 10, RX_INK) + rxG("fClef", sp * 0.7, yB + 4 * half, sp / 10, RX_INK);
+    const on = (clef) => notes.filter(x => x.p.clef === clef).sort((a, b) => a.p.d - b.p.d), tre = on("treble"), bas = on("bass");
+    const top = tre[tre.length - 1].p.d, low = tre[0].p.d, high = bas[bas.length - 1].p.d, deep = bas[0].p.d;
+    const yT = (top + 2) * half, yB = yT - low * half + high * half + sp * 2.6, h = yB - deep * half + sp;   // where middle C sits on each side
+    const clefW = sp * 4.1, nw = 1.18 * sp, f = (v) => v.toFixed(1), hits = [];
+    let lines = "", heads = "";
+    const line = (x1, x2, y, c) => { lines += `<line x1="${f(x1)}" x2="${f(x2)}" y1="${f(y)}" y2="${f(y)}" stroke="${c}"/>`; };
     const plot = (list, y0, lo, hi) => {
-      const dx = (x1 - clefW - sp * 1.7) / (list.length - 1), lw = Math.max(1, Math.min(sp * 0.35, (dx - sp * 1.25 - 3) / 2));
+      for (let d = lo; d <= hi; d += 2) line(0, w, y0 - d * half, "#A3AFD6");
+      const dx = (w - clefW - nw - 2) / (list.length - 1), X = (i) => clefW + i * dx;
+      for (let d = lo - 2; d >= list[0].p.d; d -= 2) { let k = 0; while (k < list.length && list[k].p.d <= d) k++; line(X(0) - 3, X(k - 1) + nw + 3, y0 - d * half, "#C6D0EE"); }
+      for (let d = hi + 2; d <= list[list.length - 1].p.d; d += 2) { const k = list.findIndex(n => n.p.d >= d); line(X(k) - 3, w, y0 - d * half, "#C6D0EE"); }
       list.forEach((n, i) => {
-        const cx = clefW + i * dx, cy = y0 - n.p.d * half, st = rxStage(n.id);
-        for (let d = lo - 2; d >= n.p.d; d -= 2) s += `<line x1="${(cx - lw).toFixed(1)}" x2="${(cx + sp * 1.25 + lw).toFixed(1)}" y1="${(y0 - d * half).toFixed(1)}" y2="${(y0 - d * half).toFixed(1)}" stroke="${line}"/>`;
-        for (let d = hi + 2; d <= n.p.d; d += 2) s += `<line x1="${(cx - lw).toFixed(1)}" x2="${(cx + sp * 1.25 + lw).toFixed(1)}" y1="${(y0 - d * half).toFixed(1)}" y2="${(y0 - d * half).toFixed(1)}" stroke="${line}"/>`;
-        s += rxG("noteheadBlack", cx, cy, nh, RX_K[st], st ? ` data-note="${n.id}"` : ` data-note="${n.id}" stroke="#93A5DF" stroke-width="${(1.3 / nh).toFixed(2)}"`);
-        if (big) s += `<rect data-note="${n.id}" x="${(cx - dx * 0.2).toFixed(1)}" y="${(cy - sp * 1.6).toFixed(1)}" width="${Math.max(dx, 12).toFixed(1)}" height="${(sp * 3.2).toFixed(1)}" fill="transparent"/>`;
+        const x = X(i), y = y0 - n.p.d * half, st = rxStage(n.id);
+        heads += rxG("noteheadBlack", x, y, sp / 10 * 1.04, RX_K[st], st ? ` data-note="${n.id}"` : ` data-note="${n.id}" stroke="#8FA3E2" stroke-width="${(1.25 / sp * 10).toFixed(2)}"`);
+        hits.push(`<rect class="hit${rxPicked.has(n.id) ? " is-pick" : ""}" data-note="${n.id}" x="${f(x + nw / 2 - dx / 2)}" y="${f(y - sp * 1.8)}" width="${f(dx)}" height="${f(sp * 3.6)}" rx="${f(dx / 2)}"/>`);
       });
     };
     plot(tre, yT, 2, 10); plot(bas, yB, -10, -2);
-    el.innerHTML = `<svg viewBox="0 0 ${w} ${Math.ceil(h)}" role="img" aria-label="The ${notes.length} notes on the staff, coloured by how well you know them">${s}</svg>`;
+    lines += `<line x1=".8" x2=".8" y1="${f(yT - 10 * half)}" y2="${f(yB + 10 * half)}" stroke="#A3AFD6" stroke-width="1.6"/>`;
+    el.innerHTML = `<svg viewBox="0 0 ${w} ${Math.ceil(h)}" role="img" aria-label="The ${notes.length} notes on the staff, coloured by how well you know them">${lines}${rxG("gClef", sp * 0.6, yT - 4 * half, sp / 10, RX_INK)}${rxG("fClef", sp * 0.7, yB + 4 * half, sp / 10, RX_INK)}${heads}${hits.join("")}</svg>`;
   }
-  function rxNoteCounts() {
-    const ids = rxTrackItems("notes");
-    return { all: ids.length, known: ids.filter(id => rxStage(id) === 4).length, way: ids.filter(id => rxStage(id) >= 1 && rxStage(id) <= 3).length };
+  function rxCounts() {
+    const ids = RX_TRACKS.flatMap(rxTrackItems);
+    return { all: ids.length, known: ids.filter(id => rxStage(id) === 4).length, met: ids.filter(id => rxStage(id) >= 1).length };
   }
   function rxRenderToday() {
     const d = new Date(), s = rxMem.s, now = Date.now();
     const going = !!(s && !rxMemStale() && !s.ending && s.n > 0);
-    const done = !going && Array.isArray(state.guidedHistory) && state.guidedHistory.some(h => h && h.date === rxMemToday());
-    const plan = rxPlanToday(), c = rxNoteCounts();
+    const done = !going && Array.isArray(state.guidedHistory) && state.guidedHistory.some(h => h && !h.only && h.date === rxMemToday());
+    const plan = rxPlanToday(), c = rxCounts();
     rxEl("tdDay").textContent = d.toLocaleDateString("en-US", { weekday: "long" });
     rxEl("tdMins").textContent = done ? "" : going ? `${Math.max(1, Math.round((s.planSec || rxMemBudgetSec()) / 60 - rxMemSessionSec() / 60))} minutes left` : plan.short ? `about ${plan.mins} minutes` : `${plan.mins} minutes`;
-    rxStaffPicture(rxEl("tdStaff"));
-    rxEl("tdKnown").innerHTML = c.known ? `<b>${c.known} of ${c.all}</b> notes memorized${c.way ? `, <b>${c.way}</b> on the way` : ""}` : c.way ? `<b>${c.way} of ${c.all}</b> notes on the way. One is memorized after a four-week break.` : `${c.all} notes to learn by heart`;
+    rxOctave(rxEl("tdOctave"));
+    rxEl("tdBig").textContent = c.met || c.all;
+    rxEl("tdKnown").innerHTML = !c.met ? "to learn by heart: notes, rhythm, chords and scales" : c.known ? `of ${c.all} so far, <b>${c.known} memorized</b>` : `of ${c.all} so far. Hold one for four weeks and it’s memorized.`;
     const next = Object.keys(rxM().items).filter(id => RX_GROUP_OF[id]).map(id => rxM().items[id].due || Infinity).filter(t => t > now).sort((a, b) => a - b)[0];
     let work;
     if (done) work = "Done for today";
@@ -441,7 +583,7 @@
       : `The new Reflex, to try. It found no progress in this browser. <button type="button" class="link" data-trial="sample">Look around with sample progress</button>`;
     el.onclick = e => { const b = e.target.closest("[data-trial]"); if (b) rxSample(b.dataset.trial === "sample"); };
   }
-  // sample progress is three weeks of lessons, moved in time so that the last of them was yesterday
+  // sample progress is eight weeks of lessons with some days missed, moved in time so that the last of them was yesterday
   async function rxSample(on) {
     try {
       if (!on) localStorage.removeItem(STORAGE_KEY);
@@ -471,13 +613,15 @@
   // this week, Monday to Sunday: minutes played against that day's length
   function rxWeekHtml(d) {
     const log = rxTeacher().practiceLog || {}, mon = new Date(d); mon.setHours(12, 0, 0, 0); mon.setDate(mon.getDate() - ((mon.getDay() + 6) % 7));
-    const today = formatLocalISODate(d);
-    return Array.from({ length: 7 }, (_, i) => {
+    const today = formatLocalISODate(d); let sum = 0, aim = 0;
+    const days = Array.from({ length: 7 }, (_, i) => {
       const x = new Date(mon); x.setDate(mon.getDate() + i);
-      const iso = formatLocalISODate(x), min = (log[iso] || 0) / 60, goal = Number(state.dailySessionMins) || rxWeekMins(x), f = Math.min(1, min / goal), C = 2 * Math.PI * 16;
-      return `<div class="wk${iso === today ? " is-today" : iso > today ? " is-later" : ""}"><span>${x.toLocaleDateString("en-US", { weekday: "short" })}</span>`
-        + `<svg viewBox="0 0 38 38" role="img" aria-label="${Math.round(min)} minutes"><circle class="tr" cx="19" cy="19" r="16"/>${f > 0.01 ? `<circle class="ar" cx="19" cy="19" r="16" stroke-dasharray="${(C * f).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 19 19)"/>` : ""}<text x="19" y="23.6">${iso > today ? "" : Math.round(min)}</text></svg></div>`;
+      const iso = formatLocalISODate(x), min = (log[iso] || 0) / 60, goal = Number(state.dailySessionMins) || rxWeekMins(x), f = Math.min(1, min / goal), C = 2 * Math.PI * 19;
+      sum += min; aim += goal;
+      return `<svg class="wk${iso === today ? " is-today" : iso > today ? " is-later" : ""}" viewBox="0 0 46 46" role="img" aria-label="${x.toLocaleDateString("en-US", { weekday: "long" })}: ${Math.round(min)} minutes"><circle class="bg" cx="23" cy="23" r="23"/><circle class="tr" cx="23" cy="23" r="19"/>${f > 0.01 ? `<circle class="ar" cx="23" cy="23" r="19" stroke-dasharray="${(C * f).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 23 23)"/>` : ""}<text x="23" y="28.4">${x.toLocaleDateString("en-US", { weekday: "narrow" })}</text></svg>`;
     }).join("");
+    rxEl("tdWeekSum").innerHTML = `<b>${Math.round(sum)}</b> of ${aim} min`;
+    return days;
   }
 
   /* ---------- Practice ---------- */
@@ -486,19 +630,36 @@
     const o = Array.from(rxEl("pieceSelect").options).find(x => x.value === id), p = BEGINNER_PIECES[id] || {};
     return o ? o.textContent.replace(/ \(\d+ Bars\)$/, "") : String(p.name || "Piece").replace(/^\d+\.\s*/, "");
   }
+  /* The cards are close-ups of a page of music, each running off the edges of its card. */
+  function rxCardPics() {
+    const T = 38, y = (d) => T + 40 - (d - 2) * 5, ink = RX_INK, W = 176;
+    const page = (extra) => [0, 1, 2, 3, 4].map(k => `<rect x="-60" y="${T + k * 10 - 0.5}" width="300" height="1" fill="#93A2D6"/>`).join("") + (extra || "");
+    const pic = (body) => `<svg viewBox="0 0 ${W} 112" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${body}</svg>`;
+    const head = (x, d, c, open) => rxG(open ? "noteheadHalf" : "noteheadBlack", x, y(d), 1, c) + (d <= 0 ? `<rect x="${x - 4}" y="${y(0) - 0.6}" width="20" height="1.2" fill="${c}"/>` : "");
+    const stem = (x, from, to, c) => `<rect x="${(x - 0.7).toFixed(1)}" y="${Math.min(from, to).toFixed(1)}" width="1.4" height="${Math.abs(to - from).toFixed(1)}" fill="${c}"/>`;
+    // notes joined by a beam, stems up: [x, step] for each
+    const beamed = (list, c) => {
+      const [xa, da] = list[0], [xb, db] = list[list.length - 1], up = Math.min(...list.map(([, d]) => y(d))) - 26, ya = Math.min(y(da) - 30, up + (db > da ? 6 : 0)), yb = Math.min(y(db) - 26, up), at = (x) => ya + (yb - ya) * (x - xa) / (xb - xa);
+      return list.map(([x, d]) => head(x, d, c) + stem(x + 11.4, y(d) - 1.6, at(x) + 2, c)).join("") + `<path d="M${xa + 10.7} ${ya}L${xb + 12.1} ${yb}v5L${xa + 10.7} ${ya + 5}z" fill="${c}"/>`;
+    };
+    const one = (x, d, c, open) => head(x, d, c, open) + (d >= 6 ? stem(x + 0.7, y(d) + 1.6, y(d) + 34, c) : stem(x + 11.4, y(d) - 1.6, y(d) - 34, c));
+    const chord = (x, ds, c) => ds.map(d => head(x, d, c)).join("") + stem(x + 11.4, y(ds[0]) - 1.6, y(ds[ds.length - 1]) - 32, c);
+    const bar = (x) => `<rect x="${x}" y="${T - 0.5}" width="1.2" height="41" fill="#93A2D6"/>`;
+    return {
+      notes: pic(page() + rxG("gClef", 14, y(4), 1, ink) + rxG("noteheadWhole", 92, y(5), 1.02, RX_BLUE)),
+      scales: pic(page() + beamed([[8, 0], [29, 1], [50, 2], [71, 3]], ink) + beamed([[96, 4], [117, 5], [138, 6], [159, 7]], RX_BLUE)),
+      chords: pic(page() + chord(24, [0, 2, 4], ink) + chord(80, [3, 5, 7], RX_BLUE) + chord(136, [4, 6, 8], ink)),
+      pieces: pic(page(bar(112)) + one(6, 8, ink) + beamed([[32, 4], [51, 5], [70, 6], [89, 7]], ink) + one(122, 8, RX_BLUE) + one(148, 4, ink)),
+      rhythm: pic(page() + one(14, 4, ink) + beamed([[50, 4], [74, 4]], RX_BLUE) + one(108, 4, ink) + one(146, 4, ink, true)),
+      accidentals: pic(page() + rxG("sharp", 30, y(6), 1, ink) + rxG("noteheadWhole", 44, y(6), 1.02, ink) + rxG("flat", 104, y(5), 1, RX_BLUE) + rxG("noteheadWhole", 117, y(5), 1.02, RX_BLUE)),
+      intervals: pic(page() + chord(24, [2, 4], ink) + chord(80, [2, 6], RX_BLUE) + chord(136, [1, 8], ink)),
+      keys: pic(page() + rxG("gClef", 14, y(4), 1, ink) + rxG("sharp", 62, y(10), 1, RX_BLUE) + rxG("sharp", 78, y(7), 1, RX_BLUE) + rxG("sharp", 94, y(11), 1, RX_BLUE))
+    };
+  }
   function rxRenderPractice() {
-    const L = "#9FAAD2", stave = (y) => [0, 1, 2, 3, 4].map(k => `<line x1="0" x2="132" y1="${y + k * 9}" y2="${y + k * 9}" stroke="${L}"/>`).join("");
-    const pic = (id, body) => { rxEl(id).innerHTML = `<svg viewBox="0 0 132 74" preserveAspectRatio="xMinYMid meet" aria-hidden="true">${body}</svg>`; };
-    const stem = (x, y, len) => `<rect x="${x + 10}" y="${y - len}" width="1.6" height="${len}" fill="${RX_INK}"/>`;
-    pic("picNotes", stave(18) + rxG("gClef", 4, 45, 0.9, RX_INK) + rxG("noteheadWhole", 72, 40.5, 0.95, RX_BLUE));
-    pic("picScales", stave(18) + [0, 1, 2, 3, 4, 5, 6, 7].map(k => rxG("noteheadBlack", 4 + k * 15.6, 58.5 - k * 4.5, 0.9, k === 3 ? RX_BLUE : RX_INK)).join("") + `<line x1="0" x2="16" y1="63" y2="63" stroke="none"/>`);
-    pic("picChords", stave(18) + [[14, 54], [56, 49.5], [98, 45]].map(([x, y], i) => [0, 9, 18].map(o => rxG("noteheadBlack", x, y - o, 0.95, i === 1 ? RX_BLUE : RX_INK)).join("") + `<rect x="${x + 10.4}" y="${y - 44}" width="1.6" height="43" fill="${i === 1 ? RX_BLUE : RX_INK}"/>`).join(""));
-    pic("picPieces", stave(18) + `<line x1="66" x2="66" y1="18" y2="54" stroke="${L}" stroke-width="1.4"/>` + [[6, 45, 1], [36, 36, 1], [76, 40.5, 0], [106, 49.5, 1]].map(([x, y, f]) => rxG(f ? "noteheadBlack" : "noteheadHalf", x, y, 0.95, RX_INK) + stem(x, y, 30)).join(""));
-    const text = (id) => { const s = rxEl(id); return s && s.selectedIndex >= 0 && s.options[s.selectedIndex] ? s.options[s.selectedIndex].textContent : ""; };
-    rxEl("subNameNotes").textContent = `${text("notesRangePreset")}${state.notesScope === "both" ? "" : `, ${state.notesScope}`}`;
-    rxEl("subNameScales").textContent = `${rxTidy((SCALE_SPECS[state.scaleKey] || SCALE_SPECS.C).name)}, ${RX_HAND_WORD[state.scaleHand]}`;
-    rxEl("subNameChords").textContent = `${text("chordPackSelect")}, ${state.chordHand === "both" ? "both hands" : RX_HAND_WORD[state.chordHand]}`;
-    rxEl("subNamePieces").textContent = rxPieceName(state.pieceId);
+    const pics = rxCardPics(), topics = ["notes", "chords", "scales", "rhythm", "accidentals", "intervals", "keys"];
+    rxEl("topicCards").innerHTML = topics.map(tr => { const ids = rxTrackItems(tr), met = ids.filter(id => rxSt(id)).length; return `<button type="button" class="card" data-topic="${tr}"><span class="card-pic">${pics[tr]}</span><span class="card-name">${rxEsc(RX_TRACK_NAME[tr])}</span><span class="card-sub">${met ? `${met} of ${ids.length} learned` : `${ids.length} to learn`}</span>${rxStageBar(ids)}</button>`; }).join("")
+      + `<button type="button" class="card" data-topic="pieces"><span class="card-pic">${pics.pieces}</span><span class="card-name">Pieces</span><span class="card-sub">${rxEsc(rxPieceName(state.pieceId))}</span></button>`;
     const ids = rxLearningNotes();
     rxEl("weakBtn").classList.toggle("hidden", ids.length < 3);
     rxEl("weakSub").textContent = `${ids.length} notes from your lessons`;
@@ -553,20 +714,13 @@
       const a0 = i * A - A / 2 + pad, a1 = i * A + A / 2 - pad;
       rings.forEach(([h, r0, r1]) => {
         const st = rxStage(`sc:${k}${h}`);
-        s += `<path d="M${pt(r0, a0)}L${pt(r1, a0)}A${r1} ${r1} 0 0 1 ${pt(r1, a1)}L${pt(r0, a1)}A${r0} ${r0} 0 0 0 ${pt(r0, a0)}Z" fill="${st ? RX_K[st] : "#fff"}"${st ? "" : ' stroke="#C5D0F5" stroke-width="1.2"'}><title>${rxEsc(rxLabel(`sc:${k}${h}`))}: ${RX_STAGE_NAME[st]}</title></path>`;
+        s += `<path d="M${pt(r0, a0)}L${pt(r1, a0)}A${r1} ${r1} 0 0 1 ${pt(r1, a1)}L${pt(r0, a1)}A${r0} ${r0} 0 0 0 ${pt(r0, a0)}Z" data-id="sc:${k}${h}" fill="${st ? RX_K[st] : "#fff"}"${st ? "" : ' stroke="#C5D0F5" stroke-width="1.2"'}><title>${rxEsc(rxLabel(`sc:${k}${h}`))}: ${RX_STAGE_NAME[st]}</title></path>`;
       });
       const [x, y] = pt(145, i * A).split(" ");
       s += `<text x="${x}" y="${Number(y) + 5}">${rxNice(k)}</text>`;
     });
     s += `<text x="${cx}" y="${cy - 14}" class="ring-in">together</text><text x="${cx}" y="${cy + 5}" class="ring-in">right</text><text x="${cx}" y="${cy + 24}" class="ring-in">left</text>`;
     return `<div class="ring"><svg viewBox="-8 -8 316 316">${s}</svg></div>`;
-  }
-  function rxSpeedLine() {
-    const h = (state.guidedHistory || []).filter(x => x && Number(x.medianSec) > 0 && x.memory).slice(-16);
-    if (h.length < 3) return "";
-    const v = h.map(x => Math.max(0.2, x.medianSec - RX_RT_PAD / 1000)), hi = Math.max(...v) * 1.08, lo = Math.min(...v) * 0.9, W = 300, H = 62;
-    const X = (i) => 6 + i * (W - 12) / (v.length - 1), Y = (t) => H - 6 - (t - lo) / Math.max(0.05, hi - lo) * (H - 12);
-    return `<div class="spd"><div><b>${v[v.length - 1].toFixed(1)} s</b><span>a typical note, last lesson</span></div><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Seconds a note, lesson by lesson: from ${v[0].toFixed(1)} to ${v[v.length - 1].toFixed(1)}"><polyline points="${v.map((t, i) => `${X(i).toFixed(1)},${Y(t).toFixed(1)}`).join(" ")}" fill="none" stroke="${RX_BLUE}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="${X(v.length - 1)}" cy="${Y(v[v.length - 1])}" r="5" fill="${RX_BLUE}"/></svg></div>`;
   }
   // one line on where a track's exams stand, and nothing until there is something to say
   function rxExamLine(tr) {
@@ -575,13 +729,18 @@
     if (e.passes.length >= 2) return "Both exams passed. Certified once everything is memorized.";
     if (e.passes.length === 1) return rxExamWaitDays(tr) ? `Exam passed ${day(e.passes[0])}. The second opens in ${rxExamWaitDays(tr)} days.` : "The second exam is ready.";
     if (!t.open) { const gs = RX_TRACK_OPENS[tr].map(g => RX_GROUPS.find(x => x.id === g)); return `Opens once ${gs.length > 3 ? "the notes and sharps it uses have" : "the notes on both staves have"} held a week.`; }
-    return t.held === t.tot ? "The exam is ready." : "";
+    return rxTrackReady(tr) ? "The exam is ready." : "";
   }
   function rxHead(tr) { const t = rxTrackState(tr); return `<div class="pg-h"><h2>${rxEsc(RX_TRACK_NAME[tr])}</h2><span>${t.mem} of ${t.tot} memorized</span></div>`; }
+  let rxPg = "stats";
   function rxRenderProgress() {
+    document.querySelectorAll("#pgSeg [data-pg]").forEach(b => { const on = b.dataset.pg === rxPg; b.classList.toggle("active", on); b.setAttribute("aria-selected", on); });
+    rxEl("statsBox").classList.toggle("hidden", rxPg !== "stats"); rxEl("practicePlanProgressBox").classList.toggle("hidden", rxPg === "stats");
+    if (rxPg === "stats") rxRenderStats(); else rxRenderKnown();
+  }
+  function rxRenderKnown() {
     const box = rxEl("practicePlanProgressBox"), m = rxM();
     const all = RX_TRACKS.flatMap(rxTrackItems), known = all.filter(id => rxStage(id) === 4).length, way = all.filter(id => rxStage(id) >= 1 && rxStage(id) <= 3).length;
-    const log = rxTeacher().practiceLog || {}; let wk = 0; { const x = new Date(); for (let k = 0; k < 7; k++) { wk += log[formatLocalISODate(x)] || 0; x.setDate(x.getDate() - 1); } }
     const G = (tr, f) => RX_GROUPS.filter(g => g.track === tr && (!f || f(g)));
     const chordSq = (id, label) => { const st = rxStage(id); return `<span class="sq t${st}" title="${rxEsc(rxLabel(id))}: ${RX_STAGE_NAME[st]}">${rxEsc(label)}</span>`; };
     const roots = ["C", "G", "D", "A", "E", "B", "F#", "Db", "Ab", "Eb", "Bb", "F"], minors = ["Am", "Em", "Bm", "F#m", "C#m", "G#m", "Ebm", "Bbm", "Fm", "Cm", "Gm", "Dm"], sevens = ["C7", "G7", "D7", "A7", "E7", "B7", "F#7", "Db7", "Ab7", "Eb7", "Bb7", "F7"];
@@ -591,9 +750,9 @@
     const simple = (tr) => `<section class="pg">${rxHead(tr)}${exam(tr)}${rxStageBar(rxTrackItems(tr)).replace('class="bar"', 'class="bar bar-big"')}${more("See every group", rxGroupLines(G(tr)))}</section>`;
     const f = rxExam("final"), certs = RX_TRACKS.filter(tr => m.cert[tr]).length;
     box.innerHTML = `
-      <div class="pg-sum"><div><b>${known}</b>of ${all.length} memorized</div><div><b>${way}</b>on the way</div><div><b>${Math.round(wk / 60)}</b>minutes in 7 days</div></div>
+      <div class="pg-sum"><div><b>${known}</b>of ${all.length} memorized</div><div><b>${way}</b>on the way</div><div><b>${all.length - known - way}</b>to come</div></div>
       <div class="pg-key"><span><i style="background:#fff;box-shadow:inset 0 0 0 1.5px #93A5DF"></i>to come</span><span><i style="background:${RX_K[1]}"></i>learning</span><span><i style="background:${RX_K[2]}"></i>held overnight</span><span><i style="background:${RX_K[3]}"></i>held a week</span><span><i style="background:${RX_K[4]}"></i>memorized</span></div>
-      <section class="pg pg-first">${rxHead("notes")}${exam("notes")}<div id="pgStaff" class="pg-staff"></div><p class="pg-pick" id="pgPick">Tap a note to see how it’s going.</p>${rxSpeedLine()}${more("See every group", rxGroupLines(G("notes")))}</section>
+      <section class="pg pg-first">${rxHead("notes")}${exam("notes")}<div id="pgStaff" class="pg-staff"></div><p class="pg-pick" id="pgPick">Tap a note to see how it’s going.</p>${more("See every group", rxGroupLines(G("notes")))}</section>
       <div class="pg-two">
         <section class="pg">${rxHead("scales")}${exam("scales")}${rxScaleRing()}<p class="pg-sub">Harmonic minors</p><div class="grid-ch">${["Am_harm", "Em_harm", "Dm_harm", "Cm_harm"].map(k => { const ids = [`sc:${k}`, `sc:${k}|l`, `sc:${k}|b`], st = Math.min(...ids.map(rxStage)); return `<span class="sq t${st}" title="Right, left and together: ${ids.map(x => RX_STAGE_NAME[rxStage(x)]).join(", ")}">${k[0]}m</span>`; }).join("")}</div></section>
         <section class="pg">${rxHead("chords")}${exam("chords")}<p class="pg-sub">Major</p>${row(roots)}<p class="pg-sub">Minor</p>${row(minors)}<p class="pg-sub">Sevenths</p>${row(sevens)}${more("On the staff, inversions, and by ear", rxGroupLines(G("chords", g => rxFacet(g.items[0]) !== "chy")))}</section>
@@ -601,15 +760,20 @@
       <section class="pg">${rxHead("rhythm")}${exam("rhythm")}<div class="lines">${G("rhythm").map(g => { const met = g.items.some(id => rxSt(id)); return `<div class="line${met ? "" : " is-off"}"><span class="line-r"><span class="line-g">${rxRhythmGlyphs(rxKey(g.items[/\|w$/.test(g.items[0]) ? 1 : 0]).split("|")[1])}</span><span>${rxEsc(g.title)}</span></span>${rxStageBar(g.items)}</div>`; }).join("")}</div></section>
       <div class="pg-three">${["accidentals", "intervals", "keys"].map(simple).join("")}</div>
       <section class="pg"><div class="pg-h"><h2>Finishing</h2><span>${certs} of ${RX_TRACKS.length} tracks certified</span></div><p>Each track ends with an exam on everything in it, taken cold, and passed twice a week apart at ${Math.round(RX_EXAM_PASS * 100)}%. Once all ${RX_TRACKS.length} are certified there is one final: ${RX_FINAL_N} mixed questions and a page to read.${f.passes.length ? ` You’ve passed it ${f.passes.length === 1 ? "once" : "twice"}.` : ""}</p></section>`;
-    rxStaffPicture(rxEl("pgStaff"), true);
+    rxStaffPicture(rxEl("pgStaff"));
     rxEl("pgStaff").addEventListener("click", e => { const n = e.target.closest("[data-note]"); if (n) rxPickNote(n.dataset.note); });
+  }
+  // how one thing is going: how long it has held, how fast it comes, when it is asked again
+  function rxHowItGoes(id) {
+    const st = rxSt(id), rt = st && rxFacet(id) !== "sc" && st.rts && st.rts.length ? Math.max(0.1, (rxPct(st.rts, 0.5) - RX_RT_PAD) / 1000).toFixed(1) : null;
+    const next = st ? `Next review ${st.due > Date.now() && !rxIsDue(st) ? rxWhen(st.due) : "in your next lesson"}.` : "";
+    if (st && st.lasted) return `held four weeks. It’s memorized once it usually takes ${(rxSightAim(id) / 1000).toFixed(1)} s; now it takes about ${rt}. ${next}`;
+    return st ? `${RX_STAGE_NAME[st.stage || 1]}${rt ? `, about ${rt} s` : ""}. ${next}` : "";
   }
   function rxPickNote(id) {
     const st = rxSt(id), p = POS_BY_ID[rxKey(id)], name = /C4_/.test(id) ? "Middle C" : `${p.letter}${p.octave}`;
     playReferencePitches([p.naturalMidi], false, 0.9, 0.7);
-    if (!st) { rxEl("pgPick").innerHTML = `<b>${name}</b>, ${rxEsc(rxPosWhere(p))}. Still to come.`; return; }
-    const rt = st.rts && st.rts.length ? Math.max(0.1, (rxPct(st.rts, 0.5) - RX_RT_PAD) / 1000).toFixed(1) : null;
-    rxEl("pgPick").innerHTML = `<b>${name}</b>, ${rxEsc(RX_STAGE_NAME[st.stage || 1])}${rt ? `, about ${rt} s` : ""}. Next review ${st.due && st.due > Date.now() ? rxWhen(st.due) : "in your next lesson"}.`;
+    rxEl("pgPick").innerHTML = st ? `<b>${name}</b>, ${rxEsc(rxHowItGoes(id))}` : `<b>${name}</b>, ${rxEsc(rxPosWhere(p))}. Still to come.`;
   }
 
   /* ---------- carrying progress between the phone and the Mac ----------
@@ -672,7 +836,7 @@
     const seen = (x) => x.lastSeen || 0;
     ["noteStats", "chordStats"].forEach(k => { if (!o[k]) return; Object.keys(o[k]).forEach(id => { if (mine[k][id]) mine[k][id] = newer(mine[k][id], o[k][id], seen); }); });
     if (o.scaleStats) Object.keys(o.scaleStats).forEach(k => { const a = mine.scaleStats[k], b = o.scaleStats[k]; if (a && b) ["rh", "lh", "both", "contrary", "bestBpm"].forEach(f => { a[f] = Math.max(a[f] || 0, b[f] || 0); }); });
-    if (Array.isArray(o.guidedHistory)) { const key = (h) => [h.date, h.notesAnswered, h.cleanPct, h.medianSec].join(); const have = new Set((mine.guidedHistory || []).map(key)); mine.guidedHistory = (mine.guidedHistory || []).concat(o.guidedHistory.filter(h => h && !have.has(key(h)))).sort((a, b) => String(a.date).localeCompare(String(b.date))).slice(-120); }
+    if (Array.isArray(o.guidedHistory)) { const key = (h) => [h.date, h.only || "", h.notesAnswered, h.cleanPct, h.medianSec].join(); const have = new Set((mine.guidedHistory || []).map(key)); mine.guidedHistory = (mine.guidedHistory || []).concat(o.guidedHistory.filter(h => h && !have.has(key(h)))).sort((a, b) => String(a.date).localeCompare(String(b.date))).slice(-RX_HISTORY_KEEP); }
     if (o.importedPieces) mine.importedPieces = Object.assign({}, o.importedPieces, mine.importedPieces);
     if (o.guidedCompleted) mine.guidedCompleted = Object.assign({}, o.guidedCompleted, mine.guidedCompleted);
     mine.unlockedCount = Math.max(mine.unlockedCount || 3, o.unlockedCount || 3);
@@ -682,12 +846,16 @@
     Object.keys(u).forEach(k => { if (t[k] === undefined && k !== "mem2") t[k] = u[k]; });
     if (!u.mem2) return;
     if (!t.mem2) { t.mem2 = u.mem2; return; }
-    const m = t.mem2, n = u.mem2, at = (x) => Math.max(x.lastSeen || 0, x.intro || 0);
+    const m = rxFourWeeks(t.mem2), n = rxFourWeeks(u.mem2), at = (x) => Math.max(x.lastSeen || 0, x.intro || 0);
     m.items = m.items || {};
     Object.keys(n.items || {}).forEach(id => {
       const a = m.items[id], b = n.items[id], w = newer(a, b, at);
       m.items[id] = w;
-      if (a && b) w.peak = Math.max(a.peak || a.stage || 1, b.peak || b.stage || 1);
+      if (!a || !b) return;
+      w.peak = Math.max(a.peak || a.stage || 1, b.peak || b.stage || 1);
+      // both devices' tests, one to a day
+      const days = {}; (w === a ? b : a).tests?.forEach(x => { days[x.d] = x; }); (w.tests || []).forEach(x => { days[x.d] = x; });
+      w.tests = Object.keys(days).sort().filter(d => !w.base || d > w.base.d).map(d => days[d]).slice(-16);
     });
     if (n.daily && (!m.daily || String(n.daily.date) > String(m.daily.date) || (n.daily.date === m.daily.date && (n.daily.newCount || 0) > (m.daily.newCount || 0)))) m.daily = n.daily;
     m.exams = m.exams || {};
@@ -696,5 +864,6 @@
       m.exams[tr] = { attempts: uniq((a.attempts || []).concat(b.attempts || []), x => x.d).sort((x, y) => x.d.localeCompare(y.d)).slice(-20), passes: uniq((a.passes || []).concat(b.passes || []), x => x).sort() };
     });
     ["cert", "opened", "openedTracks", "conf"].forEach(k => { if (n[k]) m[k] = Object.assign({}, n[k], m[k]); });
+    if (n.mix) { m.mix = m.mix || {}; Object.keys(n.mix).forEach(k => { const a = m.mix[k], b = n.mix[k]; m.mix[k] = !a ? b : { n: Math.max(a.n, b.n), d: a.d > b.d ? a.d : b.d }; }); }
     if (n.grad && !m.grad) m.grad = n.grad;
   }

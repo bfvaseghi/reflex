@@ -12,19 +12,29 @@ parts live in src/ and this joins them:
     src/styles.css       how it looks
     src/app.js           the engine: staff, listening, memory, practice pages
     src/screens.js       the pages, the stage and the panel
+    src/stats.js         what the record says: how much is remembered, for how long, how fast
+    src/memorize.js      a page for each topic: learn the next few, be tested, or pick
     src/pieces-data.js   the public-domain pieces
     src/sw.js            the offline worker
     src/fonts/           Jost, and the figures and chord names cut from Edwin
-    src/sample.json      three weeks of made-up progress, only for the trial copy
+    src/piano/           the recorded piano notes Listen plays, one for every three keys, named by MIDI number
+    src/icons/           the app icon
+    src/sample.json      eight weeks of made-up progress, only for the trial copy
 
 The stamp goes into the page and its worker together: an open copy of the page compares the two and reloads itself
 when a newer one is out."""
-import datetime, pathlib, re, shutil, subprocess, sys, tempfile
+import datetime, pathlib, re, shutil, struct, subprocess, sys, tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parent
 SRC = ROOT / "src"
 FONTS = sorted((SRC / "fonts").glob("*.woff2"))
+ICONS = sorted((SRC / "icons").glob("*.png"))
 read = lambda name: (SRC / name).read_text(encoding="utf-8")
+
+# the notes travel as one file: how many, then each key's number, its length and its sound
+def piano():
+    clips = sorted((SRC / "piano").glob("*.mp3"), key=lambda f: int(f.stem))
+    return struct.pack("<I", len(clips)) + b"".join(struct.pack("<II", int(f.stem), f.stat().st_size) + f.read_bytes() for f in clips)
 
 def put(text, mark, body):
     if text.count(mark) != 1:
@@ -33,7 +43,7 @@ def put(text, mark, body):
 
 app = read("app.js")
 app = put(app, "/*@@PIECES@@*/", read("pieces-data.js").rstrip("\n").lstrip())
-app = put(app, "/*@@SCREENS@@*/", read("screens.js").rstrip("\n"))
+app = put(app, "/*@@SCREENS@@*/", read("screens.js").rstrip("\n") + "\n" + read("stats.js").rstrip("\n") + "\n" + read("memorize.js").rstrip("\n"))
 stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
 app = re.sub(r'const mine = "[^"]*";', f'const mine = "{stamp}";', app)
 version = re.search(r'const APP_BUILD_VERSION = "([^"]+)"', app).group(1)
@@ -53,12 +63,12 @@ if "--check" in sys.argv:
 
 new = ROOT / "new"
 if "--trial" in sys.argv:
-    # beside the live page, at new/: its own record, its own (empty) worker, the live page's libraries and icons
+    # beside the live page, at new/: its own record, its own (empty) worker, the live page's libraries
     new.mkdir(exist_ok=True)
     page = put(page, "const RX_TRIAL = false,", "const RX_TRIAL = true,")
     page = put(page, '  <link rel="manifest" href="manifest.webmanifest">\n', "")
     page = put(page, "<title>Reflex</title>", "<title>Reflex, new version</title>")
-    for name in [p.name for p in ROOT.glob("*.js") if p.name != "sw.js"] + ["apple-touch-icon.png", "icon-192.png", "icon-512.png"]:
+    for name in [p.name for p in ROOT.glob("*.js") if p.name != "sw.js"]:
         page = page.replace(f'"{name}"', f'"../{name}"')
     (new / "index.html").write_text(page, encoding="utf-8")
     (new / "sw.js").write_text(f"""/* The trial copy keeps nothing offline. This worker is here so that the live page's worker leaves the copy alone. */
@@ -66,9 +76,10 @@ const BUILD = "{stamp}";
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 """, encoding="utf-8")
-    for f in FONTS:
+    for f in FONTS + ICONS:
         shutil.copy(f, new / f.name)
     shutil.copy(SRC / "sample.json", new / "sample.json")
+    (new / "piano.bin").write_bytes(piano())
     print(f"Reflex {version} to try, build {stamp}, in new/")
     sys.exit()
 
@@ -78,11 +89,12 @@ sw = put(sw, 'const VERSION = "reflex-";', f'const VERSION = "reflex-{version}-{
 sw = put(sw, 'const BUILD = "";', f'const BUILD = "{stamp}";')
 (ROOT / "sw.js").write_text(sw, encoding="utf-8")
 shutil.copy(SRC / "manifest.webmanifest", ROOT / "manifest.webmanifest")
-for f in FONTS:
+(ROOT / "piano.bin").write_bytes(piano())
+for f in FONTS + ICONS:
     shutil.copy(f, ROOT / f.name)
 if (new / "index.html").exists():
     # the trial is over: its address leads to the live page, and its worker removes itself
-    for f in [new / x.name for x in FONTS] + [new / "sample.json"]:
+    for f in [new / x.name for x in FONTS] + [new / "sample.json", new / "piano.bin"]:
         f.unlink(missing_ok=True)
     (new / "index.html").write_text("""<!DOCTYPE html>
 <html lang="en">

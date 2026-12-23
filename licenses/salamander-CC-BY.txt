@@ -1,0 +1,9 @@
+Salamander Grand Piano V3
+by Alexander Holm
+https://archive.org/details/SalamanderGrandPianoV3
+
+Licensed under Creative Commons Attribution 3.0
+https://creativecommons.org/licenses/by/3.0/
+
+Changed for Reflex: one loudness (velocity 8) for every third key from F sharp 1 to A6, mixed to one channel, cut to a few
+seconds, evened in level and saved as MP3 (src/piano, joined into piano.bin).

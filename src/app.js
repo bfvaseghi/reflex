@@ -150,6 +150,7 @@
     const p = diatonicToPitch(d);
     POSITIONS.push({ id: `${p.letter}${p.octave}_${clef}`, clef, d, letter: p.letter, octave: p.octave, naturalMidi: p.naturalMidi, extra: true });
   }));
+  const RX_HISTORY_KEEP = 800;   // sessions kept: more than a year of them, for the stats page
   const POS_BY_ID = Object.fromEntries(POSITIONS.map(p => [p.id, p]));
 
   function getStaffPos(clef, d) {
@@ -264,7 +265,7 @@
     "A":       { name: "A Major",          short: "A",     ks: "A",  rhD: 5,  lhD: -9,  rhF: [1,2,3,1,2,3,4,5], rhF2: [1,2,3,1,2,3,4,1,2,3,1,2,3,4,5], lhF: [5,4,3,2,1,3,2,1], lhF2: [5,4,3,2,1,3,2,1,4,3,2,1,3,2,1], ruleBoth: "Both Hands: Fingers 3 meet together on C♯ & F♯ · Thumbs on D (RH) and E (LH)", ruleRH: "RH Ring 4 plays G♯ · Thumb tucks to D", ruleLH: "LH Ring 4 plays B · Finger 3 crosses to F♯" },
     "E":       { name: "E Major",          short: "E",     ks: "E",  rhD: 2,  lhD: -5,  rhF: [1,2,3,1,2,3,4,5], rhF2: [1,2,3,1,2,3,4,1,2,3,1,2,3,4,5], lhF: [5,4,3,2,1,3,2,1], lhF2: [5,4,3,2,1,3,2,1,4,3,2,1,3,2,1], ruleBoth: "Both Hands: Fingers 3 meet together on G♯ & C♯ · 4 sharps (F♯ C♯ G♯ D♯)", ruleRH: "RH Ring 4 plays D♯ · Thumb tucks to A", ruleLH: "LH Ring 4 plays F♯ · Finger 3 crosses to C♯" },
     "B":       { name: "B Major",          short: "B",     ks: "B",  rhD: 6,  lhD: -8,  rhF: [1,2,3,1,2,3,4,5], rhF2: [1,2,3,1,2,3,4,1,2,3,1,2,3,4,5], lhF: [4,3,2,1,4,3,2,1], lhF2: [4,3,2,1,4,3,2,1,3,2,1,4,3,2,1], ruleBoth: "Both Hands: Thumbs land together on white keys E and B", ruleRH: "RH Ring 4 plays A♯ · Thumb on white E", ruleLH: "LH starts on Finger 4 · Thumbs on white E & B" },
-    "F#":      { name: "F# Major",         short: "F#",    ks: "F#", rhD: 3,  lhD: -11, rhF: [2,3,4,1,2,3,1,2], rhF2: [2,3,4,1,2,3,1,2,3,4,1,2,3,1,2], lhF: [4,3,2,1,3,2,1,2], lhF2: [4,3,2,1,3,2,1,4,3,2,1,3,2,1,2], ruleBoth: "Both Hands: Thumbs meet together on the 2 white keys (B and E♯/F)", ruleRH: "RH 2-3-4 on 3 black keys · Thumb on white B & E♯", ruleLH: "LH 4-3-2 on 3 black keys · Thumb on white B & E♯" },
+    "F#":      { name: "F# Major",         short: "F#",    ks: "F#", rhD: 3,  lhD: -11, rhF: [2,3,4,1,2,3,1,2], rhF2: [2,3,4,1,2,3,1,2,3,4,1,2,3,1,2], lhF: [4,3,2,1,3,2,1,4], lhF2: [4,3,2,1,3,2,1,4,3,2,1,3,2,1,4], ruleBoth: "Both Hands: Thumbs meet together on the 2 white keys (B and E♯/F)", ruleRH: "RH 2-3-4 on 3 black keys · Thumb on white B & E♯", ruleLH: "LH 4-3-2 on 3 black keys · Thumb on white B & E♯" },
     "F":       { name: "F Major",          short: "F",     ks: "F",  rhD: 3,  lhD: -4,  rhF: [1,2,3,4,1,2,3,4], rhF2: [1,2,3,4,1,2,3,1,2,3,4,1,2,3,4], lhF: [5,4,3,2,1,3,2,1], lhF2: [5,4,3,2,1,3,2,1,4,3,2,1,3,2,1], ruleBoth: "Both Hands: RH Ring 4 plays B♭ (tucks to C) · LH Finger 2 plays B♭ (crosses 3 to D)", ruleRH: "RH Ring 4 plays B♭ · Thumb tucks to C (ends on 4)", ruleLH: "LH Ring 4 plays G · Finger 3 crosses to D" },
     "Bb":      { name: "Bb Major",         short: "Bb",    ks: "Bb", rhD: 6,  lhD: -8,  rhF: [2,1,2,3,1,2,3,4], rhF2: [2,1,2,3,1,2,3,4,1,2,3,1,2,3,4], lhF: [3,2,1,4,3,2,1,3], lhF2: [3,2,1,4,3,2,1,3,2,1,4,3,2,1,3], ruleBoth: "Both Hands: RH thumb on white C & F · LH Ring 4 crosses onto E♭, Finger 3 on B♭", ruleRH: "RH starts on 2 (4 on B♭) · Thumb on white C & F", ruleLH: "LH starts on 3 · Ring 4 crosses onto E♭" },
     "Eb":      { name: "Eb Major",         short: "Eb",    ks: "Eb", rhD: 2,  lhD: -5,  rhF: [3,1,2,3,4,1,2,3], rhF2: [3,1,2,3,4,1,2,3,1,2,3,4,1,2,3], lhF: [3,2,1,4,3,2,1,3], lhF2: [3,2,1,4,3,2,1,3,2,1,4,3,2,1,3], ruleBoth: "Both Hands: Both start on Finger 3 · RH 4 on B♭, LH 4 on A♭", ruleRH: "RH starts on 3 · Ring 4 on B♭ · Thumb on F & C", ruleLH: "LH starts on 3 · Ring 4 crosses onto A♭" },
@@ -279,8 +280,12 @@
     "ARP_C":   { name: "C Major Arpeggio", short: "C Arp", ks: "C",  kind: "arpeggio", steps1: [0,2,4,7], steps2: [0,2,4,7,9,11,14], rhD: 0,  lhD: -7,  rhF: [1,2,3,5], rhF2: [1,2,3,1,2,3,5], lhF: [5,4,2,1], lhF2: [5,4,2,1,4,2,1], ruleBoth: "Both Hands C–E–G–C Arpeggio: Open relaxed hand · tuck thumb smoothly under Finger 3/4 on 2-octave runs", ruleRH: "RH 1-2-3-5 (1-2-3-1-2-3-5 for 2 oct)", ruleLH: "LH 5-4-2-1 (5-4-2-1-4-2-1 for 2 oct)" },
     "ARP_G":   { name: "G Major Arpeggio", short: "G Arp", ks: "G",  kind: "arpeggio", steps1: [0,2,4,7], steps2: [0,2,4,7,9,11,14], rhD: 4,  lhD: -10, rhF: [1,2,3,5], rhF2: [1,2,3,1,2,3,5], lhF: [5,4,2,1], lhF2: [5,4,2,1,4,2,1], ruleBoth: "Both Hands G–B–D–G Arpeggio: All white keys · RH 1-2-3-5 · LH 5-4-2-1", ruleRH: "RH 1-2-3-5 on G–B–D–G", ruleLH: "LH 5-4-2-1 on G–B–D–G" },
     "ARP_F":   { name: "F Major Arpeggio", short: "F Arp", ks: "F",  kind: "arpeggio", steps1: [0,2,4,7], steps2: [0,2,4,7,9,11,14], rhD: 3,  lhD: -11, rhF: [1,2,3,5], rhF2: [1,2,3,1,2,3,5], lhF: [5,4,2,1], lhF2: [5,4,2,1,4,2,1], ruleBoth: "Both Hands F–A–C–F Arpeggio: All white keys · RH 1-2-3-5 · LH 5-4-2-1", ruleRH: "RH 1-2-3-5 on F–A–C–F", ruleLH: "LH 5-4-2-1 on F–A–C–F" },
-    "ARP_Am":  { name: "A Minor Arpeggio", short: "Am Arp",ks: "Am", kind: "arpeggio", steps1: [0,2,4,7], steps2: [0,2,4,7,9,11,14], rhD: 5,  lhD: -9,  rhF: [1,2,3,5], rhF2: [1,2,3,1,2,3,5], lhF: [5,3,2,1], lhF2: [5,3,2,1,3,2,1], ruleBoth: "Both Hands A–C–E–A Arpeggio (Für Elise harmony): All white keys · LH uses 5-3-2-1", ruleRH: "RH 1-2-3-5 on A–C–E–A", ruleLH: "LH 5-3-2-1 on A–C–E–A" }
+    "ARP_Am":  { name: "A Minor Arpeggio", short: "Am Arp",ks: "Am", kind: "arpeggio", steps1: [0,2,4,7], steps2: [0,2,4,7,9,11,14], rhD: 5,  lhD: -9,  rhF: [1,2,3,5], rhF2: [1,2,3,1,2,3,5], lhF: [5,4,2,1], lhF2: [5,4,2,1,4,2,1], ruleBoth: "Both Hands A–C–E–A Arpeggio (Für Elise harmony): All white keys · LH 5-4-2-1", ruleRH: "RH 1-2-3-5 on A–C–E–A", ruleLH: "LH 5-3-2-1 on A–C–E–A" }
   };
+
+  // Hands together, the scale is written one octave apart, as it is played. Where that takes a hand off its usual spot, this is
+  // how far, in steps: [right, left].
+  const RX_TOGETHER = { G: [0, 7], A: [0, 7], Ab: [0, 7], "F#": [0, 7], Am_harm: [0, 7], Am_nat: [0, 7], ARP_G: [0, 7], ARP_F: [0, 7], ARP_Am: [0, 7], B: [-7, 0], Bb: [-7, 0] };
 
   const FAMILIAR_CHORDS = [
     {
@@ -377,7 +382,7 @@
     {
       id: "Eb", symbol: "Eb", name: "Eb Major", group: "ext",
       shapeCue: "Black–White–Black triad: E♭ – G – B♭",
-      rh: { notes: [["E",4,"b",63],["G",4,null,67],["B",4,"b",70]], f: [2,1,4] },
+      rh: { notes: [["E",4,"b",63],["G",4,null,67],["B",4,"b",70]], f: [1,3,5] },
       lh: { notes: [["E",3,"b",51],["G",3,null,55],["B",3,"b",58]], f: [5,3,1] },
       bassRoot: ["E",2,"b",39]
     },
@@ -391,8 +396,8 @@
     {
       id: "F#m", symbol: "F#m", name: "F# Minor", group: "ext",
       shapeCue: "Black–White–Black minor triad: F♯ – A – C♯",
-      rh: { notes: [["F",4,"#",66],["A",4,null,69],["C",5,"#",73]], f: [1,2,4] },
-      lh: { notes: [["F",3,"#",54],["A",3,null,57],["C",4,"#",61]], f: [5,3,2] },
+      rh: { notes: [["F",4,"#",66],["A",4,null,69],["C",5,"#",73]], f: [1,3,5] },
+      lh: { notes: [["F",3,"#",54],["A",3,null,57],["C",4,"#",61]], f: [5,3,1] },
       bassRoot: ["F",2,"#",42]
     },
     {
@@ -683,8 +688,8 @@
           label: "Bar 4",
           tip: "Gentle half-cadence: E4 down to D4 twice — zero hand movement required.",
           cols: [
-            { dur: "q", notes: [["treble","E",4,null,64,3]] },
-            { dur: "q", notes: [["treble","D",4,null,62,2]] },
+            { dur: "qd", notes: [["treble","E",4,null,64,3]] },
+            { dur: "8", notes: [["treble","D",4,null,62,2]] },
             { dur: "h", notes: [["treble","D",4,null,62,2]] }
           ]
         }
@@ -728,59 +733,16 @@
           label: "Bar 4",
           tip: "Resolve to LH G3 (Thumb 1) + RH D4 (Finger 2) on the final beat.",
           cols: [
-            { dur: "q", notes: [["treble","E",4,null,64,3]] },
-            { dur: "q", notes: [["treble","D",4,null,62,2]] },
+            { dur: "qd", notes: [["treble","E",4,null,64,3]] },
+            { dur: "8", notes: [["treble","D",4,null,62,2]] },
             { dur: "h", notes: [["bass","G",3,null,55,1], ["treble","D",4,null,62,2]] }
           ]
         }
       ]
     },
-    "sakura": {
-      name: "Sakura (Cherry Blossoms)",
-      ks: "Am",
-      bars: [
-        {
-          label: "Bar 1",
-          tip: "Calm traditional motif on white keys: RH Finger 3 on A4 (2nd space) stepping up to B4 (middle line).",
-          cols: [
-            { dur: "q", notes: [["treble","A",4,null,69,3]] },
-            { dur: "q", notes: [["treble","A",4,null,69,3]] },
-            { dur: "h", notes: [["treble","B",4,null,71,4]] }
-          ]
-        },
-        {
-          label: "Bar 2",
-          tip: "Echo the exact same calm A4 – A4 – B4 gesture, listening for an even, singing tone.",
-          cols: [
-            { dur: "q", notes: [["treble","A",4,null,69,3]] },
-            { dur: "q", notes: [["treble","A",4,null,69,3]] },
-            { dur: "h", notes: [["treble","B",4,null,71,4]] }
-          ]
-        },
-        {
-          label: "Bar 3",
-          tip: "Blossom upward through the Treble C5 Landmark (Pinky 5) and step back to B4.",
-          cols: [
-            { dur: "q", notes: [["treble","A",4,null,69,3]] },
-            { dur: "q", notes: [["treble","B",4,null,71,4]] },
-            { dur: "q", notes: [["treble","C",5,null,72,5]] },
-            { dur: "q", notes: [["treble","B",4,null,71,4]] }
-          ]
-        },
-        {
-          label: "Bar 4",
-          tip: "Step back to A4 and skip gently down to F4 (Thumb 1 in the bottom space).",
-          cols: [
-            { dur: "q", notes: [["treble","A",4,null,69,3]] },
-            { dur: "q", notes: [["treble","B",4,null,71,4]] },
-            { dur: "q", notes: [["treble","A",4,null,69,3]] },
-            { dur: "q", notes: [["treble","F",4,null,65,1]] }
-          ]
-        }
-      ]
-    },
+    "sakura": {"name":"Sakura (Cherry Blossoms)","ks":"Am","bars":[{"label":"Bar 1","tip":"White keys only, starting with finger 3 on A.","cols":[{"dur":"q","notes":[["treble","A",4,null,69,3]]},{"dur":"q","notes":[["treble","A",4,null,69,3]]},{"dur":"h","notes":[["treble","B",4,null,71,4]]}]},{"label":"Bar 2","tip":"","cols":[{"dur":"q","notes":[["treble","A",4,null,69,3]]},{"dur":"q","notes":[["treble","A",4,null,69,3]]},{"dur":"h","notes":[["treble","B",4,null,71,4]]}]},{"label":"Bar 3","tip":"","cols":[{"dur":"q","notes":[["treble","A",4,null,69,3]]},{"dur":"q","notes":[["treble","B",4,null,71,4]]},{"dur":"q","notes":[["treble","C",5,null,72,5]]},{"dur":"q","notes":[["treble","B",4,null,71,4]]}]},{"label":"Bar 4","tip":"Two eighth notes on beat 2.","cols":[{"dur":"q","notes":[["treble","A",4,null,69,3]]},{"dur":"8","notes":[["treble","B",4,null,71,4]]},{"dur":"8","notes":[["treble","A",4,null,69,3]]},{"dur":"h","notes":[["treble","F",4,null,65,1]]}]}]},
     "alfred_prelude": {
-      name: "Smooth C Broken-Chord Prelude",
+      name: "Broken-chord prelude in C",
       ks: "C",
       bars: [
         {
@@ -824,103 +786,8 @@
         }
       ]
     },
-    "minuet_g": {
-      name: "Minuet in G (Easy 2-Hand)",
-      ks: "G",
-      bars: [
-        {
-          label: "Bar 1",
-          tip: "Key of G Major (watch F#): Pair LH G3 (2) with RH D5 (5) on Beat 1, then drop RH thumb to Treble G4.",
-          cols: [
-            { dur: "q", notes: [["bass","G",3,null,55,2], ["treble","D",5,null,74,5]] },
-            { dur: "q", notes: [["treble","G",4,null,67,1]] },
-            { dur: "q", notes: [["treble","A",4,null,69,2]] },
-            { dur: "q", notes: [["treble","B",4,null,71,3]] }
-          ]
-        },
-        {
-          label: "Bar 2",
-          tip: "Step RH to C5 (4) -> D5 (5) and bounce twice on the Treble G4 Landmark (Thumb 1).",
-          cols: [
-            { dur: "q", notes: [["treble","C",5,null,72,4]] },
-            { dur: "q", notes: [["bass","B",3,null,59,1], ["treble","D",5,null,74,5]] },
-            { dur: "q", notes: [["treble","G",4,null,67,1]] },
-            { dur: "q", notes: [["treble","G",4,null,67,1]] }
-          ]
-        },
-        {
-          label: "Bar 3",
-          tip: "Pair LH C4 (Thumb 1 on Middle C) with RH E5 (Pinky 5 in top space), then step C5–D5–E5.",
-          cols: [
-            { dur: "q", notes: [["bass","C",4,null,60,1], ["treble","E",5,null,76,5]] },
-            { dur: "q", notes: [["treble","C",5,null,72,3]] },
-            { dur: "q", notes: [["treble","D",5,null,74,4]] },
-            { dur: "q", notes: [["treble","E",5,null,76,5]] }
-          ]
-        },
-        {
-          label: "Bar 4",
-          tip: "Touch the black key F#5 (4) and land cleanly on G5 (5) + LH B3 (2) -> G4 (1).",
-          cols: [
-            { dur: "q", notes: [["treble","F",5,null,78,4]] },
-            { dur: "q", notes: [["bass","B",3,null,59,2], ["treble","G",5,null,79,5]] },
-            { dur: "q", notes: [["treble","G",4,null,67,1]] },
-            { dur: "q", notes: [["treble","G",4,null,67,1]] }
-          ]
-        }
-      ]
-    },
-    "fur_elise": {
-      name: "Für Elise (Step-by-Step Opening)",
-      ks: "Am",
-      bars: [
-        {
-          label: "Bar 1 (Motif)",
-          tip: "Famous opening wiggle: alternate Pinky 5 on white E5 and Ring 4 on black D#5.",
-          cols: [
-            { dur: "q", notes: [["treble","E",5,null,76,5]] },
-            { dur: "q", notes: [["treble","D",5,"#",75,4]] },
-            { dur: "q", notes: [["treble","E",5,null,76,5]] },
-            { dur: "q", notes: [["treble","D",5,"#",75,4]] }
-          ]
-        },
-        {
-          label: "Bar 2 (Turn)",
-          tip: "Complete the motif: E5 (5) -> B4 (2) -> D5 (4) -> C5 (3) landing on A4 (Thumb 1).",
-          cols: [
-            { dur: "q", notes: [["treble","E",5,null,76,5]] },
-            { dur: "q", notes: [["treble","B",4,null,71,2]] },
-            { dur: "q", notes: [["treble","D",5,null,74,4]] },
-            { dur: "q", notes: [["treble","C",5,null,72,3]] },
-            { dur: "q", notes: [["bass","A",2,null,45,5], ["treble","A",4,null,69,1]] }
-          ]
-        },
-        {
-          label: "Bar 3 (Am Handoff)",
-          tip: "Left Hand rolls up A2–E3–A3 (5-2-1), handing off smoothly to Right Hand C4–E4–A4–B4.",
-          cols: [
-            { dur: "q", notes: [["bass","E",3,null,52,2]] },
-            { dur: "q", notes: [["bass","A",3,null,57,1]] },
-            { dur: "q", notes: [["treble","C",4,null,60,1]] },
-            { dur: "q", notes: [["treble","E",4,null,64,2]] },
-            { dur: "q", notes: [["treble","A",4,null,69,4]] },
-            { dur: "q", notes: [["bass","E",2,null,40,5], ["treble","B",4,null,71,5]] }
-          ]
-        },
-        {
-          label: "Bar 4 (E7 → Am)",
-          tip: "Left Hand plays E3–G#3 (black key), then Right Hand answers E4–G#4–B4 resolving to C5!",
-          cols: [
-            { dur: "q", notes: [["bass","E",3,null,52,2]] },
-            { dur: "q", notes: [["bass","G",3,"#",56,1]] },
-            { dur: "q", notes: [["treble","E",4,null,64,1]] },
-            { dur: "q", notes: [["treble","G",4,"#",68,2]] },
-            { dur: "q", notes: [["treble","B",4,null,71,3]] },
-            { dur: "q", notes: [["bass","A",2,null,45,5], ["treble","C",5,null,72,4]] }
-          ]
-        }
-      ]
-    },
+    "minuet_g": {"name":"Minuet in G (first eight bars)","ks":"G","bars":[{"label":"Bar 1","tip":"Three beats in a bar. Every F is F♯.","cols":[{"at":"0","notes":[["bass","G",3,null,55,null],["bass","B",3,null,59,null],["bass","D",4,null,62,null],["treble","D",5,null,74,5]]},{"at":"1","notes":[["treble","G",4,null,67,1]]},{"at":"1.5","notes":[["treble","A",4,null,69,2]]},{"at":"2","notes":[["bass","A",3,null,57,null],["treble","B",4,null,71,3]]},{"at":"2.5","notes":[["treble","C",5,null,72,4]]}],"t":[{"d":"q","c":0},{"d":"8","c":1},{"d":"8","c":2},{"d":"8","c":3},{"d":"8","c":4}],"b":[{"d":"h","c":0},{"d":"q","c":3}]},{"label":"Bar 2","tip":"","cols":[{"at":"0","notes":[["bass","B",3,null,59,null],["treble","D",5,null,74,5]]},{"at":"1","notes":[["treble","G",4,null,67,1]]},{"at":"2","notes":[["treble","G",4,null,67,1]]}],"t":[{"d":"q","c":0},{"d":"q","c":1},{"d":"q","c":2}],"b":[{"d":"hd","c":0}]},{"label":"Bar 3","tip":"","cols":[{"at":"0","notes":[["bass","C",4,null,60,null],["treble","E",5,null,76,3]]},{"at":"1","notes":[["treble","C",5,null,72,1]]},{"at":"1.5","notes":[["treble","D",5,null,74,2]]},{"at":"2","notes":[["treble","E",5,null,76,3]]},{"at":"2.5","notes":[["treble","F",5,null,78,4]]}],"t":[{"d":"q","c":0},{"d":"8","c":1},{"d":"8","c":2},{"d":"8","c":3},{"d":"8","c":4}],"b":[{"d":"hd","c":0}]},{"label":"Bar 4","tip":"","cols":[{"at":"0","notes":[["bass","B",3,null,59,null],["treble","G",5,null,79,5]]},{"at":"1","notes":[["treble","G",4,null,67,1]]},{"at":"2","notes":[["treble","G",4,null,67,1]]}],"t":[{"d":"q","c":0},{"d":"q","c":1},{"d":"q","c":2}],"b":[{"d":"hd","c":0}]},{"label":"Bar 5","tip":"","cols":[{"at":"0","notes":[["bass","A",3,null,57,null],["treble","C",5,null,72,4]]},{"at":"1","notes":[["treble","D",5,null,74,5]]},{"at":"1.5","notes":[["treble","C",5,null,72,4]]},{"at":"2","notes":[["treble","B",4,null,71,3]]},{"at":"2.5","notes":[["treble","A",4,null,69,2]]}],"t":[{"d":"q","c":0},{"d":"8","c":1},{"d":"8","c":2},{"d":"8","c":3},{"d":"8","c":4}],"b":[{"d":"hd","c":0}]},{"label":"Bar 6","tip":"","cols":[{"at":"0","notes":[["bass","G",3,null,55,null],["treble","B",4,null,71,3]]},{"at":"1","notes":[["treble","C",5,null,72,4]]},{"at":"1.5","notes":[["treble","B",4,null,71,3]]},{"at":"2","notes":[["treble","A",4,null,69,2]]},{"at":"2.5","notes":[["treble","G",4,null,67,1]]}],"t":[{"d":"q","c":0},{"d":"8","c":1},{"d":"8","c":2},{"d":"8","c":3},{"d":"8","c":4}],"b":[{"d":"hd","c":0}]},{"label":"Bar 7","tip":"","cols":[{"at":"0","notes":[["bass","D",4,null,62,null],["treble","F",4,null,66,2]]},{"at":"1","notes":[["bass","B",3,null,59,null],["treble","G",4,null,67,1]]},{"at":"1.5","notes":[["treble","A",4,null,69,2]]},{"at":"2","notes":[["bass","G",3,null,55,null],["treble","B",4,null,71,3]]},{"at":"2.5","notes":[["treble","G",4,null,67,1]]}],"t":[{"d":"q","c":0},{"d":"8","c":1},{"d":"8","c":2},{"d":"8","c":3},{"d":"8","c":4}],"b":[{"d":"q","c":0},{"d":"q","c":1},{"d":"q","c":3}]},{"label":"Bar 8","tip":"","cols":[{"at":"0","notes":[["bass","D",4,null,62,null],["treble","A",4,null,69,2]]},{"at":"1","notes":[["bass","D",3,null,50,null]]},{"at":"1.5","notes":[["bass","C",4,null,60,null]]},{"at":"2","notes":[["bass","B",3,null,59,null]]},{"at":"2.5","notes":[["bass","A",3,null,57,null]]}],"t":[{"d":"hd","c":0}],"b":[{"d":"q","c":0},{"d":"8","c":1},{"d":"8","c":2},{"d":"8","c":3},{"d":"8","c":4}]}]},
+    "fur_elise": {"name":"Für Elise (opening)","ks":"Am","bars":[{"label":"Bar 1","tip":"Six even sixteenths in a bar.","cols":[{"at":"0","notes":[["treble","E",5,null,76,5]]},{"at":"0.25","notes":[["treble","D",5,"#",75,4]]},{"at":"0.5","notes":[["treble","E",5,null,76,5]]},{"at":"0.75","notes":[["treble","B",4,null,71,2]]},{"at":"1","notes":[["treble","D",5,"n",74,4]]},{"at":"1.25","notes":[["treble","C",5,null,72,3]]}],"t":[{"d":"16","c":0},{"d":"16","c":1},{"d":"16","c":2},{"d":"16","c":3},{"d":"16","c":4},{"d":"16","c":5}],"b":[{"d":"8","r":1},{"d":"8","r":1},{"d":"8","r":1}]},{"label":"Bar 2","tip":"","cols":[{"at":"0","notes":[["bass","A",2,null,45,5],["treble","A",4,null,69,1]]},{"at":"0.25","notes":[["bass","E",3,null,52,2]]},{"at":"0.5","notes":[["bass","A",3,null,57,1]]},{"at":"0.75","notes":[["treble","C",4,null,60,1]]},{"at":"1","notes":[["treble","E",4,null,64,2]]},{"at":"1.25","notes":[["treble","A",4,null,69,5]]}],"t":[{"d":"8","c":0},{"d":"16","r":1},{"d":"16","c":3},{"d":"16","c":4},{"d":"16","c":5}],"b":[{"d":"16","c":0},{"d":"16","c":1},{"d":"16","c":2},{"d":"16","r":1},{"d":"8","r":1}]},{"label":"Bar 3","tip":"","cols":[{"at":"0","notes":[["bass","E",2,null,40,5],["treble","B",4,null,71,5]]},{"at":"0.25","notes":[["bass","E",3,null,52,2]]},{"at":"0.5","notes":[["bass","G",3,"#",56,1]]},{"at":"0.75","notes":[["treble","E",4,null,64,1]]},{"at":"1","notes":[["treble","G",4,"#",68,2]]},{"at":"1.25","notes":[["treble","B",4,null,71,4]]}],"t":[{"d":"8","c":0},{"d":"16","r":1},{"d":"16","c":3},{"d":"16","c":4},{"d":"16","c":5}],"b":[{"d":"16","c":0},{"d":"16","c":1},{"d":"16","c":2},{"d":"16","r":1},{"d":"8","r":1}]},{"label":"Bar 4","tip":"","cols":[{"at":"0","notes":[["bass","A",2,null,45,5],["treble","C",5,null,72,5]]},{"at":"0.25","notes":[["bass","E",3,null,52,2]]},{"at":"0.5","notes":[["bass","A",3,null,57,1]]},{"at":"0.75","notes":[["treble","E",4,null,64,1]]},{"at":"1","notes":[["treble","E",5,null,76,5]]},{"at":"1.25","notes":[["treble","D",5,"#",75,4]]}],"t":[{"d":"8","c":0},{"d":"16","r":1},{"d":"16","c":3},{"d":"16","c":4},{"d":"16","c":5}],"b":[{"d":"16","c":0},{"d":"16","c":1},{"d":"16","c":2},{"d":"16","r":1},{"d":"8","r":1}]}]},
     "au_clair": {
       name: "Au Clair de la Lune (French Folk Tune)",
       ks: "C",
@@ -963,7 +830,7 @@
       ]
     },
     "mozart_twinkle": {
-      name: "Mozart — Twinkle Theme (K. 265)",
+      name: "Twinkle theme, K. 265 (Mozart)",
       ks: "C",
       bars: [
         {
@@ -1006,57 +873,14 @@
         }
       ]
     },
-    "schumann_melody": {
-      name: "Schumann — Melody (Op. 68 No. 1)",
-      ks: "C",
-      bars: [
-        {
-          label: "Bar 1",
-          tip: "Robert Schumann's Album for the Young (Mutopia public domain): singing RH E5–D5–C5–B4 over calm Bass C3–G3.",
-          cols: [
-            { dur: "q", notes: [["bass","C",3,null,48,5], ["treble","E",5,null,76,5]] },
-            { dur: "q", notes: [["bass","G",3,null,55,1], ["treble","D",5,null,74,4]] },
-            { dur: "q", notes: [["bass","E",3,null,52,3], ["treble","C",5,null,72,3]] },
-            { dur: "q", notes: [["bass","G",3,null,55,1], ["treble","B",4,null,71,2]] }
-          ]
-        },
-        {
-          label: "Bar 2",
-          tip: "Continue stepping down to A4 (1), cross or step back up B4 → C5, and breathe on D5.",
-          cols: [
-            { dur: "q", notes: [["bass","F",3,null,53,2], ["treble","A",4,null,69,1]] },
-            { dur: "q", notes: [["bass","D",3,null,50,4], ["treble","B",4,null,71,2]] },
-            { dur: "q", notes: [["bass","E",3,null,52,3], ["treble","C",5,null,72,3]] },
-            { dur: "q", notes: [["bass","G",3,null,55,1], ["treble","D",5,null,74,4]] }
-          ]
-        },
-        {
-          label: "Bar 3",
-          tip: "Arch gracefully from E5 down through Treble C5 Landmark to A4.",
-          cols: [
-            { dur: "q", notes: [["bass","C",3,null,48,5], ["treble","E",5,null,76,5]] },
-            { dur: "q", notes: [["bass","E",3,null,52,3], ["treble","C",5,null,72,3]] },
-            { dur: "q", notes: [["bass","F",3,null,53,2], ["treble","D",5,null,74,4]] },
-            { dur: "q", notes: [["bass","D",3,null,50,4], ["treble","B",4,null,71,2]] }
-          ]
-        },
-        {
-          label: "Bar 4",
-          tip: "Warm cadence on Treble C5 Landmark + Bass C3 Landmark — let the top C5 sing.",
-          cols: [
-            { dur: "h", notes: [["bass","C",3,null,48,5], ["treble","C",5,null,72,3]] },
-            { dur: "h", notes: [["bass","E",3,null,52,3], ["treble","C",5,null,72,3]] }
-          ]
-        }
-      ]
-    },
+    "schumann_melody": {"name":"Melody, Op. 68 No. 1 (right hand)","ks":"C","bars":[{"label":"Bar 1","tip":"Start with finger 5 on E and sing it downward.","cols":[{"dur":"q","notes":[["treble","E",5,null,76,5]]},{"dur":"q","notes":[["treble","D",5,null,74,4]]},{"dur":"q","notes":[["treble","C",5,null,72,3]]},{"dur":"q","notes":[["treble","B",4,null,71,2]]}]},{"label":"Bar 2","tip":"","cols":[{"dur":"8","notes":[["treble","A",4,null,69,null]]},{"dur":"8","notes":[["treble","C",5,null,72,null]]},{"dur":"8","notes":[["treble","B",4,null,71,null]]},{"dur":"8","notes":[["treble","D",5,null,74,null]]},{"dur":"q","notes":[["treble","C",5,null,72,null]]},{"dur":"q","notes":[["treble","G",4,null,67,null]]}]},{"label":"Bar 3","tip":"","cols":[{"dur":"q","notes":[["treble","G",5,null,79,5]]},{"dur":"q","notes":[["treble","F",5,null,77,4]]},{"dur":"q","notes":[["treble","E",5,null,76,3]]},{"dur":"q","notes":[["treble","C",5,null,72,1]]}]},{"label":"Bar 4","tip":"Two notes together on beat 2.","cols":[{"dur":"q","notes":[["treble","B",4,null,71,null]]},{"dur":"q","notes":[["treble","F",4,"#",66,null],["treble","A",4,null,69,null]]},{"dur":"q","notes":[["treble","G",4,null,67,null]]},{"dur":"qr","rest":true}]}]},
     "bach_prelude_c": {
       name: "J.S. Bach — Prelude in C (BWV 846)",
       ks: "C",
       bars: [
         {
           label: "Bar 1 (C)",
-          tip: "Bach's Well-Tempered Clavier Book 1 (Mutopia public domain): Left Hand holds C4–E4 base while Right Hand rolls G4–C5–E5.",
+          tip: "Written here in eighth notes, each figure once. Left Hand holds C4–E4 base while Right Hand rolls G4–C5–E5.",
           cols: [
             { dur: "8", notes: [["bass","C",4,null,60,2]] },
             { dur: "8", notes: [["bass","E",4,null,64,1]] },
@@ -1113,12 +937,12 @@
       ]
     },
     "beethoven_russian": {
-      name: "Beethoven — Russian Folk Song (Op. 107)",
+      name: "Folk tune in A minor",
       ks: "Am",
       bars: [
         {
           label: "Bar 1",
-          tip: "Beethoven's charming A-Minor folk setting: RH Thumb 1 on A4 stepping up A4–B4–C5 above Bass A2.",
+          tip: "RH Thumb 1 on A4 stepping up A4–B4–C5 above Bass A2.",
           cols: [
             { dur: "h", notes: [["bass","A",2,null,45,5], ["treble","A",4,null,69,1]] },
             { dur: "q", notes: [["treble","B",4,null,71,2]] },
@@ -1153,12 +977,12 @@
       ]
     },
     "beyer_op101_8": {
-      name: "Beyer — 5-Finger Study (Op. 101 No. 8)",
+      name: "Five-finger study in C",
       ks: "C",
       bars: [
         {
           label: "Bar 1",
-          tip: "Beyer Op. 101 (PDMX graded milestone): RH steps smoothly up from Middle C4 to E4 over LH Bass C3.",
+          tip: "RH steps smoothly up from Middle C4 to E4 over LH Bass C3.",
           cols: [
             { dur: "q", notes: [["bass","C",3,null,48,5], ["treble","C",4,null,60,1]] },
             { dur: "q", notes: [["treble","D",4,null,62,2]] },
@@ -1197,12 +1021,12 @@
       ]
     },
     "czerny_op599_12": {
-      name: "Czerny — First Triad Study (Op. 599 No. 12)",
+      name: "Broken-chord study in C",
       ks: "C",
       bars: [
         {
           label: "Bar 1",
-          tip: "Czerny Op. 599 (PDMX graded milestone): Broken C Major triad (C4–E4–G4) with steady fingers 1–3–5.",
+          tip: "Broken C Major triad (C4–E4–G4) with steady fingers 1–3–5.",
           cols: [
             { dur: "q", notes: [["bass","C",3,null,48,5], ["treble","C",4,null,60,1]] },
             { dur: "q", notes: [["treble","E",4,null,64,3]] },
@@ -1239,12 +1063,12 @@
       ]
     },
     "gurlitt_op117_6": {
-      name: "Gurlitt — Little Song (Op. 117 No. 6)",
+      name: "Little song in C",
       ks: "C",
       bars: [
         {
           label: "Bar 1",
-          tip: "Gurlitt Op. 117 (PDMX graded milestone): Start RH Thumb 1 on Treble G4 Landmark and sing up to C5 Landmark.",
+          tip: "Start RH Thumb 1 on Treble G4 Landmark and sing up to C5 Landmark.",
           cols: [
             { dur: "h", notes: [["bass","C",3,null,48,5], ["treble","G",4,null,67,1]] },
             { dur: "q", notes: [["treble","A",4,null,69,2]] },
@@ -1278,12 +1102,12 @@
       ]
     },
     "kunz_canon_1": {
-      name: "Kunz — 2-Hand Echo Canon (Op. 14 No. 1)",
+      name: "Two-hand echo",
       ks: "C",
       bars: [
         {
           label: "Bar 1",
-          tip: "Kunz Op. 14 Canon No. 1: RH introduces C4–D4–E4–G4 alone first.",
+          tip: "RH introduces C4–D4–E4–G4 alone first.",
           cols: [
             { dur: "q", notes: [["treble","C",4,null,60,1]] },
             { dur: "q", notes: [["treble","D",4,null,62,2]] },
@@ -1320,7 +1144,7 @@
       ]
     },
     "turk_carefree": {
-      name: "D.G. Türk — Carefree in G Major",
+      name: "Study in G",
       ks: "G",
       bars: [
         {
@@ -1361,7 +1185,7 @@
       ]
     },
     "gurlitt_morning_f": {
-      name: "Gurlitt — Morning Song in F (Op. 117)",
+      name: "Study in F",
       ks: "F",
       bars: [
         {
@@ -1435,7 +1259,7 @@
       cue: "Bass C3 sits in the 2nd space from the bottom of Bass — 1 octave below Middle C."
     },
     {
-      level: 5, title: "First C, F & G7 Chords + Czerny Triad Study", ks: "C", style: "chords_mix",
+      level: 5, title: "First C, F & G7 Chords", ks: "C", style: "chords_mix",
       rhIds: ["C4_RH", "D4", "E4", "F4", "G4"],
       lhIds: ["C3", "D3", "E3", "F3", "G3", "A3", "B3"],
       chords: ["C", "F", "G7"], milestone: "czerny_op599_12",
@@ -1449,7 +1273,7 @@
       cue: "Treble C5 sits in the 3rd space up (mirroring Bass C3 in the 2nd space up)."
     },
     {
-      level: 7, title: "Two-Hand Echo Coordination (Kunz Canon)", ks: "C", style: "twohand",
+      level: 7, title: "Two-Hand Echo", ks: "C", style: "twohand",
       rhIds: ["C4_RH", "D4", "E4", "F4", "G4", "A4", "B4", "C5"],
       lhIds: ["C3", "D3", "E3", "F3", "G3", "A3", "B3", "C4_LH"],
       chords: ["C", "G", "Am", "F"], milestone: "kunz_canon_1",
@@ -1868,7 +1692,7 @@
       if (Array.isArray(p.guidedHistory)) {
         state.guidedHistory = p.guidedHistory
           .filter(e => e && typeof e === "object")
-          .slice(-90);
+          .slice(-RX_HISTORY_KEEP);
       } else {
         state.guidedHistory = [];
       }
@@ -3150,7 +2974,7 @@
       date: formatLocalISODate(new Date()), level: gSpec.level, notesAnswered: sprintTotalCount,
       cleanPct: stats.acc, medianSec: medSec, chordLevel: t.chords.level, scaleLevel: t.scales.level
     });
-    if (state.guidedHistory.length > 90) state.guidedHistory = state.guidedHistory.slice(-90);
+    if (state.guidedHistory.length > RX_HISTORY_KEEP) state.guidedHistory = state.guidedHistory.slice(-RX_HISTORY_KEEP);
 
     let headline = `Day ${sessionsOnLevel} on note level ${gSpec.level}`;
     const lastLevel = gSpec.level >= GUIDED_CURRICULUM_LEVELS.length;
@@ -3230,29 +3054,31 @@
      ===================================================================== */
   const RX_BEATS = { w: 4, hd: 3, h: 2, qd: 1.5, q: 1, "8": 0.5, "16": 0.25, "3": 1 / 3, wr: 4, hr: 2, qr: 1, "8r": 0.5 };
   const RX_DUR_NAME = { w: "whole note", hd: "dotted half note", h: "half note", qd: "dotted quarter note", q: "quarter note", "8": "eighth note", "16": "sixteenth note", "3": "triplet eighth" };
+  // a bar that needs a word of its own when it is new
+  const RX_RHYTHM_TIP = { "2|q h q": "The half note starts on count 2 and lasts through count 3.", "5|hd": "In three-four a dotted half note fills the bar.", "6|8 8 8 8 h": "Two eighth notes share one count. Keep all four even." };
   const RX_RHYTHM_LEVELS = [
     { title: "Quarter and half notes", items: ["q q q q", "h h", "q q h", "h q q"],
-      teach: "Count 1 2 3 4 with the beat. A quarter note takes one count and a half note takes two. Finish on the long note in the next bar." },
+      teach: "A quarter note takes one count and a half note takes two. The long note at the end starts the next bar." },
     { title: "Whole notes and the middle of the bar", items: ["w", "q h q", "h q q", "q q q q"],
-      teach: "A whole note fills the bar: hold it for all four counts. In the second pattern the half note starts on count 2." },
+      teach: "A whole note fills the bar. Hold it for all four counts." },
     { title: "Rests", items: ["q qr q q", "q q qr q", "h qr q", "q qr h"],
-      teach: "A rest is a counted silence. Lift your hand, keep counting, and come back in on the next note. A quarter rest takes one count." },
+      teach: "A rest is a counted silence. Lift your hand, keep counting, and come back in on the next note." },
     { title: "Dotted half notes", items: ["hd q", "q hd", "hd q"],
-      teach: "A dot adds half the note's length again. A dotted half note takes three counts." },
+      teach: "A dot adds half the note’s length again, so a dotted half note takes three counts." },
     { title: "Three-four time", items: ["q q q", "h q", "q h", "hd"], landing: "hd", meter: 3,
-      teach: "Three-four has three beats in a bar, as in a waltz or a minuet. Count 1-2-3 and lean on the 1." },
+      teach: "Three beats in a bar, as in a waltz. Count 1 2 3 and lean on the 1." },
     { title: "Eighth notes", items: ["q 8 8 q q", "8 8 8 8 h", "q q 8 8 q", "8 8 q h"],
-      teach: "Two eighth notes share one count. Say 1-and 2-and and play on both the number and the and." },
+      teach: "Two eighth notes share one count. Say “and” on the second one." },
     { title: "Dotted quarter and eighth", items: ["qd 8 h", "qd 8 q q", "h qd 8"],
-      teach: "The dotted quarter lasts a count and a half, so the eighth after it lands on an and. Count 1 (2)-and 3 4." },
+      teach: "The dotted quarter lasts a count and a half, so the eighth after it lands on an “and.”" },
     { title: "Off the beat", items: ["8 q 8 h", "8 q q q 8", "q 8 q 8 q"],
-      teach: "The long notes start on the and. Keep counting out loud and let the beat keep going underneath." },
+      teach: "Some notes start on the “and,” between two clicks. Keep counting, and let the beat go on underneath." },
     { title: "Triplets", items: ["q 3 3 3 h", "3 3 3 q h", "q q 3 3 3 q", "3 3 3 3 3 3 h"],
-      teach: "Three triplet notes share one count, evenly. Say tri-pl-et on each beat and start each group right on the click." },
+      teach: "Three triplet notes share one count, evenly. Start each group right on the click." },
     { title: "Sixteenth notes", items: ["q 16 16 16 16 h", "16 16 16 16 q h", "q 8 16 16 q q", "8 16 16 8 16 16 h"],
-      teach: "Four sixteenth notes share one count. Say 1-e-and-a, evenly, and let the click land on the 1." },
+      teach: "Four sixteenth notes share one count. Say 1 e & a, evenly, with the click on the number." },
     { title: "Six-eight time", items: ["8 8 8 8 8 8", "qd qd", "q 8 q 8", "qd q 8"], landing: "hd", compound: true,
-      teach: "In six-eight the bar has two big beats, each split into three eighths. Count 1-2-3 4-5-6 and lean on 1 and 4." }
+      teach: "Two big beats in a bar, each split into three eighths. Count to 6 and lean on 1 and 4." }
   ];
   let rxCurRhythm = null;
   let rxLastRhythmId = "";
@@ -3282,7 +3108,13 @@
     if (pulsePresetIdx > 0) { pulsePresetIdx = (pulsePresetIdx - 1 + PULSE_PRESETS.length) % PULSE_PRESETS.length; cycleTempoPulse(); }
   }
   function rxAccentEvery() { return rxCompound ? 3 : rxMeter; }
-  function rxCountIn() { return rxCompound ? 6 : rxMeter; }
+  function rxCountIn() { return rxCompound ? 6 : rxMeter < 3 ? 4 : rxMeter; }
+  // on a practice page the click counts in the piece's own time; everything else is in four
+  function rxPageMeter() {
+    if (rxPlaying === "lesson") return;
+    const m = activeMode === "pieces" ? rxMeterOf(BEGINNER_PIECES[state.pieceId] || BEGINNER_PIECES.ode_rh) : null;
+    rxSetMeter(m ? m.count : 4, !!(m && m.three));
+  }
   // the rhythm stand shows its time signature: 6/8 for six-eight items, 4/4 when the pattern fills four beats
   function rxRhythmTimeSig() {
     if ((guidedStage !== 5 && !rxMemRhythm) || !rxCurRhythm) return null;
@@ -3296,8 +3128,8 @@
     const out = [];
     if ((guidedStage !== 5 && !rxMemRhythm) || !VF.Beam) return out;
     const unit = rxCompound ? 1.5 : 1;
-    let pos = 0, run = [], runG = -1;
-    const flush = () => { if (run.length >= 2) { try { out.push(new VF.Beam(run, true)); } catch (_) {} } run = []; };
+    let pos = 0, run = [], own = [], runG = -1;
+    const flush = () => { if (run.length >= 2) { try { out.push({ beam: new VF.Beam(run, true), cols: own, notes: run }); } catch (_) {} } run = []; own = []; };
     cols.forEach((c, i) => {
       const code = String(c.duration || "q");
       let len = RX_DUR_BEATS[code.replace(/r$/, "")] || 1;
@@ -3305,7 +3137,7 @@
       const g = Math.floor(pos / unit + 1e-6);
       const beamable = !c.rxRest && !/r$/.test(code) && /^(8|8d|16|16d|32)$/.test(code) && notes[i] && !(notes[i] instanceof VF.GhostNote);
       if (!beamable || g !== runG) flush();
-      if (beamable) { run.push(notes[i]); runG = g; }
+      if (beamable) { run.push(notes[i]); own.push(i); runG = g; }
       pos += len;
     });
     flush();
@@ -3365,7 +3197,7 @@
       if (d === "3") return { dur: "8", tup: [3, 2], tg: Math.floor(rxRun++ / 3), notes: [note] };
       return /r$/.test(d) ? { dur: d, rest: true } : { dur: d, notes: [note] };
     });
-    const cols = buildSinglePieceBarCols({ cols: specs.concat([{ dur: lvl.landing || "w", notes: [note] }]), tip, label: "" }, false);
+    const cols = buildSinglePieceBarCols({ row: true, cols: specs.concat([{ dur: lvl.landing || "w", notes: [note] }]), tip, label: "" }, false);
     cols.forEach(c => {
       c.guidedSubCue = tip;
       if (!c.rxRest) c.notes.forEach(n => { n.pos = Object.assign({}, n.pos, { id: "rx_rhythm", ext: true }); });
@@ -3553,6 +3385,55 @@
     let tot = 0; (bar.t || []).forEach(ev => { tot += (RX_DUR_BEATS[ev.d] || 1) * (ev.tup ? ev.tup[1] / ev.tup[0] : 1); });
     return tot;
   }
+  /* Bars written as a plain row of columns (the short studies, tunes brought in as MIDI) become the same two lines:
+     each note lasts until the same hand plays again, and what is left over is rests. */
+  const rxLinesMade = new WeakMap();
+  function rxLined(bar) {
+    if (bar.row || (bar.t && bar.b) || bar.cols.some(c => c.tie || c.tup)) return bar;   // row: a rhythm, which stays one line
+    const old = rxLinesMade.get(bar); if (old) return old;
+    let at = 0;
+    const on = bar.cols.map(c => { const code = String(c.dur || "q").replace(/r$/, ""), q = RX_DUR_BEATS[code] || 1, o = { at, q, code, c }; at += q; return o; });
+    const len = at, played = on.filter(o => !o.c.rest), made = Object.assign({}, bar, { cols: played.map(o => ({ at: o.at, notes: o.c.notes })) });
+    const rests = (out, from, to) => { while (to - from > 1e-6) { const q = [4, 2, 1, 0.5, 0.25, 0.125].find(v => v <= to - from + 1e-6 && Math.abs(from / v - Math.round(from / v)) < 1e-6) || 0.125; out.push({ d: rxLenCode(q), r: 1 }); from += q; } };
+    [["t", "treble"], ["b", "bass"]].forEach(([s, clef]) => {
+      const mine = played.map((o, i) => ({ o, i })).filter(x => x.o.c.notes.some(n => n[0] === clef)), out = []; let pos = 0;
+      mine.forEach(({ o, i }, k) => {
+        rests(out, pos, o.at);
+        const cut = s === "t" ? on.filter(r => r.c.rest && r.at > o.at).map(r => r.at) : [];
+        const end = Math.min(k + 1 < mine.length ? mine[k + 1].o.at : len, ...cut, len), gap = end - o.at, whole = RX_LEN_CODE.find(([v]) => Math.abs(v - gap) < 1e-6);
+        out.push({ d: whole ? whole[1] : o.code, c: i }); pos = o.at + (whole ? gap : o.q);
+      });
+      rests(out, pos, len);
+      made[s] = out;
+    });
+    rxLinesMade.set(bar, made);
+    return made;
+  }
+  /* The metre of a piece: its time signature, how its eighth notes are joined, and how the click counts it. Greensleeves
+     and four others are in six-eight, where three eighths make a beat; Für Elise is in three-eight, Clair de lune in nine-eight. */
+  const RX_METERS = new WeakMap(), RX_SIX = ["pdmx_f18", "pdmx_c56", "pdmx_c101", "pdmx_w81", "pdmx_c84"];
+  function rxMeterOf(p) {
+    let m = RX_METERS.get(p); if (m) return m;
+    const seen = {}; p.bars.forEach(b => { const l = Math.round(rxBarLen(rxLined(b)) * 8) / 8; seen[l] = (seen[l] || 0) + 1; });
+    const len = Number(Object.keys(seen).sort((a, b) => seen[b] - seen[a])[0]) || p.beats || 4, three = p.six || len === 1.5 || len === 4.5;
+    m = { len, ts: p.ts || (p.six ? "6/8" : { 1.5: "3/8", 2: "2/4", 3: "3/4", 4: "4/4", 4.5: "9/8", 6: "6/4" }[len]) || null, cell: three ? 1.5 : 1, span: three ? 1 : p.ts === "3/2" ? 2 : len === 6 || len === 3 ? 3 : 2, three, count: three ? 6 : len === 2 ? 2 : [3, 4, 6].includes(len) ? len : 4 };
+    RX_METERS.set(p, m);
+    return m;
+  }
+  /* Which notes a beam joins: those inside one beat; and where whole beats are plain pairs of eighths, those beats run on
+     together, two at a time in four-four, the whole bar in three-four. evs: [{ sn, d, q, r }], one staff, one bar. */
+  function rxBeamRuns(VF, evs, m, start) {
+    let at = start || 0; const beats = {};
+    evs.forEach(e => { e.at = at; at += e.q; e.cell = Math.floor(e.at / m.cell + 1e-6); (beats[e.cell] = beats[e.cell] || []).push(e); });
+    const can = e => /^(8|16|32)/.test(e.d) && !e.r && e.sn instanceof VF.StaveNote;
+    const plain = c => m.cell === 1 && beats[c] && beats[c].length === 2 && beats[c].every(e => e.d === "8" && can(e) && !e.tup);
+    const home = c => { while (c % m.span && plain(c) && plain(c - 1)) c--; return c; };
+    const runs = []; let run = [], g = null;
+    const flush = () => { if (run.length > 1) runs.push(run); run = []; };
+    evs.forEach(e => { const h = home(e.cell); if (!can(e) || h !== g) flush(); g = h; if (can(e)) run.push(e); });
+    flush();
+    return runs;
+  }
   function rxStaffBarCols(bar, isLookahead) {
     const len = rxBarLen(bar);
     const ats = bar.cols.map(c => rxQ(c.at));
@@ -3588,24 +3469,26 @@
   // Every note, rest and held note of the bars on screen, as VexFlow notes for each staff, plus what ties and
   // tuplet brackets join them. build() makes the note for a column so it gets the column's colouring.
   function rxStaffTickables(VF, cols, build) {
-    const out = { t: [], b: [], byCol: cols.map(() => ({})), ties: [], tups: [], segs: [] };
+    const out = { t: [], b: [], byCol: cols.map(() => ({})), ties: [], tups: [], segs: [], beams: [] };
     let i = 0;
     while (i < cols.length) {
       const bar = cols[i].rxBar, la = !!cols[i].isLookaheadCol;
       let j = i;
       while (j < cols.length && cols[j].rxBar === bar && !!cols[j].isLookaheadCol === la) j++;
-      const seg = { start: i, end: j, first: {} };
+      const seg = { start: i, end: j, first: {}, all: [], hush: [] }, m = cols[i].rxMeter || { cell: 1, span: 1 };
       ["t", "b"].forEach(s => {
         const clef = s === "t" ? "treble" : "bass";
         const evs = (bar && bar[s] && bar[s].length) ? bar[s] : [{ d: "w", r: 1 }];
-        let prev = null; const groups = {};
+        let prev = null; const groups = {}, line = [];
         evs.forEach((ev, k) => {
-          let sn = null;
+          let sn = null, own = null;
           try {
-            if (ev.r) {
+            if (ev.r && evs.length === 1 && m.len && RX_DUR_BEATS[ev.d] >= m.len - 1e-6) {
+              sn = new VF.GhostNote(ev.d); seg.hush.push(s); prev = null;   // a hand that is silent all bar gets one whole rest, in the middle
+            } else if (ev.r) {
               sn = new VF.StaveNote({ clef, keys: [clef === "treble" ? "b/4" : "d/3"], duration: ev.d + "r" });
               rxDots(VF, sn, ev.d);
-              sn.setStyle({ fillStyle: "#5E574B", strokeStyle: "#5E574B" });
+              sn.setStyle({ fillStyle: RX_REST, strokeStyle: RX_REST });
               prev = null;
             } else if (ev.h) {
               const its = (ev.p || []).map(tp => tupleToStaveNoteItem(clef, [tp[1], tp[2], null, tp[4]], null));
@@ -3619,16 +3502,24 @@
               const cIdx = i + ev.c, col = cols[cIdx];
               const notes = col ? col.notes.filter(n => n.pos.clef === clef) : [];
               sn = notes.length ? build(clef, notes, col, cIdx, ev.d) : new VF.GhostNote(ev.d);
-              if (notes.length) out.byCol[cIdx][s] = sn;
+              if (notes.length) { out.byCol[cIdx][s] = sn; own = cIdx; }
               prev = sn;
             }
           } catch (e) { sn = new VF.GhostNote(ev.d || "q"); prev = null; }
           if (ev.o && !ev.r) out.ties.push([sn, null]);
           if (ev.tup) (groups[ev.tg] = groups[ev.tg] || { tup: ev.tup, notes: [] }).notes.push(sn);
           if (k === 0) seg.first[s] = sn;
-          out[s].push(sn);
+          out[s].push(sn); seg.all.push(sn);
+          line.push({ sn, d: ev.d, r: ev.r, tup: ev.tup, col: own, q: (RX_DUR_BEATS[ev.d] || 1) * (ev.tup ? ev.tup[1] / ev.tup[0] : 1) });
         });
-        Object.values(groups).forEach(g => { try { out.tups.push(new VF.Tuplet(g.notes, { num_notes: g.tup[0], notes_occupied: g.tup[1], bracketed: true })); } catch (_) {} });
+        // an upbeat counts from the end of its bar, not from beat one
+        const full = line.reduce((a, e) => a + e.q, 0), start = cols[i].rxFirst && m.len > full ? m.len - full : 0;
+        rxBeamRuns(VF, line, m, start).forEach(run => { try { out.beams.push({ beam: new VF.Beam(run.map(e => e.sn), true), cols: run.map(e => e.col).filter(c => c != null), notes: run.map(e => e.sn) }); } catch (_) {} });
+        Object.values(groups).forEach(g => { try {
+          const joined = out.beams.find(b => g.notes.every(n => b.notes.includes(n))), t = new VF.Tuplet(g.notes, { num_notes: g.tup[0], notes_occupied: g.tup[1], bracketed: !joined });
+          if (joined && g.notes[0].getStemDirection() < 0) t.setTupletLocation(VF.Tuplet.LOCATION_BOTTOM);
+          out.tups.push(t);
+        } catch (_) {} });
       });
       out.segs.push(seg);
       i = j;
@@ -3640,7 +3531,26 @@
     cols.forEach(c => { const k = c.rxBar; if (k && !seen.has(k)) { seen.add(k); n += Math.max((k.t || []).length, (k.b || []).length, 1); } });
     return Math.max(n, cols.length);
   }
-  function rxDrawStaffExtras(VF, ctx, rs, trebleStave, bassStave) {
+  /* Fingering, written once stems and beams are where they will stay: over the right hand, under the left, past the stem
+     when the stem points that way. list: [{ sn, clef, finger, color }] */
+  function rxDrawFingers(ctx, list, size) {
+    list.forEach(({ sn, clef, finger, color }) => { try {
+      const ys = sn.getYs(), up = sn.getStemDirection() > 0, stem = sn.hasStem() ? sn.getStemExtents() : null, x = sn.getAbsoluteX() + sn.getGlyphWidth() / 2;
+      const tip = stem ? (up ? Math.min(stem.topY, stem.baseY) : Math.max(stem.topY, stem.baseY)) : 0;
+      const y = clef === "treble" ? (up && stem ? tip - size * 0.45 : Math.min(...ys) - size * 0.85) : (!up && stem ? tip + size * 1.12 : Math.max(...ys) + size * 1.5);
+      const stave = sn.getStave(), edge = clef === "treble" ? stave.getYForLine(0) - size * 0.35 : stave.getYForLine(4) + size * 1.0;
+      ctx.save(); ctx.setFont("Reflex Score", size, "bold"); ctx.setFillStyle(color);
+      const t = String(finger), w = ctx.measureText(t).width;
+      ctx.fillText(t, x - w / 2, clef === "treble" ? Math.min(y, edge) : Math.max(y, edge)); ctx.restore();
+    } catch (_) {} });
+  }
+  // room for the barline between two bars on one staff: everything from the second bar on moves over
+  const RX_BAR_GAP = 24;
+  function rxPartBars(rs) {
+    rs.segs.forEach((seg, k) => { if (!k) return; const moved = new Set(); seg.all.forEach(sn => { try { moved.add(sn.getTickContext()); } catch (_) {} }); moved.forEach(tc => tc.setX(tc.getX() + k * RX_BAR_GAP)); });
+  }
+  function rxDrawStaffExtras(VF, ctx, rs, trebleStave, bassStave, tint) {
+    rs.beams.forEach(b => { try { const c = tint ? tint(b.cols) : RX_INK; b.beam.setStyle({ fillStyle: c, strokeStyle: c }); b.beam.setContext(ctx).draw(); } catch (_) {} });
     rs.ties.forEach(([a, b]) => {
       try {
         ctx.save(); ctx.setStrokeStyle("#17151A"); ctx.setFillStyle("#17151A");
@@ -3650,15 +3560,22 @@
     });
     rxDrawTuplets(ctx, rs.tups);
     // a barline before each later bar on screen (the two-bar view)
+    const edge = [trebleStave.getNoteStartX()];
     rs.segs.slice(1).forEach(seg => {
       try {
-        const xs = [seg.first.t, seg.first.b].filter(Boolean).map(n => n.getAbsoluteX());
+        const xs = [seg.first.t, seg.first.b].filter(Boolean).map(n => n.getAbsoluteX() - ((n.getMetrics && n.getMetrics().modLeftPx) || 0));
         if (!xs.length || !trebleStave || !bassStave) return;
-        const x = Math.round(Math.min(...xs) - 14);
-        ctx.save(); ctx.setStrokeStyle("#6F695E"); ctx.setLineWidth(1.3); ctx.beginPath();
+        const x = Math.round(Math.min(...xs) - 12);
+        ctx.save(); ctx.setStrokeStyle(RX_INK); ctx.setLineWidth(1.1); ctx.beginPath();
         ctx.moveTo(x, trebleStave.getYForLine(0)); ctx.lineTo(x, bassStave.getYForLine(4)); ctx.stroke(); ctx.restore();
+        edge.push(x);
       } catch (_) {}
     });
+    edge.push(trebleStave.getX() + trebleStave.getWidth());
+    rs.segs.forEach((seg, k) => seg.hush.forEach(s => { try {
+      if (edge[k + 1] == null) return;
+      ctx.save(); ctx.setFillStyle(RX_REST); VF.Glyph.renderGlyph(ctx, (edge[k] + edge[k + 1]) / 2 - 7, (s === "t" ? trebleStave : bassStave).getYForLine(1), 39, "restWhole"); ctx.restore();
+    } catch (_) {} }));
   }
 
   /* TUPLETS. Columns that carry the same rxTg form one group (three in the time of two, and so on). The group
@@ -3758,6 +3675,8 @@
       fine: pc.some(c => /^(16|32|8d)/.test(c.dur || "")) || lines.some(ev => /^(16|32|8d)/.test(ev.d)),
       busy: p.bars.some(b => b.cols.length > 8)
     };
+    if (RX_SIX.includes(id)) p.six = true;
+    if (id === "pdmx_c66") p.ts = "3/2";
     BEGINNER_PIECES[id] = p;
     BEGINNER_PIECES[id + "_x"] = Object.assign({}, p, { bars: p.bars.slice(0, p.beats === 4 ? 8 : 12) });   // the stretch used inside a lesson
   });
@@ -3915,15 +3834,16 @@
   function rxTakeEvents(pieceId, from, n) {
     const piece = BEGINNER_PIECES[pieceId]; if (!piece) return null;
     const idxs = []; for (let i = from; i < Math.min(piece.bars.length, from + n); i++) idxs.push(i);
-    const events = []; let off = 0;
+    const events = [], m = rxMeterOf(piece); let off = 0;
+    const beatOf = (bi, at, len) => Math.floor(((bi === 0 && m.len > len ? m.len - len : 0) + at) / (m.three ? 0.5 : 1) + 1e-6) + 1;
     idxs.forEach((bi, k) => {
-      const bar = piece.bars[bi];
+      const bar = rxLined(piece.bars[bi]);
       let len;
       if (bar.t && bar.b) {
         len = rxBarLen(bar);
         bar.cols.forEach((c, ci) => {
           const at = rxQ(c.at);
-          events.push({ beat: off + at, bar: bi + 1, barK: k, ci, beatInBar: Math.floor(at + 1e-6) + 1,
+          events.push({ beat: off + at, bar: bi + 1, barK: k, ci, beatInBar: beatOf(bi, at, len),
             notes: c.notes.map(tp => ({ midi: tp[4], hand: tp[0] === "treble" ? "t" : "b", name: tp[1] + (tp[3] === "#" ? "♯" : tp[3] === "b" ? "♭" : "") })) });
         });
       } else {
@@ -4010,66 +3930,17 @@
     svg.removeAttribute("width"); svg.removeAttribute("height");
     svg.style.width = "100%"; svg.style.height = "auto";
   }
-  // the bars, drawn like the Full Page cards; after a take each note is coloured by what Reflex heard
+  // the bars, drawn like the full page; after a take each note is coloured by what Reflex heard
   function rxDrawTakeBars(result) {
     const box = document.getElementById("rxTakeBars"); if (!box || !rxTake) return;
-    box.innerHTML = "";
-    const VF = window.Vex && window.Vex.Flow; if (!VF) return;
-    const piece = rxTake.piece, vexKs = (KEY_SIGS[piece.ks] || KEY_SIGS.C).vex;
     const byCol = {};
     if (result) result.res.forEach((r, i) => { const e = rxTake.events[i]; byCol[e.barK + ":" + e.ci] = r; });
     const GOOD = "#13824A", LATE = "#B07A00", BAD = "#C4381A", SOFT = "#8A8794";
-    rxTake.idxs.forEach((bi, k) => {
-      const card = document.createElement("div"); card.className = "rx-take-card";
-      card.innerHTML = `<div class="rx-take-card-h">Bar ${bi + 1}</div>`;
-      const stage = document.createElement("div"); card.appendChild(stage); box.appendChild(card);
-      try {
-        const cols = buildSinglePieceBarCols(piece.bars[bi], false);
-        const w = 390, h = 215;
-        const rend = new VF.Renderer(stage, VF.Renderer.Backends.SVG); rend.resize(w, h);
-        const ctx = rend.getContext();
-        const tS = new VF.Stave(12, 12, w - 24), bS = new VF.Stave(12, 98, w - 24);
-        // every card is read as its own line, so each one repeats the clefs and the key signature
-        tS.addClef("treble"); bS.addClef("bass"); if (vexKs && vexKs !== "C" && vexKs !== "Am") { tS.addKeySignature(vexKs); bS.addKeySignature(vexKs); }
-        tS.setContext(ctx).draw(); bS.setContext(ctx).draw();
-        new VF.StaveConnector(tS, bS).setType(VF.StaveConnector.type.SINGLE_LEFT).setContext(ctx).draw();
-        new VF.StaveConnector(tS, bS).setType(VF.StaveConnector.type.SINGLE_RIGHT).setContext(ctx).draw();
-        const nsX = Math.max(tS.getNoteStartX(), bS.getNoteStartX()); tS.setNoteStartX(nsX); bS.setNoteStartX(nsX);
-        const ink = { fillStyle: "#17151A", strokeStyle: "#17151A" };
-        const build = (clef, notes, col, cIdx, dur) => {
-          const sn = new VF.StaveNote({ clef, keys: notes.map(n => n.key), duration: dur, auto_stem: true });
-          notes.forEach((n, ki) => { if (n.explicitAcc) sn.addModifier(new VF.Accidental(n.explicitAcc), ki); });
-          rxDots(VF, sn, dur);
-          const r = result ? byCol[k + ":" + (col.rxCi != null ? col.rxCi : cIdx)] : null;
-          let st = ink;
-          if (r) st = { fillStyle: !r.found ? BAD : (r.pause || r.timingOff ? LATE : GOOD), strokeStyle: !r.found ? BAD : (r.pause || r.timingOff ? LATE : GOOD) };
-          sn.setStyle(st);
-          if (r) notes.forEach((n, ki) => {
-            const hit = r.notes.find(x => x.midi === n.midi);
-            if (hit && !hit.ok) sn.setKeyStyle(ki, { fillStyle: BAD, strokeStyle: BAD });
-            else if (hit && hit.unsure) sn.setKeyStyle(ki, { fillStyle: SOFT, strokeStyle: SOFT });
-          });
-          return sn;
-        };
-        let tT = [], bT = [], rs = null, tups = [];
-        if (cols.some(c => c.rxBar)) { rs = rxStaffTickables(VF, cols, build); tT = rs.t; bT = rs.b; }
-        else {
-          cols.forEach((c, ci) => {
-            const tn = c.notes.filter(n => n.pos.clef === "treble"), bn = c.notes.filter(n => n.pos.clef === "bass");
-            const dur = c.duration || "q";
-            tT.push(tn.length ? build("treble", tn, c, ci, c.rxRest ? dur + "r" : dur) : new VF.GhostNote(dur));
-            bT.push(bn.length ? build("bass", bn, c, ci, dur) : new VF.GhostNote(dur));
-          });
-          tups = rxMakeTuplets(VF, cols, tT, [bT]);
-        }
-        const tv = new VF.Voice({ num_beats: 4, beat_value: 4 }).setMode(VF.Voice.Mode.SOFT).addTickables(tT);
-        const bv = new VF.Voice({ num_beats: 4, beat_value: 4 }).setMode(VF.Voice.Mode.SOFT).addTickables(bT);
-        new VF.Formatter().joinVoices([tv]).joinVoices([bv]).format([tv, bv], Math.max(120, (w - 24) - (nsX - 12) - 18));
-        tv.draw(ctx, tS); bv.draw(ctx, bS);
-        if (rs) rxDrawStaffExtras(VF, ctx, rs, tS, bS); else rxDrawTuplets(ctx, tups);
-        rxCropSvg(stage.querySelector("svg"), w, h);
-      } catch (e) { stage.textContent = "This bar could not be drawn."; }
-    });
+    rxEngrave(box, rxTake.piece, rxTake.idxs, { size: 0.82, color: !result ? null : (k, ci) => {
+      const r = byCol[k + ":" + ci]; if (!r) return null;
+      const main = !r.found ? BAD : r.pause || r.timingOff ? LATE : GOOD;
+      return { main, of: (midi) => { const hit = r.notes.find(x => x.midi === midi); return hit && !hit.ok ? BAD : hit && hit.unsure ? SOFT : null; } };
+    } });
   }
   async function rxStartTake() {
     const m = rxTakeModal(), go = m.querySelector("#rxTakeGo"), stat = m.querySelector("#rxTakeStatus");
@@ -4142,7 +4013,7 @@
     }));
     result.res.forEach(r => { if (r.sync != null && Math.abs(r.sync) > 0.06) issues.push(`At ${at(r)} the left hand came in ${Math.round(Math.abs(r.sync) * 1000)} milliseconds ${r.sync > 0 ? "after" : "before"} the right.`); });
     if (issues.length) lines.push(`<ul>${issues.slice(0, 5).map(x => `<li>${esc(x)}</li>`).join("")}</ul>` + (issues.length > 5 ? `<p class="rx-take-more">and ${issues.length - 5} more, marked on the bars.</p>` : ""));
-    if (result.unsure) lines.push(`<p class="rx-take-note">${result.unsure} note${result.unsure > 1 ? "s" : ""} rang together with the same note in another octave, so Reflex counted ${result.unsure > 1 ? "them" : "it"} without being able to check ${result.unsure > 1 ? "them" : "it"} one by one. Grey marks them on the bars.</p>`);
+    if (result.unsure) lines.push(`<p class="rx-take-note">${result.unsure} note${result.unsure > 1 ? "s" : ""} rang together with the same note in another octave, so Reflex counted ${result.unsure > 1 ? "them" : "it"} without being able to check ${result.unsure > 1 ? "them" : "it"} one by one. Gray marks them on the bars.</p>`);
     const pauses = result.res.filter(r => r.pause).length;
     let next;
     if (pauses) next = `Next: play these bars slowly with the beat on, slow enough that you never stop, then speed up a little each time.`;
@@ -4195,7 +4066,7 @@
        1 learning      introduced, not yet recalled on a later day
        2 next day      right and fast after at least 14 hours without practice
        3 one week      right and fast after at least 6 days; what builds on it can open
-       4 memorized     right and fast after four weeks without practice
+       4 memorized     right and fast after four weeks without being asked
      A miss, or a right answer that is too slow, sends the item back to stage 1.
 
      Three later days, widely spaced, are what Rawson and Dunlosky (2011) advise after the day something is learned, and a month
@@ -4223,6 +4094,7 @@
   const RX_MARGIN = { acc: 600, note: 500, rd: 700, chs: 900, chy: 1100, inv: 1500, inm: 1300, ear: 1600, ks: 900, ksm: 1200, ksr: 700, sc: 450 };
   const RX_FLOOR_DEFAULT = { lo: 900, mid: 750, hi: 800, multi: 1300 };
   const RX_FLOOR_CAP = { lo: 1100, mid: 1000, hi: 1050, multi: 1700 };
+  function rxAn(name) { return `${/^[aeiou]/i.test(name || "") ? "an" : "a"} ${name}`; }
   /* The 24 notes on the two staves also have to come at a sight-reader's speed before they count as memorized. The middle group of
      pianists in Waters, Townsend and Underwood (1998) named a note in about 0.7 s; finding the key adds about 0.3 (an estimate). */
   const RX_SIGHT = { lo: 1100, mid: 1000, hi: 1000 };
@@ -4354,8 +4226,12 @@
     if (!m.daily) m.daily = { date: "", newCount: 0 };
     if (!m.exams) m.exams = {};
     if (!m.cert) m.cert = {};
-    if (m.rule !== 2) {   // Dec 23, 2026: the last test went from three weeks to four
-      Object.values(m.items).forEach(st => { const k = st.back ? "back" : "due"; if (st.stage === 3 && st[k]) st[k] += (RX_NEXT_DUE_H[3] - 21 * 24) * 3600000; });
+    return rxFourWeeks(m);
+  }
+  // Dec 23, 2026: the last test went from three weeks to four. A copy brought in from another device goes through this too.
+  function rxFourWeeks(m) {
+    if (m.rule !== 2) {
+      Object.values(m.items || {}).forEach(st => { const k = st.back ? "back" : "due"; if (st.stage === 3 && st[k]) st[k] += (RX_NEXT_DUE_H[3] - 21 * 24) * 3600000; });
       m.rule = 2;
     }
     return m;
@@ -4456,8 +4332,8 @@
     return RX_GROUPS.find(g => g.track === track && g.items.some(id => !rxSt(id))) || null;
   }
 
-  /* A track is finished for the focus slots once its first cold exam passes. It is certified once the exam
-     has passed twice, at least a week apart, and every item in it is memorized. The whole
+  /* A track's exam opens once everything in it has been memorized: any sooner, and the exam itself would break into the four weeks
+     that show a thing is memorized. It is certified once the exam has passed twice, at least a week apart. The whole
      program is complete when every track is certified and the final exam (sixty mixed items plus a reading
      run at 60 beats a minute) has passed twice, a week apart. */
   const RX_EXAM_PASS = 0.95, RX_EXAM_GAP_D = 7, RX_FINAL_N = 60, RX_FINAL_BPM = 60;
@@ -4477,8 +4353,11 @@
     const e = rxExam(tr), today = rxMemToday();
     if (e.passes.length >= 2 || e.attempts.some(a => a.d === today) || rxExamWaitDays(tr) > 0) return false;
     if (tr === "final") return RX_TRACKS.every(t => m.cert[t]) && Object.keys(m.items).every(id => (m.items[id].stage || 1) >= 2);
-    return rxTrackItems(tr).every(id => rxStage(id) >= 3);
+    return rxTrackReady(tr);
   }
+  // one that has slipped since it was memorized only has to have held a week again
+  function rxTrackReady(tr) { return rxTrackItems(tr).every(id => rxPeak(id) >= 4 && rxStage(id) >= 3); }
+  function rxTrackHeld(tr) { return rxTrackItems(tr).every(id => rxPeak(id) >= 3); }
   function rxExamToday() { for (const tr of RX_TRACKS.concat(["final"])) if (rxExamReady(tr)) return tr; return null; }
   function rxExamItems(tr) {
     const shuffle = (a) => a.map(x => [Math.random(), x]).sort((p, q) => p[0] - q[0]).map(x => x[1]);
@@ -4514,40 +4393,56 @@
     });
     return out;
   }
-  function rxLoad() {
-    const m = rxM(), today = rxMemToday();
+  // ahead: before the lesson, taking it that yesterday's new things will pass their check today
+  function rxLoad(ahead) {
+    const m = rxM(), today = rxMemToday(), now = Date.now();
     const ids = Object.keys(m.items);
-    const learning = ids.filter(id => (m.items[id].stage || 1) === 1 && m.items[id].introDay !== today).length;
+    const learning = ids.filter(id => (m.items[id].stage || 1) === 1 && m.items[id].introDay !== today && !(ahead && !m.items[id].fails && rxIsDue(m.items[id], now))).length;
     const struggling = ids.filter(id => (m.items[id].fails || 0) >= 2 && (m.items[id].stage || 1) === 1).length;
     return { learning, struggling, ok: learning <= 8 && struggling <= 3 };
   }
   function rxDueIds(now) {
     const m = rxM();
-    return Object.keys(m.items).filter(id => { const st = m.items[id]; return st.due && st.due <= now && st.introDay !== rxMemToday(); });
+    return Object.keys(m.items).filter(id => rxIsDue(m.items[id], now));
+  }
+  /* A review belongs to its day, so a lesson in the morning asks for the same things as one in the evening. What it does need is
+     the gap itself: a night since it was last asked, and the whole wait of the stage it is at. */
+  function rxIsDue(st, now) {
+    now = now || Date.now();
+    if (!st || !st.due || st.introDay === rxMemToday()) return false;
+    if (st.due <= now) return true;
+    const end = new Date(now); end.setHours(24, 0, 0, 0);
+    return st.due < end.getTime() && now - Math.max(st.lastSeen || 0, st.intro || 0) >= RX_GAP_H[1] * 3600000 && (!!st.back || now - rxSince(st) >= RX_GAP_H[st.stage || 1] * 3600000);
   }
   function rxAllowance() {
     const m = rxM(), today = rxMemToday();
-    if (m.daily.date !== today) m.daily = { date: today, newCount: 0 };
-    const due = rxDueIds(Date.now()).length;
-    if (due > 40 || !rxLoad().ok) return 0;
-    const cap = due > 25 ? 4 : due > 12 ? 5 : 6;
-    return Math.max(0, cap - m.daily.newCount);
+    if (m.daily.date !== today) m.daily = { date: today, newCount: 0, due: rxDueIds(Date.now()).length };
   }
-  // the day's allowance of new items, shared among the parts so a late part still gets its share
-  function rxDayCap() {
-    const due = rxDueIds(Date.now()).length;
-    if (due > 40 || !rxLoad().ok) return 0;
-    return due > 25 ? 4 : due > 12 ? 5 : 6;
+  // new things in a day: six, or eight when the lesson is a long one, and fewer when there is a lot to go over
+  function rxDayCap(ahead) {
+    const d = rxM().daily, due = d.date === rxMemToday() && d.due != null ? d.due : rxDueIds(Date.now()).length;   // as many as there were when the day began
+    if (due > 40 || !rxLoad(ahead).ok) return 0;
+    return (due > 25 ? 4 : due > 12 ? 5 : 6) + (rxLessonMins() >= 20 ? 2 : 0);
   }
-  function rxBlockCap(block) {
-    const c = rxDayCap(); if (!c) return 0;
-    const r = Math.ceil(c * 0.5), p = Math.ceil(c * 0.3);
-    return block === "read" ? r : block === "play" ? p : Math.max(1, c - r - p);
+  function rxNewToday() { const d = rxM().daily; return d.date === rxMemToday() ? d.newCount || 0 : 0; }
+  // The parts share them, so a late part still gets some. A part that has nothing new to give leaves its share to the others.
+  const RX_NEW_SHARE = { read: 0.5, play: 0.3, rhythm: 0.2 };
+  function rxBlockCap(block, ahead) {
+    const c = rxDayCap(!!ahead); if (!c) return 0;
+    const d = rxM().daily, by = (d.date === rxMemToday() && d.byBlock) || {}, has = new Set((ahead || rxFocusGroups().flatMap(g => g.items).filter(id => !rxSt(id))).map(rxBlockOf)), on = RX_BLOCKS.filter(b => has.has(b));
+    if (!on.includes(block)) return by[block] || 0;
+    let left = Math.max(1, c - RX_BLOCKS.filter(b => !has.has(b)).reduce((a, b) => a + (by[b] || 0), 0));
+    for (let i = 0; i < on.length; i++) {
+      const n = Math.max(1, Math.ceil(left * RX_NEW_SHARE[on[i]] / on.slice(i).reduce((a, b) => a + RX_NEW_SHARE[b], 0)));
+      if (on[i] === block) return n;
+      left -= n;
+    }
+    return 0;
   }
   function rxNextNewIn(block, peek) {
     rxAllowance(); // starts a new day's count when the date has changed
     const m = rxM(), by = (m.daily && m.daily.byBlock) || {};
-    if ((by[block] || 0) >= rxBlockCap(block)) return null;
+    if (rxNewToday() >= rxDayCap() || (by[block] || 0) >= rxBlockCap(block)) return null;
     const s = rxMem.s, perTrack = {};
     ((s && s.introduced) || []).forEach(id => { const g = RX_GROUP_OF[id]; if (g) perTrack[g.track] = (perTrack[g.track] || 0) + 1; });
     const cands = [];
@@ -4582,7 +4477,7 @@
       return `${p.letter}${p.octave}${(p.clef === "bass" && p.d > 0) ? ", bass staff" : (p.clef === "treble" && p.d < 0) ? ", treble staff" : ""}`;
     }
     if (f === "rd") return `${key === "8" ? "an" : "a"} ${RX_SIZE_NAME[key]} on the staff`;
-    if (f === "inm") return `a ${RX_INT[key][2]} above a note`;
+    if (f === "inm") return `${rxAn(RX_INT[key][2])} above a note`;
     if (f === "ear") return key === "maj" ? "a major chord by ear" : key === "min" ? "a minor chord by ear" : `${RX_EAR_NAME[String(Math.abs(Number(key)))]} ${Number(key) > 0 ? "up" : "down"}, by ear`;
     if (f === "acc") { const [pid, a] = key.split(":"); const p = POS_BY_ID[pid]; return p ? `${p.letter}${a === "#" ? "♯" : "♭"}${p.octave}` : key; }
     if (f === "chs") return `${(RX_CHORD[key] || {}).name || key} on the staff`;
@@ -4641,9 +4536,9 @@
     if (!c) return "";
     if (c.kind === "warm") return "Play middle C to begin";
     const f = rxFacet(c.id), key = rxKey(c.id), study = c.kind === "study";
-    if (study) return ({ note: "New note", acc: "New note", rd: "New interval", inm: "New interval", ear: "New sound", chs: "New chord on the staff", chy: `New chord: ${(RX_CHORD[key] || {}).symbol || key}`, inv: `New inversion: ${rxShortLabel(c.id)}`, ks: "New key signature", ksm: "New key signature", ksr: "New key", sc: `New scale: ${rxLabel(c.id).replace(" scale", "")}`, rh: "New rhythm" })[f] || "New";
+    if (study) return ({ note: "New note", acc: "New note", rd: "New interval", inm: "New interval", ear: "New sound", chs: "New chord on the staff", chy: `New chord: ${(RX_CHORD[key] || {}).symbol || key}`, inv: `New inversion: ${rxShortLabel(c.id)}`, ks: "New key signature", ksm: "New key signature", ksr: "New key", rh: `New rhythm: ${((RX_RHYTHM_LEVELS[parseInt(key, 10) - 1] || {}).title || "").toLowerCase()}`, sc: `New scale: ${rxLabel(c.id).replace(" scale", "")}` })[f] || "New";
     if (f === "chy" || f === "inv") return "";   // the chord's name fills the page
-    return ({ ks: "Which major key is this?", ksm: "Which minor key is this?", inm: `Play a ${(RX_INT[key] || [])[2]} above this note`,
+    return ({ ks: "Which major key is this?", ksm: "Which minor key is this?", inm: `Play ${rxAn((RX_INT[key] || [])[2])} above this note`,
       sc: f === "sc" ? `${rxScaleParts(key).name}, ${RX_HAND[rxScaleParts(key).h]}` : "", ear: key === "maj" || key === "min" ? "Play the chord you hear" : "Play the note you hear next",
       pair: "Both hands together", rd: "Both notes together", chs: "Play this chord", rh: "Play it on G, with the beat" })[f] || "";
   }
@@ -4654,8 +4549,8 @@
     const f = rxFacet(id), key = rxKey(id), col = cols[colIdx] || cols[0], names = col.notes.map(n => rxNoteName(n));
     if (f === "note") { const p = POS_BY_ID[key]; return [/^C4_/.test(key) ? "Middle C" : `${p.letter}${p.octave}`, rxPosWhere(p)]; }
     if (f === "acc") { const p = POS_BY_ID[key.split(":")[0]], up = key.endsWith("#"); return [rxLabel(id), `one key ${up ? "above" : "below"} ${p.letter}`]; }
-    if (f === "rd") return [names.join(" and "), Number(key) % 2 ? "line to line, or space to space" : "line to space"];
-    if (f === "inm") return [names[0], `a ${RX_INT[key][2]} up is ${RX_INT[key][0]} half step${RX_INT[key][0] > 1 ? "s" : ""}`];
+    if (f === "rd") return [names.join(" and "), Number(key) % 2 ? "line to line, or space to space" : "line to space, or space to line"];
+    if (f === "inm") return [names[0], `${rxAn(RX_INT[key][2])} up is ${RX_INT[key][0]} half step${RX_INT[key][0] > 1 ? "s" : ""}`];
     if (f === "ear") return [names.join(" "), rxLabel(id).replace(", by ear", "").replace(" by ear", "")];
     if (f === "chs" || f === "chy" || f === "inv") {
       const c = RX_CHORD[key.split("|")[0]], fg = col.notes.map(n => n.fg).filter(Boolean).join(" ");
@@ -4672,7 +4567,19 @@
       return [names[names.length - 1], fg.length === 2 ? `left ${fg[0]}, right ${fg[1]}` : fg.length ? `finger ${fg[0]}` : ""];
     }
     if (f === "pair") return [col.notes.map(n => rxNoteName(n, true)).join(" and "), "left hand and right hand"];
+    if (f === "rh") return [rxCountWords(key.split("|")[1].split(" "), !!(RX_RHYTHM_LEVELS[parseInt(key, 10) - 1] || {}).compound).filter((w, i, all) => w && !(w === all[i - 1])).join(" "), "Listen, then play it on G with the beat."];
     return [names.join(" "), ""];
+  }
+
+  // what to say on each note of a bar: 1 2 & 3 4; tri pl et; 1 e & a; and 1 to 6 in six-eight. Rests are counted in brackets.
+  function rxCountWords(pattern, compound) {
+    let at = 0;
+    return pattern.map(d => {
+      const b = RX_BEATS[d] || 1, n = Math.floor(at + 1e-6), part = at - n, rest = /r$/.test(d);
+      let w = compound ? String(Math.round(at / 0.5) + 1) : d === "3" ? ["tri", "pl", "et"][Math.round(part * 3) % 3] : part < 0.01 ? String(n + 1) : Math.abs(part - 0.5) < 0.01 ? "&" : part < 0.5 ? "e" : "a";
+      at += b;
+      return rest ? `(${w})` : w;
+    });
   }
 
   /* ---------- prompts ---------- */
@@ -4711,11 +4618,12 @@
   function rxBuild(id, study, pick) {
     const f = rxFacet(id), key = rxKey(id), pk = pick || {};
     const finger = (notes, fg) => { notes.forEach((n, i) => { n.fg = fg[i] || null; }); return notes; };
+    // no key signature and no rhythm unless this question brings one: the last question's must not stay on the page
+    rxMemKs = "C"; rxMemRhythm = false;
     if (f === "pair") {
       const [a, b] = key.split("+"), tp = POS_BY_ID[a], bp = POS_BY_ID[b];
       return [{ clef: "both", duration: "w", slurFromPrev: false, guidedSubCue: "", notes: [buildSingleNoteItem(bp, "C", false, null), buildSingleNoteItem(tp, "C", false, null)] }];
     }
-    rxMemKs = "C"; rxMemRhythm = false;
     if (f === "note") {
       const pos = POS_BY_ID[key];
       return [{ clef: pos.clef, duration: "w", guidedSubCue: "", notes: [buildSingleNoteItem(pos, "C", false, null)] }];
@@ -4798,7 +4706,7 @@
     }
     if (f === "sc") {
       // the first note is on view, since it only says where to start; the rest appear as they are played
-      const { k: sk, h, sp } = rxScaleParts(key), cols = [];
+      const { k: sk, h, sp } = rxScaleParts(key), cols = [], [upR, upL] = (h === "b" && RX_TOGETHER[sk]) || [0, 0];
       const make = (clef, d, k, fg) => {
         const pos = getStaffPos(clef, d + k), ref = buildSingleNoteItem(pos, sp.ks, false, null);
         const raise = /_harm$/.test(sk) && k === 6 ? 1 : 0;   // harmonic minor raises the seventh
@@ -4808,9 +4716,9 @@
       };
       for (let k = 0; k <= 7; k++) {
         const notes = [];
-        if (h !== "r") notes.push(make("bass", sp.lhD, k, sp.lhF[k]));
-        if (h !== "l") notes.push(make("treble", sp.rhD, k, sp.rhF[k]));
-        cols.push({ clef: h === "b" ? "both" : h === "l" ? "bass" : "treble", duration: "q", rxHide: !study && k > 0, guidedSubCue: "", notes });
+        if (h !== "r") notes.push(make("bass", sp.lhD + upL, k, sp.lhF[k]));
+        if (h !== "l") notes.push(make("treble", sp.rhD + upR, k, sp.rhF[k]));
+        cols.push({ clef: h === "b" ? "both" : h === "l" ? "bass" : "treble", duration: "q", rxHide: !study && k > 0, rxHands: h === "b", guidedSubCue: "", notes });
       }
       return cols;
     }
@@ -4819,7 +4727,9 @@
       const bar = key.indexOf("|");
       rxCurRhythm = { id: key, pattern: key.slice(bar + 1).split(" "), done: false };
       const cols = rxRhythmPrompt();
-      cols.forEach(c => { c.guidedSubCue = ""; });
+      // while it is new, the tip for its kind stands above it and each note carries its count
+      const lvl = RX_RHYTHM_LEVELS[parseInt(key, 10) - 1] || {}, words = rxCountWords(rxCurRhythm.pattern, !!lvl.compound);
+      cols.forEach((c, i) => { c.guidedSubCue = study ? RX_RHYTHM_TIP[key] || lvl.teach || "" : ""; c.rxCount = study ? (i < words.length ? words[i] : "1") : ""; });
       return cols;
     }
     return [{ clef: "treble", duration: "w", notes: [buildSingleNoteItem(POS_BY_ID.C4_RH, "C", false, null)] }];
@@ -4827,7 +4737,8 @@
 
   /* ---------- the session ---------- */
   const rxMem = { s: null };
-  function rxMemReset(practiceOnly) {
+  // only: a session on what was picked on a topic page, to learn it or be tested on it (memorize.js)
+  function rxMemReset(practiceOnly, only) {
     const now = Date.now(), m = rxM();
     const due = rxDueIds(now);
     const isRh = (id) => rxFacet(id) === "rh";
@@ -4849,6 +4760,12 @@
       s.exam = { track: ex, items, queue: items.slice(), n: items.length, done: 0, fast: 0, miss: [] };
       ["tests", "checks", "rhythm"].forEach(k => { s[k] = s[k].filter(id => !inExam.has(id)); });
     }
+    if (only) {
+      const s = rxMem.s;
+      s.tests = []; s.checks = []; s.rhythm = []; s.drill = []; s.only = only; s.phase = "only";
+      rxMemKs = "C"; rxMemRhythm = false;
+      return;
+    }
     if (practiceOnly) {
       // extra practice touches only what is still being learned, so no delayed test loses its gap
       const s = rxMem.s;
@@ -4856,7 +4773,7 @@
       s.drill = Object.keys(m.items).filter(id => (m.items[id].stage || 1) === 1 && rxFacet(id) !== "rh").map(id => ({ id, run: 0, reps: 0 }));
     }
     // items still shaky from earlier days get drilled even when not due
-    Object.keys(m.items).forEach(id => { const st = m.items[id]; if (!isRh(id) && (st.stage || 1) === 1 && (st.fails || 0) >= 1 && !(st.due && st.due <= now)) rxMem.s.drill.push({ id, run: 0, reps: 0 }); });
+    Object.keys(m.items).forEach(id => { const st = m.items[id]; if (!isRh(id) && (st.stage || 1) === 1 && (st.fails || 0) >= 1 && !rxIsDue(st, now)) rxMem.s.drill.push({ id, run: 0, reps: 0 }); });
     rxMemKs = "C"; rxMemRhythm = false;
   }
   function rxMemSessionSec() { return guidedStageSec.reduce((a, b) => a + (b || 0), 0); }
@@ -4865,7 +4782,9 @@
      days before a one-week test, and the last four weeks before the tests after that. */
   const RX_REST_D = { 2: 5, 3: 28, 4: 28 };
   /* A pass only moves an item up when the whole gap has gone by since it last moved. An item asked early, because it
-     slipped in practice, keeps its place when it passes and goes back to the date it already had. */
+     slipped in practice, keeps its place when it passes and goes back to the date it already had. The last gap is stricter,
+     because it is what "memorized" rests on: whatever asks the item in between, an exam, a slip or you, starts its four weeks
+     again. Meeting it in a piece or a reading run doesn't count as being asked. */
   const RX_GAP_H = { 1: 10, 2: 6 * 24, 3: 27 * 24 + 8, 4: 0 };
   function rxSince(st) {
     if (st.at) return st.at;
@@ -4876,6 +4795,8 @@
   // the typical time of the last five right answers, this one included, so that one lucky or slow answer decides nothing
   function rxTypical(st, rt) { return rxPct((st.rts || []).concat(rt ? [rt] : []).slice(-5), 0.5) - RX_RT_PAD; }
   function rxSightAim(id) { return /^N[1-4]$/.test((RX_GROUP_OF[id] || {}).id || "") ? RX_SIGHT[rxBand(id, [rxItemMid(id)])] : Infinity; }
+  function rxWaiting(id) { const st = rxSt(id); return !!st && st.stage === 3 && !st.lasted && !st.back && !rxIsDue(st); }
+  function rxAskedEarly(st) { if (st.stage === 3 && !st.lasted && !st.back) { st.at = Date.now(); st.due = st.at + RX_NEXT_DUE_H[3] * 3600000; } }
   function rxPassed(st, id, rt) {
     const before = st.stage || 1, now = Date.now(), whole = now - rxSince(st) >= RX_GAP_H[before] * 3600000;
     st.fails = 0;
@@ -4886,6 +4807,7 @@
     }
     delete st.lasted;
     if (whole) { st.stage = Math.min(4, before + 1); st.at = now; st.due = now + RX_NEXT_DUE_H[st.stage] * 3600000; }
+    else if (before === 3) { delete st.back; rxAskedEarly(st); }
     else st.due = Math.max(st.back || 0, rxSince(st) + RX_NEXT_DUE_H[before] * 3600000, now + RX_NEXT_DUE_H[1] * 3600000);
     delete st.back;
     st.peak = Math.max(st.peak || 0, st.stage || 1);
@@ -4906,9 +4828,8 @@
      most often, a handful of times each. */
   const RX_SPEED_MIN = { read: 5, play: 3, rhythm: 3 }, RX_SPEED_CAP = { read: 6, play: 5, rhythm: 4 };
   function rxSpeedPool(b) {
-    const m = rxM(), now = Date.now(), today = rxMemToday();
-    return Object.keys(m.items).filter(id => RX_GROUP_OF[id] && rxBlockOf(id) === b && !rxResting(id)
-      && !(m.items[id].due && m.items[id].due <= now && m.items[id].introDay !== today));
+    const m = rxM(), now = Date.now();
+    return Object.keys(m.items).filter(id => RX_GROUP_OF[id] && rxBlockOf(id) === b && !rxResting(id) && !rxIsDue(m.items[id], now));
   }
   function rxSpeedPick(s) {
     const b = s.block, pool = rxSpeedPool(b), m = rxM();
@@ -4950,13 +4871,14 @@
     const busy = new Set([].concat(s.tests || [], s.checks || [], (s.exam && s.exam.queue) || [], (s.steps || []).map(x => x.id)));
     const ids = Object.keys(m.items).filter(id => (rxFacet(id) !== "rh" || s.block === "rhythm") && (s.block ? rxBlockOf(id) === s.block : rxFacet(id) === rxFacet(s.lastId || "note:")) && !busy.has(id) && rxNoteOk(id));
     if (!ids.length) return null;
-    // one that isn't resting before its own test, when there is one
-    const free = ids.filter(id => !rxResting(id)), from = free.length ? free : ids;
+    // one that isn't resting before its own test, when there is one, and above all not one waiting out its four weeks
+    const free = ids.filter(id => !rxResting(id)), but = ids.filter(id => !rxWaiting(id)), from = free.length ? free : but.length ? but : ids;
     const id = from[Math.floor(Math.random() * from.length)];
     return { id, kind: "drill", drill: { id, run: 0, reps: 0, spacer: true } };
   }
   function rxMemPick() {
     const s = rxMem.s;
+    if (s.only) return rxOnlyPick(s);
     if (s.phase === "warm") { s.phase = s.exam ? "exam" : "start"; return { id: "note:C4_RH", kind: "warm" }; }
     if (s.phase === "exam") {
       // an exam runs to the end, whatever the clock says
@@ -4992,7 +4914,7 @@
     s.phase = "done";
     return null;
   }
-  /* The lesson runs in three parts, each with its share of the time: reading notes, then playing (chords from
+  /* The lesson runs in three parts, each with the time it needs: reading notes, then playing (chords from
      their symbols, scales, intervals, keys), then rhythm. A part ends when its work is done or its time is up;
      time a part leaves unused goes to the parts after it. A part with nothing to do today is skipped. */
   function rxBlockOf(id) { const f = rxFacet(id); return f === "rh" ? "rhythm" : (f === "note" || f === "acc" || f === "rd" || f === "ksr" || f === "pair") ? "read" : "play"; }
@@ -5013,15 +4935,25 @@
     for (let k = from || 0; k < RX_BLOCKS.length; k++) if (rxBlockHasWork(s, RX_BLOCKS[k])) return k;
     return -1;
   }
+  // seconds a question takes in each part, from your own last lessons once there are some
+  function rxPace() { return Object.assign({ read: 3.4, play: 6, rhythm: 10 }, rxTeacher().pace || {}); }
+  // about how long a part needs for what has to happen today: its tests, what slipped, and its new things with their returns
+  function rxBlockMust(s, b) {
+    const inB = (id) => rxBlockOf(id) === b, by = (rxM().daily.byBlock || {})[b] || 0, fresh = s.practice ? 0 : new Set(rxFocusGroups().flatMap(g => g.items).filter(id => !rxSt(id) && inB(id))).size;
+    const tests = s.tests.filter(inB).length + s.checks.filter(inB).length + (b === "rhythm" ? s.rhythm.length : 0), again = s.drill.filter(x => inB(x.id)).length * 3 + s.steps.filter(x => inB(x.id)).length;
+    return (tests * 1.4 + again + 6 * Math.max(0, Math.min(fresh, rxBlockCap(b) - by, rxDayCap() - rxNewToday()))) * rxPace()[b];
+  }
   function rxMemStartBlock(s, k) {
     const b = RX_BLOCKS[Math.max(0, k)];
     const left = Math.max(0, rxMemBudgetSec() - rxMemSessionSec());
     const live = RX_BLOCKS.slice(Math.max(0, k)).filter(x => x === b || rxBlockHasWork(s, x));
     const tot = live.reduce((a, x) => a + RX_BLOCK_SHARE[x], 0) || 1;
     s.block = b; s.blockSec = 0; s.phase = b === "rhythm" ? "rhythm" : "tests";
-    // a part may take over time the parts before it left, but not much beyond half again its own share,
-    // so a hard day on one thing doesn't swallow the lesson
-    s.blockBudget = Math.max(60, Math.min(Math.round(left * RX_BLOCK_SHARE[b] / tot), Math.round(rxMemBudgetSec() * RX_BLOCK_SHARE[b] * 1.6)));
+    // each part gets the time its tests and new things need, and what is over is shared out for speed work. On a day with
+    // more to do than time, they are all cut back alike, and no part takes more than seven tenths of what is left.
+    const must = {}; live.forEach(x => { must[x] = rxBlockMust(s, x); });
+    const sum = live.reduce((a, x) => a + must[x], 0), want = sum <= left ? must[b] + (left - sum) * RX_BLOCK_SHARE[b] / tot : left * must[b] / sum;
+    s.blockBudget = Math.max(60, Math.round(live.length > 1 ? Math.min(want, left * 0.7) : left));
     if (b === "rhythm") rxRhythmBeat(true);
   }
   function rxTakeFromIn(list, inB) {
@@ -5138,7 +5070,29 @@
     }
     return cols;
   }
-  function rxMemWrong(midi) { const c = rxMem.s && rxMem.s.cur; if (c && c.wrong.length < 6) c.wrong.push(midi); }
+  function rxMemWrong(midi, said) { const c = rxMem.s && rxMem.s.cur; if (c && c.wrong.length < 6) { c.wrong.push(midi); if (said && !c.said) c.said = said; } }
+
+  /* ---------- every cold test goes on the item's own record ----------
+     The day, whether it was right, how long it took, and how many days it had had to last. The Progress page is worked out
+     from these. A long record is folded up: the oldest tests are replaced by the memory they add up to. */
+  const RX_TESTS_KEPT = 16;
+  function rxLogTest(st, t) {
+    const seen = Math.max(st.lastSeen || 0, st.intro || 0), e = { d: rxMemToday(), ok: !!t.ok, rt: Math.round(t.rt), stage: st.stage || 1 };
+    if (seen) e.g = Math.max(0, Math.round((Date.now() - seen) / 8640000) / 10);
+    if (t.ok && !t.fast) e.slow = 1;
+    ["exam", "from"].forEach(k => { if (t[k]) e[k] = t[k]; });
+    st.tests = (st.tests || []).concat([e]);
+    while (st.tests.length > RX_TESTS_KEPT) rxFoldTest(st);
+  }
+  // what gets mistaken for what: the thing asked for, and what was played instead
+  function rxLogMix(id, heard) {
+    if (heard == null || heard === "") return;
+    const m = rxM(), key = `${id}>${heard}`; if (!m.mix) m.mix = {};
+    const x = m.mix[key] || (m.mix[key] = { n: 0 });
+    x.n++; x.d = rxMemToday();
+    const keys = Object.keys(m.mix);
+    if (keys.length > 80) keys.sort((p, q) => m.mix[p].d < m.mix[q].d ? -1 : 1).slice(0, keys.length - 80).forEach(k => { delete m.mix[k]; });
+  }
 
   /* ---------- recording ---------- */
   function rxMemRecordRt(id, midis, rt) {
@@ -5150,6 +5104,7 @@
     if (s.ending || s.cur.done) return 0;
     const c = s.cur, now = performance.now(), m = rxM(), today = rxMemToday();
     c.done = true;
+    rxMem.heard = Date.now();
     const rt = Math.max(0, now - Math.max(c.dealt || 0, c.t0 || 0)) + RX_RT_PAD;
     const f = rxFacet(c.id);
     let ok = rxPromptClean() && c.wrong.length === 0, gradeMsg = "";
@@ -5157,11 +5112,11 @@
     const limit = c.kind === "exam" ? rxFastLimit(c.id, c.midis) : rxTestLimit(c.id, c.midis, m.items[c.id] ? m.items[c.id].stage || 1 : 1);
     const fast = ok && rt <= limit;
     // what this answer is about to change, kept so a misheard answer can be thrown out (rxMemUndo)
-    const snap = ["test", "exam", "step", "drill", "speed"].includes(c.kind) ? {
+    const snap = ["test", "exam", "step", "drill", "speed", "own"].includes(c.kind) ? {
       id: c.id, kind: c.kind, at: Date.now(), item: m.items[c.id] ? JSON.parse(JSON.stringify(m.items[c.id])) : null,
       n: s.n, gss: guidedStageStep, logLen: s.log.length,
       res: { pass: s.results.pass.length, fail: s.results.fail.length, slow: s.results.slow.length },
-      steps: s.steps.slice(), drill: s.drill.slice(),
+      steps: s.steps.slice(), drill: s.drill.slice(), only: s.only ? { got: s.only.got.slice(), slow: s.only.slow.slice(), miss: s.only.miss.slice() } : null,
       drillObj: c.kind === "drill" ? { x: c.pick.drill, run: c.pick.drill.run, reps: c.pick.drill.reps } : null,
       exam: c.kind === "exam" ? { done: s.exam.done, fast: s.exam.fast, miss: s.exam.miss.slice(), rec: JSON.parse(JSON.stringify(rxExam(s.exam.track))), grad: m.grad || null } : null
     } : null;
@@ -5174,9 +5129,10 @@
     const soon = (gap) => { if (!s.steps.some(x => x.id === c.id)) s.steps.push({ id: c.id, at: s.n + gap + Math.floor(Math.random() * 3), again: true, misses: 0 }); };
     const backToLearning = () => {
       rxFailed(st);
+      if (s.only) { soon(3); return; }
       s.drill.push({ id: c.id, run: 0, reps: 0 });
       const pt = rxPartner(c.id);
-      if (!ok && pt && m.items[pt] && !s.drill.some(x => x.id === pt)) s.drill.push({ id: pt, run: 0, reps: 0 });
+      if (!ok && pt && m.items[pt] && !rxWaiting(pt) && !s.drill.some(x => x.id === pt)) s.drill.push({ id: pt, run: 0, reps: 0 });
     };
     if (c.kind === "warm") {
       more = "";
@@ -5185,7 +5141,10 @@
       m.daily.newCount++;
       { const bb = rxBlockOf(c.id); m.daily.byBlock = m.daily.byBlock || {}; m.daily.byBlock[bb] = (m.daily.byBlock[bb] || 0) + 1; }
       s.introduced.push(c.id);
-      [3, 8, 15].forEach((gap, k) => s.steps.push({ id: c.id, at: s.n + gap + Math.floor(Math.random() * 6), last: k === 2, misses: 0 }));
+      // three returns, each after a longer gap. In a session on what you picked the gaps are shorter, so most of what you play
+      // is what you came for; a scale or a bar of rhythm is a long answer, so there they are shorter still
+      const [gaps, loose] = !s.only ? [[3, 8, 15], 6] : f === "sc" || f === "rh" ? [[2, 4, 8], 2] : [[2, 5, 10], 3];
+      gaps.forEach((gap, k) => s.steps.push({ id: c.id, at: s.n + gap + Math.floor(Math.random() * loose), last: k === 2, misses: 0 }));
       more = "Soon you’ll be asked without the answer.";
     } else if (c.kind === "step") {
       const x = c.pick.step; const k = s.steps.indexOf(x); if (k >= 0) s.steps.splice(k, 1);
@@ -5199,6 +5158,7 @@
       x.reps++; x.run = fast ? x.run + 1 : 0;
       if (x.spacer && !fast && !s.drill.some(y => y.id === c.id)) s.drill.push({ id: c.id, run: 0, reps: 0 });
       if ((st.stage || 1) === 1) st.due = Math.max(st.due || 0, Date.now() + RX_NEXT_DUE_H[1] * 3600000);
+      else rxAskedEarly(st);
       const di = s.drill.indexOf(x);
       if ((x.run >= 2 || x.reps >= 6) && di >= 0) s.drill.splice(di, 1);
     } else if (c.kind === "speed") {
@@ -5210,10 +5170,23 @@
         // a slip on something already passed brings its own test forward to tomorrow
         if ((st.stage || 1) >= 2) rxAskSoon(st, Date.now() + RX_NEXT_DUE_H[1] * 3600000);
       }
+    } else if (c.kind === "own") {
+      // a test you asked for before its time. The first answer of the day is a true recall and goes on the record; the item
+      // keeps its place, and its own test waits as long after this as it does after practice in the lesson.
+      const stage = st.stage || 1, h = 3600000;
+      if (!rxSeenToday(st)) rxLogTest(st, { ok, rt, fast });
+      st.lastSeen = Date.now();
+      if (stage === 1) st.due = Math.max(st.due || 0, Date.now() + RX_NEXT_DUE_H[1] * h);
+      else if (!ok) rxAskSoon(st, Date.now() + RX_NEXT_DUE_H[1] * h);
+      else if (stage === 3) rxAskedEarly(st);
+      else if (!st.back) st.due = Math.max(st.due || 0, Math.min(Date.now() + RX_REST_D[stage] * 24 * h, rxSince(st) + 2 * RX_NEXT_DUE_H[stage] * h));
+      (fast ? s.results.pass : ok ? s.results.slow : s.results.fail).push(c.id);
+      if (!fast) soon(3);
+      if (f !== "rh" && fast) more = `${sec}. Still there.`;
     } else if (c.kind === "test") {
       const before = st.stage || 1;
+      rxLogTest(st, { ok, rt, fast });
       st.lastSeen = Date.now();
-      st.tests = (st.tests || []).concat([{ d: today, ok, rt: Math.round(rt), stage: before }]).slice(-12);
       if (fast) {
         const up = rxPassed(st, c.id, rt);
         s.results.pass.push(c.id);
@@ -5223,14 +5196,14 @@
         (ok ? s.results.slow : s.results.fail).push(c.id);
       }
     } else if (c.kind === "exam") {
-      // an exam answer counts as the item's test when one was due; otherwise a pass leaves its schedule alone
-      const ex = s.exam, before = st.stage || 1, wasDue = st.due && st.due <= Date.now();
+      // an exam answer counts as the item's test when one was due; otherwise a pass leaves its place alone
+      const ex = s.exam, before = st.stage || 1, wasDue = rxIsDue(st);
       ex.done++;
+      rxLogTest(st, { ok, rt, fast, exam: ex.track });
       st.lastSeen = Date.now();
-      st.tests = (st.tests || []).concat([{ d: today, ok, rt: Math.round(rt), stage: before, exam: ex.track }]).slice(-12);
       if (fast) {
         ex.fast++;
-        if (wasDue) { rxPassed(st, c.id, rt); s.results.pass.push(c.id); }
+        if (wasDue) { rxPassed(st, c.id, rt); s.results.pass.push(c.id); } else rxAskedEarly(st);
       } else {
         ex.miss.push(c.id);
         backToLearning();
@@ -5240,6 +5213,8 @@
       if (!ex.queue.length && ex.track !== "final") rxExamClose(ex, null);
     }
     if (st && c.pick.hand) st.h = c.pick.hand;
+    if (s.only && (c.kind === "own" || c.kind === "test")) s.only[fast ? "got" : ok ? "slow" : "miss"].push(c.id);
+    if (!ok && c.wrong.length && c.kind !== "warm" && c.kind !== "study" && !["rh", "sc", "pair", "ear"].includes(f)) rxLogMix(c.id, c.said || c.wrong[0]);
     if (c.kind !== "warm" && ok) rxMemRecordRt(c.id, c.midis, rt);
     saveState();
     s.undo = snap;
@@ -5280,9 +5255,10 @@
     const s = rxMem.s, c = s.cur;
     s.undos = (s.undos || 0) + 1; c.done = true;
     if (c.kind === "exam") s.exam.queue.push(c.id);
+    else if (s.only && (c.kind === "own" || c.kind === "test")) s.only.queue.push(c.id);
     else if (c.kind === "step") { const k = s.steps.indexOf(c.pick.step); if (k >= 0) s.steps[k].at = s.n + 5; }
     dealPrompt();
-    setVerdict("neutral", c.kind === "exam" ? "Dropped. It comes back at the end." : c.kind === "test" ? "Dropped. It stays due for your next lesson." : "Dropped.", null, "");
+    setVerdict("neutral", c.kind === "exam" || s.only && c.kind !== "step" ? "Dropped. It comes back at the end." : c.kind === "test" ? "Dropped. It stays due for your next lesson." : "Dropped.", null, "");
     rxUndoSync();
   }
   function rxMemUndo() {
@@ -5297,6 +5273,7 @@
     s.log.length = Math.min(s.log.length, u.logLen);
     ["pass", "fail", "slow"].forEach(k => { s.results[k].length = Math.min(s.results[k].length, u.res[k]); });
     s.steps = u.steps; s.drill = u.drill;
+    if (u.only && s.only) { Object.assign(s.only, u.only); if (u.kind === "own" || u.kind === "test") s.only.queue.push(u.id); }
     if (u.drillObj) { u.drillObj.x.run = u.drillObj.run; u.drillObj.x.reps = u.drillObj.reps; }
     let msg = "Dropped.";
     if (u.exam && s.exam) {
@@ -5306,7 +5283,8 @@
       ex.queue.push(u.id);
       if (s.phase !== "exam") s.phase = "exam";
       msg = "Dropped. It comes back at the end.";
-    } else if (u.kind === "test") msg = "Dropped. It stays due for your next lesson.";
+    } else if (s.only && u.kind !== "step") msg = "Dropped. It comes back at the end.";
+    else if (u.kind === "test") msg = "Dropped. It stays due for your next lesson.";
     s.undos = (s.undos || 0) + 1; s.undo = null;
     saveState();
     if (held) rxMemNext(); else updateHudAndStrips();
@@ -5344,12 +5322,12 @@
     let st = m.items[id], msg = "";
     const lesson = rxMem.s && rxMem.s.date === today ? rxMem.s : null;
     if (st) {
-      const due = st.due && st.due <= now && st.introDay !== today;
+      const due = rxIsDue(st, now);
       if (how === "cold" && due && !fd.tested[id]) {
         fd.tested[id] = 1;
         const before = st.stage || 1;
+        rxLogTest(st, { ok: clean, rt: ms, fast, from: "notes tab" });
         st.lastSeen = now;
-        st.tests = (st.tests || []).concat([{ d: today, ok: clean, rt: Math.round(ms), stage: before, from: "notes tab" }]).slice(-12);
         if (fast) {
           const up = rxPassed(st, id, ms);
           fd.passed++;
@@ -5373,7 +5351,7 @@
         st = m.items[id] = { stage: 1, at: now, intro: now, introDay: today, lastSeen: now, fails: 0, due: now + RX_NEXT_DUE_H[1] * 3600000, from: how };
         if (rxFacet(id) === "note") st.rts = [Math.round(ms)];
         fd.adds++;
-        if (m.daily.date !== today) m.daily = { date: today, newCount: 0 };
+        rxAllowance();
         m.daily.newCount++;
         const b = rxBlockOf(id);
         m.daily.byBlock = m.daily.byBlock || {};
@@ -5394,12 +5372,12 @@
   }
 
   /* ---------- the reading run ----------
-     Sixteen beats of reading at a steady tempo, both clefs. Each track whose exam has passed adds its material:
+     Sixteen beats of reading at a steady tempo, both clefs. Each track that has held a week adds its material:
      written sharps and flats, then a key signature, then two-note intervals, then chords held as half notes in
      the right hand. The final exam's run uses all of it, over six bars. */
   function rxRunFeatures(final) {
     const m = rxM();
-    const passed = (tr) => final || rxExam(tr).passes.length >= 1 || !!m.cert[tr];
+    const passed = (tr) => final || rxTrackHeld(tr) || rxExam(tr).passes.length >= 1 || !!m.cert[tr];
     const known = (prefix) => {
       const ids = Object.keys(m.items).filter(id => id.startsWith(prefix));
       const sure = ids.filter(id => rxStage(id) >= 3);
@@ -5524,6 +5502,7 @@
     const s = rxMem.s; if (!s) return;
     if (rxTakeOn) return;
     rxRhythmBeat(false);
+    if (s.only) { rxOnlyFinish(s); return; }
     rxUndoSync();
     if (!s.runDone) {
       s.runDone = true;
@@ -5563,7 +5542,7 @@
     if (!Array.isArray(state.guidedHistory)) state.guidedHistory = [];
     const notesRt = log.filter(x => x.ok && rxFacet(x.id) === "note").map(x => x.rt);
     if (log.length) state.guidedHistory.push({ date: rxMemToday(), level: state.guidedLevel || 1, notesAnswered: log.length, cleanPct: Math.round(100 * log.filter(x => x.ok).length / log.length), medianSec: notesRt.length ? Number(((rxPct(notesRt, 0.5)) / 1000).toFixed(2)) : null, memory: 2 });
-    if (state.guidedHistory.length > 120) state.guidedHistory = state.guidedHistory.slice(-120);
+    if (state.guidedHistory.length > RX_HISTORY_KEEP) state.guidedHistory = state.guidedHistory.slice(-RX_HISTORY_KEEP);
     saveState();
     // how long a question really takes, so tomorrow's page can say how long the lesson will be
     { const t = rxTeacher(); t.pace = t.pace || {}; RX_BLOCKS.forEach(b => { const n = log.filter(x => x.kind !== "exam" && rxBlockOf(x.id) === b).length, sec = (s.time || {})[b] || 0; if (n >= 8 && sec) t.pace[b] = Math.round(10 * (t.pace[b] ? 0.6 * t.pace[b] + 0.4 * sec / n : sec / n)) / 10; }); }
@@ -5596,8 +5575,9 @@
     }
     certs.forEach(tr => { kicker = RX_TRACK_NAME[tr]; title = "Certified"; sub = "Two exams a week apart, and every item memorized."; });
     if (m.grad === rxMemToday() && ex && ex.track === "final" && ex.pass) { kicker = "Reflex"; title = "Program complete"; sub = "Every track certified, and the final exam passed twice, a week apart."; }
-    showStageOverlay(kicker, title, sub, () => rxCloseStage(), "Practice more", () => rxMemPractice(), stats, rxTagLists(lists));
+    showStageOverlay(kicker, title, sub, () => rxCloseStage(), "Practice more", () => rxMemPractice(), stats, `<div class="octave res-oct" id="resOctave"></div>${rxTagLists(lists)}`);
     document.getElementById("ovPrimaryBtn").textContent = "Done";
+    rxOctave(document.getElementById("resOctave"), new Set(s.introduced));
   }
   function rxMemPractice() {
     rxOpenStage("lesson");
@@ -5618,7 +5598,7 @@
     if (m.cert[tr]) label = "certified";
     else if (e.passes.length >= 2) label = "exams passed";
     else if (e.passes.length === 1) label = rxExamWaitDays(tr) ? `second exam in ${rxExamWaitDays(tr)} days` : "second exam ready";
-    else if (open && held === tot) label = "exam ready";
+    else if (open && rxTrackReady(tr)) label = "exam ready";
     return { tot, mem, held, met: tot - n[0], n, open, label, cert: !!m.cert[tr] };
   }
 
@@ -5977,9 +5957,10 @@
 
     const rhFingersAsc = useTwoOct ? (spec.rhF2 || spec.rhF) : spec.rhF;
     const lhFingersAsc = useTwoOct ? (spec.lhF2 || spec.lhF) : spec.lhF;
-    const rxHighKey = useTwoOct && spec.rhD >= 4;
-    const baseLhD = rxHighKey ? spec.lhD : ((useTwoOct && spec.lhD > -12) ? spec.lhD - 7 : spec.lhD);
-    const baseRhD = rxHighKey ? spec.rhD - 7 : spec.rhD;
+    const rxHighKey = useTwoOct && spec.rhD >= 3;
+    const [upR, upL] = (hand === "both" && !useTwoOct && RX_TOGETHER[scaleId]) || [0, 0];
+    const baseLhD = useTwoOct ? (spec.lhD > -8 ? spec.lhD - 7 : spec.lhD) : spec.lhD + upL;
+    const baseRhD = rxHighKey ? spec.rhD - 7 : spec.rhD + upR;
 
     const buildDirectionalCols = (descending) => {
       const len = stepOffsets.length;
@@ -6052,60 +6033,21 @@
       return fNum;
     };
 
-    // Beginner Easy Mirror (Contrary Motion): Both thumbs start together and mirror outward & back!
+    // Hands moving apart from the same note and back. Each hand keeps the fingers it has in its own scale, and in the
+    // harmonic minor both play the raised seventh: the right hand on its way up to the top, the left one step below the start.
     if (hand === "contrary") {
-      const mirrorSymFingers = [1, 2, 3, 1, 2, 3, 4, 5];
-      const startRhD = spec.rhD;
-      // Share exact tonic key when near Middle C (C, D, E), otherwise start 1 octave below so hands never collide
-      const startLhD = (startRhD <= 2) ? startRhD : (startRhD - 7);
-      const outSteps = Array.from({ length: 8 }, (_, i) => i);
-
-      const buildMirrorHalf = (inward) => {
-        const seq = inward ? [...outSteps].reverse() : outSteps;
-        const fArr = inward ? [...mirrorSymFingers].reverse() : mirrorSymFingers;
-        const mCols = [];
-        for (let i = 0; i < seq.length; i++) {
-          const st = seq[i];
-          const pre = inward && i === 0;
-          const prevF = i > 0 ? fArr[i - 1] : null;
-          const isPivot = prevF !== null && (
-            (!inward && fArr[i] === 1 && prevF > 1) ||
-            (inward && prevF === 1 && fArr[i] > 1)
-          );
-          const dispF = filterFingerDisplay(fArr[i], isPivot, i);
-          const rhDVal = startRhD + st;
-          const lhDVal = startLhD - st;
-          const rhRaised = !!spec.raised7 && (((st % 7) + 7) % 7 === 6);
-          const rhNote = makeNoteForClef("treble", rhDVal, ks, rhRaised, dispF, pre);
-          const lhNote = makeNoteForClef("bass", lhDVal, ks, false, dispF, pre);
-          if (rhNote.midi === lhNote.midi) {
-            // Shared starting thumb on the exact same key (e.g. Middle C4)
-            mCols.push({
-              clef: "both",
-              duration: "q",
-              slurFromPrev: isPivot,
-              slurTrebleFromPrev: isPivot,
-              slurBassFromPrev: isPivot,
-              notes: [rhNote]
-            });
-          } else {
-            mCols.push({
-              clef: "both",
-              duration: "q",
-              slurFromPrev: isPivot,
-              slurTrebleFromPrev: isPivot,
-              slurBassFromPrev: isPivot,
-              notes: [lhNote, rhNote].sort((a, b) => a.midi - b.midi)
-            });
-          }
-        }
-        return mCols;
+      const upSteps = isArp ? [0, 2, 4, 7] : [0, 1, 2, 3, 4, 5, 6, 7], downSteps = isArp ? [0, 3, 5, 7] : upSteps;
+      const rf = spec.rhF, lf = [...spec.lhF].reverse(), startRhD = spec.rhD, startLhD = startRhD <= 2 && rf[0] === 1 && lf[0] === 1 ? startRhD : startRhD - 7;   // both thumbs on one key near middle C, otherwise an octave apart
+      const half = (inward) => {
+        const order = upSteps.map((_, k) => k); if (inward) order.reverse();
+        return order.map((k, i) => {
+          const p = i ? order[i - 1] : -1, turn = (f) => i > 0 && (inward ? f[p] === 1 && f[k] > 1 : f[k] === 1 && f[p] > 1), tr = turn(rf), tl = turn(lf), pre = inward && i === 0;
+          const rh = makeNoteForClef("treble", startRhD + upSteps[k], ks, !!spec.raised7 && upSteps[k] === 6, filterFingerDisplay(rf[k], tr, i), pre);
+          const lh = makeNoteForClef("bass", startLhD - downSteps[k], ks, !!spec.raised7 && downSteps[k] === 1, filterFingerDisplay(lf[k], tl, i), pre);
+          return { clef: "both", duration: "q", slurFromPrev: tr || tl, slurTrebleFromPrev: tr, slurBassFromPrev: tl, notes: rh.midi === lh.midi ? [rh] : [lh, rh].sort((a, b) => a.midi - b.midi) };
+        });
       };
-
-      const mOut = buildMirrorHalf(false);
-      const mList = [mOut];
-      if (dir === "updown") mList.push(buildMirrorHalf(true));
-      return mList;
+      return dir === "updown" ? [half(false), half(true)] : [half(false)];
     }
 
     const applyFingerFilterToCols = (cols) => {
@@ -6293,6 +6235,7 @@
   }
 
   function buildSinglePieceBarCols(bar, isLookahead = false) {
+    bar = rxLined(bar);
     if (bar.t && bar.b) return rxStaffBarCols(bar, isLookahead);
     return bar.cols.map((cSpec) => {
       if (cSpec.rest) return rxWithTup(rxRestCol(cSpec.dur, bar, isLookahead), cSpec, bar);
@@ -6318,17 +6261,22 @@
     });
   }
 
+  function rxMarkBar(cols, piece, i) {
+    const m = rxMeterOf(piece), last = i === piece.bars.length - 1;
+    cols.forEach(c => { c.rxMeter = m; c.rxFirst = i === 0; c.rxLast = last; });
+    return cols;
+  }
   function buildBeginnerPieceMeasure(pieceId, barIdx, forceLookahead = false) {
     const piece = BEGINNER_PIECES[pieceId] || BEGINNER_PIECES.ode_rh;
     const normIdx = barIdx % piece.bars.length;
     const bar = piece.bars[normIdx];
-    const cols = buildSinglePieceBarCols(bar, false);
+    const cols = rxMarkBar(buildSinglePieceBarCols(bar, false), piece, normIdx);
     const wantFlow2 = forceLookahead || state.pieceFlow === "flow2";
     if (wantFlow2 && piece.bars.length > 1 && normIdx < piece.bars.length - 1 && cols.length <= 6 && !cols[cols.length - 1].rxRest) {
       const nextBar = piece.bars[normIdx + 1];
       if (nextBar && nextBar.cols && (cols.length + nextBar.cols.length) <= 10) {
         cols[cols.length - 1].barBreakAfter = true;
-        const nextCols = buildSinglePieceBarCols(nextBar, true);
+        const nextCols = rxMarkBar(buildSinglePieceBarCols(nextBar, true), piece, normIdx + 1);
         return [...cols, ...nextCols];
       }
     }
@@ -6609,12 +6557,22 @@
 
   /* ---- Reflex 6.0: the staff is drawn to fit its box, at any window size ---- */
   const RX_MAX_SCALE = 2.7;
-  let rxLayoutKey = "";
+  let rxLayoutKey = "", rxDrawnCols = null;
   let rxLayoutCols = 1;
 
-  function rxComputeStageLayout(container, colCount, ksId, height) {
+  // Heights in the drawing: the treble staff's lines run from 68 to 108 and the bass staff's from 192 to 232.
+  const RX_VIEW = [47, 253];   // always in view: from the top of the treble clef to a little below the bass staff
+  function rxNoteY(p) { return p.clef === "treble" ? 108 - (p.d - 2) * 5 : 232 - (p.d + 10) * 5; }
+  function rxSpan(cols) {
+    let [top, bottom] = RX_VIEW;
+    cols.forEach(c => c.notes.forEach(n => { if (!n.pos || n.pos.id === "rx_rest") return; const y = rxNoteY(n.pos); top = Math.min(top, y - 13); bottom = Math.max(bottom, y + 13); }));
+    return [top, bottom];
+  }
+  // opts.closed: a whole bar or a piece, shown between its barlines. Everything else is a close-up of a page: its staff
+  // runs on past the edge of the screen, and the note asked for sits in the middle.
+  function rxComputeStageLayout(container, colCount, ksId, opts) {
     const boxW = Math.max(160, container.clientWidth || 780);
-    const boxH = Math.max(140, container.clientHeight || 282);
+    const boxH = Math.max(120, container.clientHeight || 282);
     const key = [
       getEffectiveSubmode(), guidedStage, state.notesStyle, state.pieceId, state.pieceFlow,
       state.scaleKey, state.scaleHand, state.scaleOctaves, state.chordPack, state.lhPattern, ksId
@@ -6623,24 +6581,14 @@
     // on a practice page the staff keeps one size while you play; in a lesson each question is drawn as large as it can be
     rxLayoutCols = rxPlaying === "lesson" ? colCount || 1 : Math.max(rxLayoutCols, colCount || 1);
 
-    const ks = KEY_SIGS[ksId] || KEY_SIGS.C;
-    const ksExtra = ((ks.trebleD && ks.trebleD.length) || 0) * 11;
-    const labelW = boxW >= 560 ? 30 : 0;
-    const lead = 26 + labelW + 46 + ksExtra;
-    const body = rxLayoutCols === 1 ? (boxW < 560 ? 106 : 176) : rxLayoutCols * (boxW < 560 ? 29 : 50) + (boxW < 560 ? 18 : 36);
-    const need = lead + body + 28;
-    const cap = Math.max(need, Math.min(880, Math.round(need * (rxLayoutCols === 1 ? 1.15 : 1.5))));
-    const sH = Math.min(RX_MAX_SCALE, boxH / height);
-    let width = Math.round(boxW / sH);
-    width = Math.max(need, Math.min(cap, width));
-    const scale = Math.min(RX_MAX_SCALE, boxW / width, boxH / height);
-    return { width, height, scale, labelW, boxW, boxH };
-  }
-
-  function rxFitStageSvg(svg, layout) {
-    if (!svg || !layout) return;
-    svg.style.width = `${Math.floor(layout.width * layout.scale)}px`;
-    svg.style.height = `${Math.floor(layout.height * layout.scale)}px`;
+    const ks = KEY_SIGS[ksId] || KEY_SIGS.C, narrow = boxW < 560;
+    const sharps = (ks.trebleD && ks.trebleD.length) || 0, lead = 14 + 46 + sharps * 11 + (sharps ? 6 : 0) + (opts.ts ? 18 : 0);
+    const body = rxLayoutCols === 1 ? (narrow ? 154 : 190) : rxLayoutCols * (narrow ? 28 : 50) + (narrow ? 16 : 36);
+    const need = opts.beats ? lead + 22 + opts.beats * opts.beatW + 53 : lead + body + (opts.closed ? 14 : 0);
+    const [top, bottom] = opts.span;
+    const scale = Math.min(RX_MAX_SCALE, boxW / need, boxH / (bottom - top));
+    const cap = opts.closed ? Math.max(need, Math.min(880, Math.round(need * 1.35))) : Math.round(need * (rxLayoutCols === 1 ? 1.1 : 1.2));
+    return { width: Math.max(need, Math.min(cap, Math.round(boxW / scale))), scale, boxW, boxH, narrow };
   }
 
   function rxInitStageResize() {
@@ -6771,13 +6719,13 @@
     container.innerHTML = svg;
   }
 
-  const RX_INK = "#17151A", RX_OK = "#13824A", RX_BLUE = "#2B50D8", RX_NO = "#C4381A";
+  const RX_REST = "#5F5B69", RX_INK = "#17151A", RX_OK = "#13824A", RX_BLUE = "#2B50D8", RX_NO = "#C4381A", RX_LINE = "#7E87AD";
   function rxNameNote(ctx, text, x, y, color, align, size) {
     ctx.save();
     ctx.setFont("Jost", size || 13, "600");
     ctx.setFillStyle(color);
     const w = ctx.measureText(text).width;
-    ctx.fillText(text, align === "right" ? x - w : x, y + (size || 13) * 0.35);
+    ctx.fillText(text, align === "right" ? x - w : align === "center" ? x - w / 2 : x, y + (size || 13) * 0.35);
     ctx.restore();
   }
   function renderVexFlowScore() {
@@ -6788,6 +6736,8 @@
     const hasTrebleTarget = rxStaffMode || currentCols.some(c => c.notes.some(n => n.pos.clef === "treble"));
     const hasBassTarget = rxStaffMode || currentCols.some(c => c.notes.some(n => n.pos.clef === "bass"));
     updateHandBadgesUI(hasTrebleTarget, hasBassTarget);
+    // a new question slides in like the next line of a page; the same one, drawn again, stays where it is
+    if (rxDrawnCols !== currentCols) { rxDrawnCols = currentCols; const card = container.parentElement; card.classList.remove("is-new"); void card.offsetWidth; card.classList.add("is-new"); }
 
     container.innerHTML = "";
     const isUnrevealedEar = currentCols.length === 1 && currentCols[0].isEarPrompt && hintStage === 0 && currentCols[0].notes.some(n => !n.solved);
@@ -6802,49 +6752,39 @@
 
     try {
       const height = 282;
-      const ksId = getCurrentKeySigId();
-      const layout = rxComputeStageLayout(container, rxStaffMode ? rxStaffCount(currentCols) : currentCols.length, ksId, height);
+      const ksId = getCurrentKeySigId(), rxTs = rxRhythmTimeSig(), span = rxSpan(currentCols);
+      const oneStaff = !!rxTs && !rxStaffMode && !hasBassTarget;   // a rhythm needs no second staff
+      const lens = oneStaff ? rxCurRhythm.pattern.map(d => RX_BEATS[d] || 1) : [], beats = lens.reduce((a, b) => a + b, 0), shortest = Math.min(1, ...lens);
+      if (oneStaff) { span[0] = 44; span[1] = 132; }
+      const pieceTs = rxStaffMode && currentCols[0].rxFirst && currentCols[0].rxMeter ? currentCols[0].rxMeter.ts : null;   // printed once, at the start
+      const closed = rxStaffMode || !!rxTs || currentCols.some(c => c.pieceBarLabel !== undefined || c.barBreakAfter);
+      const layout = rxComputeStageLayout(container, rxStaffMode ? rxStaffCount(currentCols) : currentCols.length, ksId, { closed, ts: !!(rxTs || pieceTs), span, beats, beatW: shortest < 0.3 ? 52 : shortest < 0.4 ? 42 : 40 });
       const width = layout.width;
       const renderer = new VF.Renderer(container, VF.Renderer.Backends.SVG);
       renderer.resize(width, height);
       const ctx = renderer.getContext();
 
-      const staveX = 26 + layout.labelW;
-      const staveW = width - 18 - staveX;
-      const vexKs = (KEY_SIGS[ksId] || KEY_SIGS.C).vex;
-      const trebleStave = new VF.Stave(staveX, 28, staveW).addClef("treble");
-      const bassStave = new VF.Stave(staveX, 152, staveW).addClef("bass");
+      const staveX = 14, staveW = width - (closed ? 14 : 0) - staveX, drawnW = closed ? staveW : staveW + 2 * layout.boxW / layout.scale;
+      const vexKs = (KEY_SIGS[ksId] || KEY_SIGS.C).vex, lines = { fill_style: RX_LINE };
+      ctx.setFillStyle(RX_INK); ctx.setStrokeStyle(RX_INK);
+      const trebleStave = new VF.Stave(staveX, 28, drawnW, lines).addClef("treble");
+      const bassStave = new VF.Stave(staveX, 152, drawnW, lines).addClef("bass");
       if (vexKs && vexKs !== "C" && vexKs !== "Am") {
         trebleStave.addKeySignature(vexKs);
         bassStave.addKeySignature(vexKs);
       }
-      const rxTs = rxRhythmTimeSig();
-      if (rxTs) { trebleStave.addTimeSignature(rxTs); bassStave.addTimeSignature(rxTs); }
-
-      const dimStyle = { strokeStyle: "#CDD1DF", fillStyle: "#CDD1DF" };
-      const tActive = hasTrebleTarget || (ghostNote && ghostNote.clef === "treble") || (anchorGhost && anchorGhost.clef === "treble");
-      const bActive = hasBassTarget || (ghostNote && ghostNote.clef === "bass") || (anchorGhost && anchorGhost.clef === "bass");
-      if (!tActive) trebleStave.setStyle(dimStyle);
-      if (!bActive) bassStave.setStyle(dimStyle);
+      if (rxTs || pieceTs) { trebleStave.addTimeSignature(rxTs || pieceTs); bassStave.addTimeSignature(rxTs || pieceTs); }
 
       trebleStave.setContext(ctx).draw();
-      bassStave.setContext(ctx).draw();
-
-      new VF.StaveConnector(trebleStave, bassStave).setType(VF.StaveConnector.type.BRACE).setContext(ctx).draw();
-      new VF.StaveConnector(trebleStave, bassStave).setType(VF.StaveConnector.type.SINGLE_LEFT).setContext(ctx).draw();
-      new VF.StaveConnector(trebleStave, bassStave).setType(VF.StaveConnector.type.SINGLE_RIGHT).setContext(ctx).draw();
-
-      if (layout.labelW > 0) {
-        try {
-          ctx.save();
-          ctx.setFont("Reflex Score", 10, "normal");
-          ctx.setFillStyle("#625E69");
-          if (hasTrebleTarget) ctx.fillText("R.H.", 1, trebleStave.getYForLine(2) + 4);
-          if (hasBassTarget) ctx.fillText("L.H.", 1, bassStave.getYForLine(2) + 4);
-          ctx.restore();
-        } catch (_) {}
+      if (!oneStaff) {
+        bassStave.setContext(ctx).draw();
+        new VF.StaveConnector(trebleStave, bassStave).setType(VF.StaveConnector.type.BRACE).setContext(ctx).draw();
+        new VF.StaveConnector(trebleStave, bassStave).setType(VF.StaveConnector.type.SINGLE_LEFT).setContext(ctx).draw();
       }
+      if (closed && !oneStaff) new VF.StaveConnector(trebleStave, bassStave).setType(rxStaffMode && currentCols[currentCols.length - 1].rxLast ? VF.StaveConnector.type.BOLD_DOUBLE_RIGHT : VF.StaveConnector.type.SINGLE_RIGHT).setContext(ctx).draw();
 
+      const rxBeamTint = (own) => own.every(c => currentCols[c].notes.every(n => n.solved)) ? RX_OK : own.includes(activeColIdx) && rxAns && ["miss", "reveal", "study"].includes(rxAns.kind) ? RX_BLUE : own.some(c => c <= activeColIdx) ? RX_INK : "#8A8794";
+      const fingers = [];
       const buildStaveNoteForClef = (clefName, notesForClef, col, cIdx, headerText) => {
         const sortedNotes = [...notesForClef].sort((a, b) => a.midi - b.midi);
         const sn = new VF.StaveNote({
@@ -6906,7 +6846,8 @@
               .setVerticalJustification(headerJust);
             sn.addModifier(chordAnn, headerJust === botJust ? 0 : sortedNotes.length - 1);
           }
-          if (hasSingleFinger && (!headerText || clefName === "bass")) {
+          if (hasSingleFinger && rxStaffMode) fingers.push({ sn, clef: clefName, finger: sortedNotes[0].finger, color: allColSolved ? RX_OK : cIdx > activeColIdx ? "#8A8794" : RX_INK });
+          else if (hasSingleFinger && (!headerText || clefName === "bass")) {
             const fAnn = new VF.Annotation(String(sortedNotes[0].finger))
               .setFont("Reflex Score", 12, "bold")
               .setVerticalJustification(fingerJust);
@@ -6916,7 +6857,7 @@
         return sn;
       };
 
-      const noteStartX = Math.max(trebleStave.getNoteStartX(), bassStave.getNoteStartX()) + (currentCols.length === 1 ? (layout.width < 300 ? 40 : 60) : 10);
+      const noteStartX = Math.max(trebleStave.getNoteStartX(), bassStave.getNoteStartX()) + (currentCols.length === 1 ? (layout.narrow ? 38 : 60) : 10);
       trebleStave.setNoteStartX(noteStartX);
       bassStave.setNoteStartX(noteStartX);
 
@@ -6932,10 +6873,12 @@
         rs.byCol.forEach((x, cIdx) => { vexTrebleNotes[cIdx] = x.t || null; vexBassNotes[cIdx] = x.b || null; vexPrimaryNotes[cIdx] = x.t || x.b || null; });
         const tVoiceS = new VF.Voice({ num_beats: 4, beat_value: 4 }).setMode(VF.Voice.Mode.SOFT).addTickables(rs.t);
         const bVoiceS = new VF.Voice({ num_beats: 4, beat_value: 4 }).setMode(VF.Voice.Mode.SOFT).addTickables(rs.b);
-        new VF.Formatter().joinVoices([tVoiceS]).joinVoices([bVoiceS]).format([tVoiceS, bVoiceS], formatWidth);
+        new VF.Formatter().joinVoices([tVoiceS]).joinVoices([bVoiceS]).format([tVoiceS, bVoiceS], formatWidth - (rs.segs.length - 1) * RX_BAR_GAP);
+        rxPartBars(rs);
         tVoiceS.draw(ctx, trebleStave);
         bVoiceS.draw(ctx, bassStave);
-        rxDrawStaffExtras(VF, ctx, rs, trebleStave, bassStave);
+        rxDrawStaffExtras(VF, ctx, rs, trebleStave, bassStave, rxBeamTint);
+        rxDrawFingers(ctx, fingers, 15);
       } else if (hasTrebleTarget && hasBassTarget) {
         const tTickables = [];
         const bTickables = [];
@@ -6980,11 +6923,24 @@
         const voice = new VF.Voice({ num_beats: Math.max(4, vexPrimaryNotes.length), beat_value: 4 }).setMode(VF.Voice.Mode.SOFT);
         voice.addTickables(vexPrimaryNotes);
         const rxBeams1 = rxMakeBeams(VF, currentCols, vexPrimaryNotes);
+        rxTups1.forEach(t => { if (rxBeams1.some(b => t.getNotes().every(n => b.notes.includes(n)))) t.setBracketed(false); });   // the beam already shows which notes belong together
         new VF.Formatter().joinVoices([voice]).format([voice], formatWidth);
+        if (oneStaff) {
+          // spaced by time: a note twice as long takes twice the room, so the eye can count too
+          // and the last note, in the next bar, stands clear of the barline
+          const over = 15, unit = (staveW - (noteStartX - staveX) - 34 - over) / beats; let at = 0;
+          vexPrimaryNotes.forEach((sn, i) => { try { sn.getTickContext().setX(2 + at * unit + (i >= lens.length ? over : 0)); } catch (_) {} at += lens[i] || 0; });
+        }
         voice.draw(ctx, targetStave);
-        rxBeams1.forEach(bm => { try { bm.setContext(ctx).draw(); } catch (_) {} });
+        rxBeams1.forEach(b => { try { const c = rxBeamTint(b.cols); b.beam.setStyle({ fillStyle: c, strokeStyle: c }); b.beam.setContext(ctx).draw(); } catch (_) {} });
         rxDrawTuplets(ctx, rxTups1);
       }
+
+      if (oneStaff) currentCols.forEach((col, i) => {
+        if (!col.rxCount || !vexPrimaryNotes[i]) return;
+        const x = vexPrimaryNotes[i].getAbsoluteX() + 6, small = /^[(]/.test(col.rxCount);
+        rxNameNote(ctx, col.rxCount, x, 128, i === activeColIdx ? RX_BLUE : i < activeColIdx ? RX_OK : small ? "#8A8794" : RX_INK, "center", /\d/.test(col.rxCount) ? 12 : 10.5);
+      });
 
       // Draw engraved mid-stave barline for 2-Bar Lookahead Sight-Reading Flow
       currentCols.forEach((col, cIdx) => {
@@ -6992,11 +6948,11 @@
           try {
             const x1 = vexPrimaryNotes[cIdx].getAbsoluteX() + 14;
             const x2 = vexPrimaryNotes[cIdx + 1].getAbsoluteX() - 6;
-            const barX = Math.round((x1 + x2) / 2);
+            const barX = oneStaff ? Math.round(x2 - 5) : Math.round((x1 + x2) / 2);
             const topY = trebleStave.getYForLine(0);
-            const botY = bassStave.getYForLine(4);
+            const botY = (oneStaff ? trebleStave : bassStave).getYForLine(4);
             ctx.save();
-            ctx.setStrokeStyle("#17151A");
+            ctx.setStrokeStyle(RX_LINE);
             ctx.setLineWidth(1.3);
             ctx.beginPath();
             ctx.moveTo(barX, topY);
@@ -7102,7 +7058,7 @@
           const activeAbsX = vexPrimaryNotes[activeColIdx].getAbsoluteX();
           const desiredRelX = Math.min(
             staveW - (noteStartX - staveX) - (ghostNote.label ? 44 : 34),
-            (activeAbsX - gStave.getNoteStartX()) + (vexPrimaryNotes.length > 1 ? 26 : layout.width < 300 ? 40 : 54)
+            (activeAbsX - gStave.getNoteStartX()) + (vexPrimaryNotes.length > 1 ? 26 : layout.narrow ? 38 : 54)
           );
           const tc = new VF.TickContext();
           tc.addTickable(gNote).preFormat().setX(Math.max(12, desiredRelX));
@@ -7127,12 +7083,19 @@
         } catch (_) {}
       }
 
+      // frame it: everything drawn is in view, and what is asked for sits in the middle unless that would cut the clefs off
       const svg = container.querySelector("svg");
       if (svg) {
-        svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+        let [top, bottom] = span, k = layout.scale;
+        try { const b = svg.getBBox(); if (b.height > 0) { top = Math.min(top, b.y - 3); bottom = Math.max(bottom, b.y + b.height + 3); } } catch (_) {}
+        k = Math.min(k, layout.boxH / (bottom - top));
+        const w = layout.boxW / k, h = layout.boxH / k, left = staveX - (oneStaff ? 4 : 14);
+        const mid = currentCols.length === 1 && !closed ? vexPrimaryNotes[0].getAbsoluteX() + 7 : closed ? (left + staveX + staveW) / 2 : (left + width) / 2;
+        const x = Math.min(left - (layout.narrow ? 6 : 20), mid - w / 2), y = (top + bottom - h) / 2;
+        svg.setAttribute("viewBox", [x, y, w, h].map(v => v.toFixed(2)).join(" "));
         svg.removeAttribute("width");
         svg.removeAttribute("height");
-        rxFitStageSvg(svg, layout);
+        svg.style.cssText = "width:100%;height:100%";
       }
     } catch (_) {
       container.innerHTML = "";
@@ -7321,6 +7284,7 @@
 
     const sub = getEffectiveSubmode();
     const ksId = getCurrentKeySigId();
+    rxPageMeter();
 
     if (sub === "duel" && duelState) {
       const pos = duelState.queue[duelState.step];
@@ -7540,7 +7504,7 @@
   function handleWrongKeys(odd, said) {
     const col = currentCols[activeColIdx];
     rxFirstMiss(col, col.notes.find(n => !n.solved) || col.notes[0]);
-    if (rxMemOn && getEffectiveSubmode() === "daily_guided") rxMemWrong(odd[0]);
+    if (rxMemOn && getEffectiveSubmode() === "daily_guided") rxMemWrong(odd[0], said);
     ghostNote = null;
     updateHudAndStrips();
     rxShowMiss(odd, said);
@@ -8182,7 +8146,7 @@
   }
 
   /* =====================================================================
-     10. YAMAHA C5 SALAMANDER GRAND SAMPLER (Tone.js) + STUDIO MIC ENGINE
+     10. THE PIANO YOU HEAR, AND THE MICROPHONE
      ===================================================================== */
   const MIC_SENS_PRESETS = [
     { label: "High", minGate: 0.0013, mult: 2.00, yinThresh: 0.25, minClarity: 0.61, tickPct: 14 },
@@ -8297,39 +8261,7 @@
   let lastAcceptedTs = 0;
   let ignoreMicUntilTs = 0;
 
-  let splendidPiano = null;
-  let splendidPianoReady = false;
-  let splendidPianoLoading = false;
-  let salamanderSampler = null;
-  let salamanderReady = false;
-  let salamanderLoading = false;
-  let pianoFeltFilter = null;
-  let pianoBoardReverb = null;
   let latestWorkletPitch = null;
-
-  // Open-Source danigb/smplr SplendidGrandPiano (4-velocity Steinway concert grand with graceful offline fallback)
-  function initSplendidGrandPiano() {
-    if (splendidPianoReady || splendidPianoLoading) return;
-    const ctx = ensureAudioContext();
-    if (!ctx) return;
-    splendidPianoLoading = true;
-    try {
-      const dynImport = new Function("u", "return import(u)");
-      const smplrUrl = ["https:", "", "unpkg.com", "smplr", "dist", "index.mjs"].join("/");
-      dynImport(smplrUrl).then((mod) => {
-        if (!mod || !mod.SplendidGrandPiano) { splendidPianoLoading = false; return; }
-        const inst = new mod.SplendidGrandPiano(ctx, { decayTime: 0.65, volume: 96 });
-        const readyPromise = inst.load ? inst.load : Promise.resolve(inst);
-        Promise.resolve(readyPromise).then(() => {
-          splendidPiano = inst;
-          splendidPianoReady = true;
-          splendidPianoLoading = false;
-        }).catch(() => { splendidPianoLoading = false; });
-      }).catch(() => { splendidPianoLoading = false; });
-    } catch (_) {
-      splendidPianoLoading = false;
-    }
-  }
 
   function ensureAudioContext() {
     if (!audioCtx) {
@@ -8365,38 +8297,78 @@
     return 0.42;
   }
 
-  function initSalamanderGrandSampler() {
-    if (salamanderReady || salamanderLoading || !window.Tone) return;
-    salamanderLoading = true;
-    try {
-      const T = window.Tone;
-      const urls = {
-        A1: "A1.mp3", C2: "C2.mp3", "D#2": "Ds2.mp3", "F#2": "Fs2.mp3", A2: "A2.mp3",
-        C3: "C3.mp3", "D#3": "Ds3.mp3", "F#3": "Fs3.mp3", A3: "A3.mp3",
-        C4: "C4.mp3", "D#4": "Ds4.mp3", "F#4": "Fs4.mp3", A4: "A4.mp3",
-        C5: "C5.mp3", "D#5": "Ds5.mp3", "F#5": "Fs5.mp3", A5: "A5.mp3", C6: "C6.mp3"
-      };
-      pianoFeltFilter = new T.Filter({ frequency: 3750, type: "lowpass", rolloff: -12 });
-      pianoBoardReverb = new T.Reverb({ decay: 1.85, preDelay: 0.014, wet: 0.16 }).toDestination();
-      pianoFeltFilter.connect(pianoBoardReverb);
-
-      salamanderSampler = new T.Sampler({
-        urls,
-        attack: 0.004,
-        release: 2.35,
-        curve: "exponential",
-        baseUrl: "https://tonejs.github.io/audio/salamander/",
-        onload: () => {
-          salamanderReady = true;
-          salamanderLoading = false;
-        },
-        onerror: () => {
-          salamanderLoading = false;
-        }
-      }).connect(pianoFeltFilter);
-    } catch (_) {
-      salamanderLoading = false;
-    }
+  /* The piano you hear. Real recorded notes of a concert grand (the Salamander Grand Piano), one for every three keys,
+     kept with the app: Listen sounds like a piano from the first press, with or without a connection. */
+  const rxSound = { clips: new Map(), loading: null, out: null };
+  function rxSoundLoad() {
+    if (rxSound.loading) return rxSound.loading;
+    rxSound.loading = (async () => {
+      const res = await fetch("piano.bin");
+      if (!res.ok) throw new Error(String(res.status));
+      const all = await res.arrayBuffer(), dv = new DataView(all), n = dv.getUint32(0, true);
+      // a context that never plays can read the clips before anything on the page has been touched
+      const Off = window.OfflineAudioContext || window.webkitOfflineAudioContext, reader = new Off(2, 1, 44100);
+      let at = 4; const jobs = [];
+      for (let i = 0; i < n; i++) {
+        const key = dv.getUint32(at, true), len = dv.getUint32(at + 4, true), part = all.slice(at + 8, at + 8 + len); at += 8 + len;
+        jobs.push(new Promise((ok, no) => { const p = reader.decodeAudioData(part, ok, no); if (p && p.catch) p.catch(no); }).then(buf => {
+          const x = buf.getChannelData(0); let top = 0; for (let j = 0; j < Math.min(x.length, 22050); j++) top = Math.max(top, Math.abs(x[j]));
+          let a = 0; while (a < x.length && Math.abs(x[a]) < top * 0.02) a++;     // past the silence at the head of the file
+          let e = 0; const m = Math.min(x.length, a + 13230); for (let j = a; j < m; j++) e += x[j] * x[j];
+          rxSound.clips.set(key, { buf, from: Math.max(0, a / buf.sampleRate - 0.002), even: Math.min(12, 0.08 / Math.max(0.002, Math.sqrt(e / Math.max(1, m - a)))) });
+        }));
+      }
+      await Promise.all(jobs);
+      return true;
+    })().catch(() => { rxSound.loading = null; rxSound.clips.clear(); return false; });
+    return rxSound.loading;
+  }
+  function rxSoundOut(ctx) {
+    if (rxSound.out && rxSound.out.context === ctx) return rxSound.out;
+    const out = ctx.createGain(), limit = ctx.createDynamicsCompressor(), room = ctx.createConvolver(), wet = ctx.createGain();
+    limit.threshold.value = -10; limit.knee.value = 8; limit.ratio.value = 6; limit.attack.value = 0.004; limit.release.value = 0.16;
+    // a short, soft room, so that notes don't end in nothing
+    const n = Math.round(ctx.sampleRate * 0.7), ir = ctx.createBuffer(2, n, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const x = ir.getChannelData(c); let low = 0; for (let i = 0; i < n; i++) { low += 0.22 * ((Math.random() * 2 - 1) - low); x[i] = low * Math.exp(-6.5 * i / n) * Math.min(1, i / 260); } }
+    room.buffer = ir; wet.gain.value = 0.16;
+    out.connect(limit); out.connect(room); room.connect(wet); wet.connect(limit); limit.connect(ctx.destination);
+    rxSound.out = out;
+    return out;
+  }
+  function rxSoundNote(ctx, midi, when, hold, vel) {
+    let key = 0; rxSound.clips.forEach((_, k) => { if (!key || Math.abs(k - midi) < Math.abs(key - midi)) key = k; });
+    const clip = rxSound.clips.get(key), src = ctx.createBufferSource(), soft = ctx.createBiquadFilter(), g = ctx.createGain(), loud = 1.5 * vel * clip.even;
+    src.buffer = clip.buf; src.playbackRate.value = Math.pow(2, (midi - key) / 12) * tuningA4Hz / 440;
+    soft.type = "lowpass"; soft.frequency.value = 1800 + 9000 * vel * vel;
+    g.gain.setValueAtTime(loud, when); g.gain.setValueAtTime(loud, when + hold); g.gain.setTargetAtTime(0, when + hold, 0.085);   // the damper comes down
+    src.connect(soft); soft.connect(g); g.connect(rxSoundOut(ctx));
+    src.start(when, clip.from); src.stop(when + hold + 0.6);
+  }
+  // seconds until the next bar begins, by the beat that is running
+  function rxNextBar() {
+    const bpm = PULSE_PRESETS[pulsePresetIdx].bpm; if (!bpm || !lastPulseTickTs) return 0.1;
+    const tick = Math.round(60000 / bpm / (rxCompound ? 2 : 1)), bar = rxCountIn(), last = pulseBeatCounter - 1;   // last: the click just heard, counted from the first bar
+    let clicks = pulseCountInLeft > 0 || last < 0 ? pulseCountInLeft + 1 : bar - (last % bar);
+    let wait = lastPulseTickTs + clicks * tick - performance.now();
+    while (wait < 180) wait += bar * tick;
+    return wait / 1000;
+  }
+  // steps: [{ midis, at, hold, vel }], in seconds from now, or from lead() seconds from now. Resolves once they are under way.
+  async function rxSoundPlay(steps, hush, lead) {
+    const ctx = ensureAudioContext(); if (!ctx) return;
+    let wait = lead ? lead() : 0;
+    const end = () => wait + Math.max(...steps.map(x => x.at + x.hold));
+    const quiet = () => { if (hush && micActive) { ignoreMicUntilTs = Math.max(ignoreMicUntilTs, performance.now() + Math.round(end() * 1000) + 550); voteFrames = 0; chordVoteFrames = 0; } };
+    quiet();
+    if (ctx.state === "suspended") { try { await ctx.resume(); } catch (_) {} }
+    if (!rxSound.clips.size) await Promise.race([rxSoundLoad(), new Promise(r => setTimeout(r, 900))]);
+    if (lead) wait = lead();
+    quiet();
+    const t0 = ctx.currentTime + (lead ? wait : 0.02);
+    steps.forEach(x => {
+      if (!rxSound.clips.size) { playModeledGrandFallback(x.midis, wait + x.at, x.hold, x.vel); return; }
+      voicePianoNotes(x.midis, x.vel).forEach(v => rxSoundNote(ctx, v.midi, t0 + x.at + v.rollSec, x.hold, v.vel));
+    });
   }
 
   function playModeledGrandFallback(midis, delaySec = 0, holdSec = 1.25, baseVel = 0.72) {
@@ -8450,110 +8422,27 @@
 
   async function playReferencePitches(midis, suppressMic = true, holdSec = 1.45, baseVel = 0.74) {
     if (!midis || midis.length === 0) return;
-    if (suppressMic && micActive) {
-      ignoreMicUntilTs = Math.max(ignoreMicUntilTs, performance.now() + Math.round(holdSec * 1000) + 550);
-      voteFrames = 0;
-      chordVoteFrames = 0;
-    }
-    initSplendidGrandPiano();
-    initSalamanderGrandSampler();
-    if (splendidPianoReady && splendidPiano && audioCtx) {
-      try {
-        if (audioCtx.state === "suspended") await audioCtx.resume();
-        const nowC = audioCtx.currentTime;
-        const voiced = voicePianoNotes(midis, baseVel);
-        voiced.forEach(({ midi, vel, rollSec }) => {
-          splendidPiano.start({
-            note: midi,
-            velocity: Math.max(24, Math.min(122, Math.round(vel * 124))),
-            time: nowC + rollSec,
-            duration: holdSec
-          });
-        });
-        return;
-      } catch (_) {}
-    }
-    if (salamanderReady && salamanderSampler && window.Tone) {
-      try {
-        if (window.Tone.context.state !== "running") {
-          await window.Tone.start();
-        }
-        const nowT = window.Tone.now();
-        const voiced = voicePianoNotes(midis, baseVel);
-        if (pianoFeltFilter) {
-          pianoFeltFilter.frequency.setValueAtTime(2400 + baseVel * 2100, nowT);
-        }
-        voiced.forEach(({ noteName, vel, rollSec }) => {
-          salamanderSampler.triggerAttackRelease(noteName, holdSec, nowT + rollSec, vel);
-        });
-        return;
-      } catch (_) {}
-    }
-    playModeledGrandFallback(midis, 0, holdSec, baseVel);
+    await rxSoundPlay([{ midis, at: 0, hold: holdSec, vel: baseVel }], suppressMic);
   }
 
   async function hearCurrentPrompt() {
     if (!currentCols || currentCols.length === 0) return;
-    initSplendidGrandPiano();
-    initSalamanderGrandSampler();
-
     if (currentCols.length > 1) {
-      const schedule = [];
-      let cursorSec = 0;
-      const totalCols = currentCols.length;
-      currentCols.forEach((c, idx) => {
-        const stepSec = rxStepSec(c);
-        if (c.rxRest && !c.rxGiven) { cursorSec += stepSec; return; }
-        const arch = totalCols > 2 ? Math.sin((idx / Math.max(1, totalCols - 1)) * Math.PI) : 0.5;
-        const phraseVel = 0.64 + arch * 0.14;
-        schedule.push({ col: c, atSec: cursorSec, holdSec: Math.max(0.36, (stepSec + rxTieHold(currentCols, idx)) * 1.32), vel: phraseVel });
-        cursorSec += stepSec;
+      const steps = [], n = currentCols.length; let at = 0;
+      // a rhythm is played with the beat that is clicking: at its speed, from the first beat of a bar
+      const inTime = rxPlaying === "lesson" && rxMemRhythm, stretch = inTime ? 100 / (PULSE_PRESETS[pulsePresetIdx].bpm || 66) : 1;
+      currentCols.forEach((c, i) => {
+        const step = rxStepSec(c) * stretch;
+        if (c.rxRest && !c.rxGiven) { at += step; return; }
+        const arch = n > 2 ? Math.sin((i / Math.max(1, n - 1)) * Math.PI) : 0.5;
+        steps.push({ midis: c.notes.map(x => x.midi), at, hold: inTime ? Math.max(0.09, Math.min(1.6, step * 0.86)) : Math.max(0.36, (step + rxTieHold(currentCols, i)) * 1.32), vel: 0.64 + arch * 0.14 });
+        at += step;
       });
-      const totalDurMs = Math.round(cursorSec * 1000) + 1500;
-      if (micActive) {
-        ignoreMicUntilTs = performance.now() + totalDurMs;
-        voteFrames = 0;
-        chordVoteFrames = 0;
-      }
-      if (splendidPianoReady && splendidPiano && audioCtx) {
-        try {
-          if (audioCtx.state === "suspended") await audioCtx.resume();
-          const nowC = audioCtx.currentTime;
-          schedule.forEach(({ col, atSec, holdSec, vel }) => {
-            const voiced = voicePianoNotes(col.notes.map(n => n.midi), vel);
-            voiced.forEach(({ midi, vel: nVel, rollSec }) => {
-              splendidPiano.start({
-                note: midi,
-                velocity: Math.max(24, Math.min(122, Math.round(nVel * 124))),
-                time: nowC + atSec + rollSec,
-                duration: holdSec
-              });
-            });
-          });
-          return;
-        } catch (_) {}
-      }
-      if (salamanderReady && salamanderSampler && window.Tone) {
-        try {
-          if (window.Tone.context.state !== "running") await window.Tone.start();
-          const nowT = window.Tone.now();
-          schedule.forEach(({ col, atSec, holdSec, vel }) => {
-            const voiced = voicePianoNotes(col.notes.map(n => n.midi), vel);
-            voiced.forEach(({ noteName, vel: nVel, rollSec }) => {
-              salamanderSampler.triggerAttackRelease(noteName, holdSec, nowT + atSec + rollSec, nVel);
-            });
-          });
-          return;
-        } catch (_) {}
-      }
-      schedule.forEach(({ col, atSec, holdSec, vel }) => {
-        playModeledGrandFallback(col.notes.map(n => n.midi), atSec, holdSec, vel);
-      });
+      if (steps.length) await rxSoundPlay(steps, true, inTime ? rxNextBar : null);
       return;
     }
-
     const col = currentCols[activeColIdx] || currentCols[0];
-    await playReferencePitches(col.notes.map(n => n.midi), true, 1.55, 0.74);
+    await playReferencePitches(col.notes.map(x => x.midi), true, 1.55, 0.74);
   }
 
   async function startRoomCalibration() {
@@ -8684,7 +8573,7 @@
     const bits = Math.round(Math.log2(N));
     const sp = { N, re: new Float64Array(N), im: new Float64Array(N), hann: new Float32Array(N), rev: new Uint32Array(N),
       db: new Float32Array(N / 2), prev: new Float32Array(N / 2), pre: new Float32Array(N / 2), noise: null,
-      ring: [0, 1, 2, 3].map(() => new Float32Array(N / 2).fill(-140)), ringPos: 0 };
+      ring: Array.from({ length: 10 }, () => new Float32Array(N / 2).fill(-140)), ringPos: 0 };
     for (let i = 0; i < N; i++) {
       sp.hann[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1));
       let r = 0; for (let b = 0; b < bits; b++) r |= ((i >> b) & 1) << (bits - 1 - b);
@@ -8843,6 +8732,60 @@
     return { midi: m, ev };
   }
 
+  /* Which key explains what is sounding? Every clear, new peak is a vote. The right key accounts for the loud peaks and has the
+     overtones it should have. The key an octave down leaves its odd overtones over; the key an octave up is missing them; a
+     neighbour in the bass leaves nearly everything over. */
+  function rxmPeaks(sr, low, top, again) {
+    const sp = rxmSpecB, db = sp.db, bin = sr / sp.N, lo = Math.max(3, Math.floor(low / bin)), hi = Math.min(db.length - 3, Math.ceil(top / bin)), out = []; let max = -200;
+    for (let k = lo; k <= hi; k++) {
+      if (!(db[k] > db[k - 1] && db[k] >= db[k + 1])) continue;
+      const room = sp.noise ? 10 * Math.log10(sp.noise[k] + 1e-14) + 4 : -140; if (db[k] - room < 8 || (!again && db[k] - sp.pre[k] < 7)) continue;   // again: the same key struck twice, so its peaks were there already
+      const den = db[k - 1] - 2 * db[k] + db[k + 1]; out.push({ f: (k + (den < 0 ? 0.5 * (db[k - 1] - db[k + 1]) / den : 0)) * bin, db: db[k] }); max = Math.max(max, db[k]);
+    }
+    return out.filter(q => q.db > max - 40).map(q => Object.assign(q, { w: q.db - max + 40 }));
+  }
+  function rxmFit(peaks, midi, sr, top) {
+    const f0 = rxmPartialHz(midi, 1), near = 0.6 * sr / rxmSpecB.N; let got = 0, all = 0, has = 0, want = 0; const seen = new Set();
+    peaks.forEach(q => { all += q.w; let k = Math.max(1, Math.round(q.f / f0)); if (k > 3 && Math.abs(rxmPartialHz(midi, k - 1) - q.f) < Math.abs(rxmPartialHz(midi, k) - q.f)) k--;
+      if (Math.abs(rxmPartialHz(midi, k) - q.f) <= Math.min(0.24 * f0, near + q.f * (0.012 + 0.0012 * Math.min(k, 12)))) { got += q.w; seen.add(k); } });
+    for (let k = 1; k <= 8; k++) { const f = rxmPartialHz(midi, k); if (f > top) break; const u = (f < 100 ? 0.15 : f < 190 ? 0.5 : 1) * (k <= 4 ? 1 : 0.5); want += u; if (seen.has(k)) has += u; }
+    return { got: all ? got / all : 0, has: want ? has / want : 0 };
+  }
+  /* Before a single asked-for note counts, it has to explain the sound better than the keys whose overtones it shares: the same
+     letter one octave and two either side, and the twelfth either side. 1: it does. 0: not settled yet. Any other number: that
+     key was played instead. A higher key leaves out the note's odd overtones; a lower one puts new ones between them; so each has
+     its own margin. The longer the note has sounded the finer the spectrum, so a clear case passes at once and a close one waits.
+     (Margins measured on six recorded pianos, every note of the course, soft and loud, through full and thin microphones.) */
+  const RXM_KIN = [12, -12, 19, -19, 24, -24];
+  const RXM_OCT = [   // from this key up: the least it must explain, then its margin over each of those, within 125, 150, 215, 300 ms and after
+    [72, [0, 0, 0, 0, 0], [[0.08, 0.06, 0.06, 0.08, 0.08], [-0.155, -0.155, -0.155, -0.155, -0.155], [0.065, 0.06, 0.07, 0.08, 0.08], [-0.12, -0.14, -0.18, -0.18, -0.18], [0.09, 0.07, 0.06, 0.08, 0.08], [-0.14, -0.16, -0.18, -0.20, -0.20]]],
+    [60, [0.16, 0.17, 0.19, 0.35, 0.35], [[0.10, 0.08, 0.10, 0.15, 0.12], [-0.09, -0.14, -0.155, -0.155, -0.155], [0.11, 0.10, 0.11, 0.15, 0.15], [0.04, -0.04, -0.04, -0.04, -0.04], [0.11, 0.12, 0.13, 0.15, 0.15], [0.03, 0.02, -0.01, 0.01, 0.01]]],
+    [48, [0.30, 0.32, 0.35, 0.45, 0.45], [[0.17, 0.15, 0.12, 0.15, 0.12], [0, -0.02, 0, 0.02, 0.02], [0.18, 0.18, 0.18, 0.20, 0.20], [0.06, 0.03, 0.06, 0.09, 0.09], [0.25, 0.22, 0.20, 0.20, 0.20], [0, 0, 0.02, 0.04, 0.04]]],
+    [0, [0.34, 0.38, 0.44, 0.50, 0.50], [[0.16, 0.16, 0.14, 0.12, 0.08], [0.03, 0.03, 0.08, 0.12, 0.03], [0.20, 0.24, 0.20, 0.20, 0.16], [0, 0, 0.07, 0.09, 0.07], [0.22, 0.23, 0.28, 0.28, 0.22], [-9, -9, -9, -9, -9]]]
+  ];
+  function rxmJudge(t, now, anyOctave, again) {
+    // from the C above middle C up, the knock of the key is as loud as the string, so what lies well below the note is left out
+    const sr = audioCtx.sampleRate, since = now - rxmOnsetTs, f0 = rxmPartialHz(t, 1), top = Math.min(4200, 10.5 * f0), peaks = rxmPeaks(sr, t >= 72 ? 0.42 * f0 : 50, top, again);
+    if (peaks.length < (t >= 72 ? 1 : 2)) return 1;      // too little to weigh: the pitch check stands
+    const fit = (m) => { const q = rxmFit(peaks, m, sr, top); return q.got * (0.35 + 0.65 * q.has); };
+    const own = fit(t);
+    if (anyOctave) { rxmJudged = { t, own, kin: [], since }; return Math.max(own, fit(t + 12), fit(t - 12)) >= (t < 72 ? 0.3 : 0.06) || since > 300 ? 1 : 0; }
+    const kin = RXM_KIN.map(d => fit(t + d)), k = since < 125 ? 0 : since < 150 ? 1 : since < 215 ? 2 : since < 300 ? 3 : 4, [, least, over] = RXM_OCT.find(r => t >= r[0]);
+    rxmJudged = { t, own, kin, since };
+    if (own >= least[k] && kin.every((x, i) => own - x >= over[i][k])) return 1;
+    if (k < 3 || (t >= 72 && k > 3)) return 0;
+    const best = kin.indexOf(Math.max(...kin));
+    return kin[best] >= 0.4 && own - kin[best] < (t >= 72 ? -0.25 : -0.12) ? t + RXM_KIN[best] : 0;
+  }
+  let rxmJudged = null, rxmPend = null;
+  /* The top notes die away within a tenth of a second, sooner than the octave check can be sure of them. A note that has passed
+     everything else waits here, and the check goes on weighing the sound it left for a third of a second after the attack. */
+  function rxmPending(now) {
+    const p = rxmPend; if (!p) return null;
+    if (p.on !== rxmOnsetTs || !rxmArmed || rxmUsed || now - rxmOnsetTs > 330 || !rxmTargetMidis().includes(p.t)) { rxmPend = null; return null; }
+    const v = rxmJudge(p.t, now, p.any, p.again); if (!v) return null;
+    rxmPend = null; return v === 1 ? p.t : v;
+  }
   // Is this key's own pitch sounding, and new? Below about 170 Hz a small microphone may miss it, so there its octave will do.
   function rxmSounds(midi, sampleRate, riseNeed) {
     const f0 = rxmPartialHz(midi, 1);
@@ -8855,6 +8798,18 @@
   // how loud the key's own pitch is (or its octave, where the pitch itself is too low for a small microphone)
   function rxmLoudness(midi, sampleRate) {
     return Math.max(...(rxmPartialHz(midi, 1) < 170 ? [1, 2] : [1]).map(k => { const hz = rxmPartialHz(midi, k); return rxmPartial(hz < 1200 ? rxmSpecB : rxmSpecA, hz, sampleRate).db; }));
+  }
+  // Is it really the key beside this one? A loud F sharp leaves a faint trace at F, enough to pass for a D minor's third. If the
+  // key a semitone away has a clear peak of its own that is much the louder, it is that one, unless another asked-for key explains it.
+  function rxmBeside(midi, asked, sampleRate) {
+    const k = rxmPartialHz(midi, 1) < 170 ? 2 : 1, look = (m) => { const hz = rxmPartialHz(m, k), sp = hz < 1200 ? rxmSpecB : rxmSpecA; return [rxmPartial(sp, hz, sampleRate), sp, hz]; };
+    const own = look(midi)[0].db;
+    return [midi - 1, midi + 1].some(m => {
+      if (asked.includes(m)) return false;
+      const [q, sp, hz] = look(m);
+      if (q.edge || q.snr < 12 || q.rise < 6 || q.db < own + 9 || !rxmTruePeak(sp, hz, sampleRate)) return false;
+      return !asked.some(o => { if (o === midi) return false; for (let j = 1; j <= 8; j++) if (Math.abs(1200 * Math.log2(hz / rxmPartialHz(o, j))) < 45) return true; return false; });
+    });
   }
   // The keys sounding now, lowest first: every clear new peak that isn't an overtone of a lower one.
   function rxmTones(sampleRate) {
@@ -8920,7 +8875,7 @@
     const loud = midis.map(t => rxmLoudness(t, sr)), loudest = Math.max(...loud);
     for (const t of midis) {
       const ev = rxmEvidence(t, sr);
-      let own = 0, ownTotal = 0, ownFund = false;
+      let own = 0, ownTotal = 0, ownFund = false, odd = 0;
       for (let k = 1; k <= 6; k++) {
         const hz = rxmPartialHz(t, k);
         const shared = others(t).some(o => { for (let j = 1; j <= 10; j++) { const h = rxmPartialHz(o, j); if (Math.abs(1200 * Math.log2(hz / h)) < 35) return true; } return false; });
@@ -8932,14 +8887,16 @@
         if (q.edge || !rxmTruePeak(psp, hz, sr)) continue;
         if (q && q.snr >= 8 && q.rise >= riseNeed) own++;
         if (k === 1 && q && q.snr >= 18 && q.rise >= fundRise) ownFund = true;
+        if (k % 2 && q && q.snr >= 18 && q.rise >= Math.max(8, riseNeed) && q.db > loudest - 30) odd++;
         if (q) ownBest[midis.indexOf(t)] = Math.max(ownBest[midis.indexOf(t)] || 0, Math.min(30, q.snr));
       }
       const q1 = ev.p[1], q2 = ev.p[2];
       // a phone mic can lose a tone's upper harmonics; a strong, new fundamental of its own is enough then
       // struck again while ringing, a tone with few partials of its own (a low tone, an octave below another) may show just one rising
       let present = ownTotal >= 2 ? (own >= 2 || ownFund || (restrike && ownTotal <= 3 && own >= 1)) : ownTotal === 1 ? own >= 1 : (!!q1 && q1.snr >= 10 && q1.rise >= riseNeed) || (!!q2 && q2.snr >= 12 && q2.rise >= riseNeed + 2);
-      // overtones alone can come from the other keys: G's from C, a high E's from a low C. The key itself has to sound.
-      if (present && (!rxmSounds(t, sr, riseNeed) || loud[midis.indexOf(t)] < loudest - 24)) present = false;
+      // overtones alone can come from the other keys: G's from C, a high E's from a low C. The key itself has to sound: its own pitch,
+      // or, where the room swallows that, two of the odd overtones that no other asked-for key shares
+      if (present && (odd < 2 && (!rxmSounds(t, sr, riseNeed) || loud[midis.indexOf(t)] < loudest - 24) || rxmBeside(t, midis, sr))) present = false;
       status.push({ midi: t, present });
     }
     // Crowded: many peaks between the chord's harmonics, about as strong as the chord's own. That is a voice or a TV.
@@ -8967,14 +8924,19 @@
   // The same note in both hands. The lower key's odd overtones belong to it alone, so a missing left hand always shows.
   // The upper key hides inside the lower one's even overtones, so it only has to be strong enough to be there.
   // Only what is new with this attack counts: the last step of the scale may still be ringing.
-  function rxmOctaveCheck(now, lo, hi) {
+  function rxmOctaveCheck(now, lo, hi, moved) {
     const none = { both: false, onlyHigh: false, onlyLow: false, low: false, high: false }, since = now - rxmOnsetTs, sr = audioCtx.sampleRate;
     if (since < 90 || since > 700) return none;
     const at = (m, k) => { const hz = rxmPartialHz(m, k), sp = hz < 1200 ? rxmSpecB : rxmSpecA, q = rxmPartial(sp, hz, sr); return { db: q.db, on: !q.edge && q.snr >= 8 && q.rise >= 4 && rxmTruePeak(sp, hz, sr) }; };
     const l1 = at(lo, 1), l3 = at(lo, 3), l5 = at(lo, 5), h1 = at(hi, 1), top = Math.max(l1.db, l3.db, h1.db), by = (x, d) => x.on && x.db > top - d;
-    const low = by(l1, 12) || (by(l3, 26) && (by(l1, 26) || by(l5, 30))), high = by(h1, 18);
-    // a different key in either hand: leave it to be told as a wrong answer
-    if (rxmTones(sr).some(x => x.string && x.db > top - 16 && x.midi > lo - 12 && x.midi < hi + 12 && ![0, 12, 19, 24, 28, 31, 34, 36].includes(x.midi - lo) && ![7, 16].includes(x.midi - lo))) return none;
+    const low = by(l1, 12) || (by(l3, 26) && (by(l1, 26) || by(l5, 30))), high = by(h1, moved ? 18 : 25);
+    // a different key in either hand: leave it to be told as a wrong answer. First the keys right beside the ones asked for, which
+    // show before anything else does; then any other
+    const beside = (m, own) => [-2, -1, 1, 2].some(d => { const hz = rxmPartialHz(m + d, 1), sp = hz < 1200 ? rxmSpecB : rxmSpecA, q = rxmPartial(sp, hz, sr); return !q.edge && q.snr >= 12 && q.rise >= 8 && q.db > own - 8 && q.db > top - 24 && rxmTruePeak(sp, hz, sr); });
+    if (beside(hi, h1.db) || beside(lo, l1.db)) return { ...none, foreign: true };
+    // (where the right hand is faint, anything as loud as it is)
+    const least = high && h1.db <= top - 18 ? h1.db - 2 : top - 16;
+    if (rxmTones(sr).some(x => x.string && x.db > least && x.midi > lo - 12 && x.midi < hi + 12 && ![0, 12, 19, 24, 28, 31, 34, 36].includes(x.midi - lo) && ![7, 16].includes(x.midi - lo))) return { ...none, foreign: true };
     if (low && high) return { both: true, onlyHigh: false, onlyLow: false, low, high };
     if (since < 200) return { ...none, low, high };
     return { both: false, onlyHigh: high && !low, onlyLow: low && !high, low, high };
@@ -9053,17 +9015,23 @@
     // two strikes can't be much closer than the shortest note of the bar
     const bpm = PULSE_PRESETS[pulsePresetIdx].bpm || 66, short = Math.min(...rxCurRhythm.pattern.map(d => RX_BEATS[d] || 1));
     const apart = Math.max(95, Math.min(300, 0.55 * short * 60000 / bpm));
-    const quiet = Math.min(...env);
-    rxmBeat.floor = rxmBeat.floor ? (quiet < rxmBeat.floor ? rxmBeat.floor * 0.8 + quiet * 0.2 : Math.min(0.02, rxmBeat.floor * 1.004)) : quiet;
-    const need = Math.max(0.0007, rxmBeat.floor * 3.5);
+    // perfect silence is a gap in the audio, never a room: it must not lower the bar, or the room's own noise after it looks like a key
+    const real = env.filter(v => v > 1e-7), quiet = real.length ? Math.min(...real) : 0;
+    if (quiet) rxmBeat.floor = rxmBeat.floor ? (quiet < rxmBeat.floor ? rxmBeat.floor * 0.8 + quiet * 0.2 : Math.min(0.02, rxmBeat.floor * 1.004)) : quiet;
+    const need = Math.max(0.0007, rxmBeat.floor * 3.5), full = rxmBeat.peak || 0;
     for (let j = 12; j < steps - 13; j++) {
       const ts = now - (steps - j) * 4;
       if (ts - rxmBeat.last < apart) continue;
       const low = Array.from(env.subarray(j - 12, j)).sort((p, q) => p - q)[4];   // a gap shorter than a finger can make is a hiccup in the audio, not a lift
       const high = Math.min(env[j + 2], env[j + 3], env[j + 4]), peak = Math.max(env[j + 2], env[j + 3], env[j + 4], env[j + 5]);
       // a string goes on sounding; the metronome's click, a tap or a cough is gone within a twentieth of a second
-      const held = Math.min(env[j + 10], env[j + 11], env[j + 12]) >= Math.max(0.45 * peak, 1.3 * low);
-      if (held && high >= need && high >= Math.max(low, rxmBeat.floor) * 1.55 && env[j + 1] > env[j - 1] * 1.12) { rxmBeat.last = ts; return ts; }
+      const on = Math.min(env[j + 10], env[j + 11], env[j + 12]), under = Math.max(low, rxmBeat.floor), before = Math.max(env[j - 1], env[j - 2], env[j - 3], env[j - 4]);
+      // a strike comes all at once; two strings beating against each other swell over a tenth of a second
+      // (nor is a strike a whisper beside the ones before it, least of all while the last of them still rings)
+      if (high < need || high < full * (ts - rxmBeat.last < 1600 ? 0.18 : 0.04) || env[j + 1] <= env[j - 1] * 1.12 || high < 1.3 * before) continue;
+      // the same key struck again while it still rings adds less, but the jump is sharper than anything a ringing string does
+      const again = high >= under * 1.25 && high >= 1.45 * before && on >= Math.max(0.42 * peak, 1.15 * low);
+      if (again || (high >= under * 1.55 && on >= Math.max(0.45 * peak, 1.3 * low))) { rxmBeat.last = ts; rxmBeat.peak = Math.max(high, (rxmBeat.peak || 0) * 0.8); return ts; }
     }
     return 0;
   }
@@ -9093,7 +9061,13 @@
     const { keys } = rxmSift(new Set([...y.tally].filter(([, c]) => c >= 0.7 * y.n).map(([m]) => m)), true);
     if (keys.length !== 1) return null;
     const c = y.pitch.get(keys[0]), spread = Math.max(...c) - Math.min(...c), hz = rxmPartialHz(keys[0], 1);
-    return spread <= Math.max(14, 2600 / hz) && Math.abs(c.reduce((p, q) => p + q, 0) / c.length) <= 38 ? keys[0] : null;
+    if (spread > Math.max(14, 2600 / hz) || Math.abs(c.reduce((p, q) => p + q, 0) / c.length) > 38) return null;
+    // a small microphone hears a low string from its octave up, so a low key is named by whichever octave explains it better
+    if (keys[0] < 57) {
+      const low = keys[0] - 12, top = Math.min(2600, 10.5 * rxmPartialHz(low, 1)), peaks = rxmPeaks(sr, 50, top, false), fit = (m) => { const q = rxmFit(peaks, m, sr, top); return q.got * (0.35 + 0.65 * q.has); };
+      if (peaks.length > 2 && fit(low) - fit(keys[0]) > 0.15) return low;
+    }
+    return keys[0];
   }
   // Is a key sounding below the chord that was asked for? Then the asked notes may only be its overtones: the same chord
   // an octave down, or in another position. Known once the hammer noise is over.
@@ -9101,6 +9075,33 @@
     const y = rxmTry; if (!y || y.col !== col || y.last !== rxmOnsetTs || y.n < 1) return null;
     const lo = Math.min(...col.notes.map(n => n.midi));
     return [...y.top].some(([m, c]) => m < lo && lo - m <= 14 && c >= (col.rxBass ? 0.35 : 0.6) * y.n);
+  }
+  /* A scale played smoothly and quickly: each key goes down while the last one still rings, so the level hardly moves and the usual
+     attack is never seen. So the step being waited for is watched for itself: its own overtones, the ones the last key doesn't
+     share, climbing well clear of where they were an eighth of a second ago. */
+  let rxmStepSeen = 0, rxmLostTs = -1e9, rxmCarry = null;
+  /* In a scale, the next step heard clearly right after an attack that was never settled means the step before it was that attack.
+     Both count. (A key that was really left out brings no attack of its own, so it is still caught.) */
+  function rxmSkipped(now, heard) {
+    const col = currentCols[activeColIdx], next = currentCols[activeColIdx + 1];
+    if (currentCols.length < 3 || !col || !next || col.rxRest || col.notes.length !== 1 || next.notes.length !== 1 || col.notes[0].solved || heard === col.notes[0].midi || heard !== next.notes[0].midi) return false;
+    if (rxmLostTs < lastSolvedTs - 60 || now - rxmLostTs > 900) return false;
+    rxmLostTs = -1e9; rxmCarry = { midi: heard, until: now + 600 };
+    handleDetectedPitch(col.notes[0].midi, "mic");
+    return true;
+  }
+  function rxmStepIn(now, rms, gate, sr) {
+    const col = currentCols && currentCols[activeColIdx], left = col && col.notes ? col.notes.filter(n => !n.solved).map(n => n.midi) : [];
+    if (!left.length || currentCols.length < 3 || activeColIdx < 1 || col.rxRest || rms < gate || !(rxmUsed || !rxmArmed) || now - rxmOnsetTs < 130) { rxmStepSeen = 0; return 0; }
+    const t = Math.min(...left), last = (currentCols[activeColIdx - 1].notes || []).map(n => n.midi); if (last.includes(t)) { rxmStepSeen = 0; return 0; }   // the same key again needs a real attack
+    const back = Math.max(2, Math.min(rxmSpecA.ring.length - 1, Math.round(130 / rxmFrameMs))); let own = 0, first = false;
+    for (let k = 1; k <= 5; k++) {
+      const hz = rxmPartialHz(t, k); if (last.some(o => { for (let j = 1; j <= 10; j++) if (Math.abs(1200 * Math.log2(hz / rxmPartialHz(o, j))) < 70) return true; return false; })) continue;
+      const sp = hz < 260 ? rxmSpecB : rxmSpecA, q = rxmPartial(sp, hz, sr), old = rxmPast(sp, back), b = Math.round(hz * sp.N / sr);
+      if (!q.edge && q.snr >= 12 && q.db - Math.max(old[b - 1], old[b], old[b + 1]) >= 12 && rxmTruePeak(sp, hz, sr)) { own++; if (k === 1) first = true; }
+    }
+    rxmStepSeen = own >= 3 || (own >= 2 && (first || t < 50)) ? rxmStepSeen + 1 : 0;
+    return rxmStepSeen >= 2 ? back : 0;
   }
   function rxmTargetMidis() {
     const col = currentCols && currentCols[activeColIdx];
@@ -9147,12 +9148,19 @@
       && share >= 0.25 && rms >= prev * 0.9 && (rxmShareHist.length < 2 || rxmShareHist[rxmShareHist.length - 2] < share);
     const isAttack = levelAttack || legatoAttack;
     if (isAttack) {
+      // a quick scale can bring the next key before the last attack was settled: remember that a key was struck there
+      if (rxmArmed && !rxmUsed && now - rxmOnsetTs > 90) rxmLostTs = rxmOnsetTs;
       rxmArmed = true; rxmUsed = false; rxmUsedMidis = new Set(); rxmPitchHist = [];
       rxmOnsetTs = now; rxmOnsetPeak = rms; rxmPeakTs = now; rxmAttackLevels = [];
       rxmPreRms = Math.max(1e-6, recentMin); rxmLevelOnset = levelAttack;
       rxmSnapshotPre(rxmBack(100));
-    } else if (rxmArmed && now - rxmOnsetTs > 750) {
-      rxmArmed = false;
+    } else {
+      const back = rxmStepIn(now, rms, gate, sr);
+      if (back) {
+        rxmArmed = true; rxmUsed = false; rxmUsedMidis = new Set(); rxmPitchHist = []; rxmStepSeen = 0;
+        rxmOnsetTs = now - 50; rxmOnsetPeak = rms; rxmPeakTs = now - 50; rxmAttackLevels = [[now - 50, rms]]; rxmEarlyRms = rms;
+        rxmPreRms = Math.max(1e-6, rms); rxmLevelOnset = false; rxmSnapshotPre(back);
+      } else if (rxmArmed && now - rxmOnsetTs > 750) rxmArmed = false;
     }
     if (rxmArmed && rms > rxmOnsetPeak) rxmOnsetPeak = rms;
     // when the sound first came close to its loudest; judged by time, so a phone drawing fewer frames still reads it right
@@ -9191,8 +9199,9 @@
         let own = 0;
         if (d === -12) {
           // heard an octave low: the lower note's odd harmonics would have to be there
-          const cev = entry.ev;
-          const c = (k) => !!(cev.p[k] && cev.p[k].snr >= 10 && cev.p[k].rise >= 8);
+          // (the knock of the key and the last note fill in a little of everything, so an odd one far below the even ones is only that)
+          const cev = entry.ev, much = cev.p[2] ? Math.max(cev.p[2].db, cev.p[4] ? cev.p[4].db : -200) - 14 : -999;
+          const c = (k) => !!(cev.p[k] && cev.p[k].snr >= 10 && cev.p[k].rise >= 8 && cev.p[k].db > much);
           if (!c(1) && !c(3) && has(1, 8) && has(2, 8)) own = 9;
         } else {
           const ratio = d === 12 ? 2 : d === 19 ? 3 : 4;
@@ -9237,10 +9246,11 @@
     const sn = (k) => (ev.p[k] ? ev.p[k].snr : 0);
     const strongest = Math.max(sn(1), sn(2), sn(3));
     if (ev.count < needCount || strongest < 12 || (sn(1) < 8 && sn(2) < 8)) return { rms, gate, meterOn, armed: true, entry, why: 'harmonics' };
-    // a whistle or a beep is one pure tone; a piano string always has overtones that start with it
+    // a whistle or a beep is one pure tone; a piano string always has overtones that start with it, though on a small upright
+    // those of the top notes are very faint
     if (f0 <= 1400) {
       const snrs = ev.p.slice(1).map(q => (q ? q.snr : 0)).sort((a, b) => b - a);
-      if (snrs[0] - (snrs[1] || 0) > 30) return { rms, gate, meterOn, armed: true, entry, why: 'pure-tone' };
+      if (snrs[0] - (snrs[1] || 0) > (high ? 46 : 30)) return { rms, gate, meterOn, armed: true, entry, why: 'pure-tone' };
     }
     // the note's own harmonics must be new with this attack (a re-struck string only gets louder, so it needs less)
     const restrike = entry.midi === rxmLastAccMidi && now - rxmLastAccTs < 4000;
@@ -9254,7 +9264,7 @@
     if (rxmPeakTs - rxmOnsetTs > 100 + 1.5 * rxmFrameMs) return { rms, gate, meterOn, armed: true, entry, why: 'swell' };
     if (ev.rise < (high ? 18 : 30) && rxmEarlyRms < rxmOnsetPeak * 0.4) return { rms, gate, meterOn, armed: true, entry, why: 'slow-attack' };
     if (now - rxmOnsetTs > 400) return { rms, gate, meterOn, armed: true, entry, why: 'late' };
-    if (rms < rxmOnsetPeak * (high ? 0.1 : 0.22) || rms < gate * 0.6) return { rms, gate, meterOn, armed: true, entry, why: 'died' };
+    if (rms < rxmOnsetPeak * (high ? 0.04 : 0.22) || rms < gate * 0.6) return { rms, gate, meterOn, armed: true, entry, why: 'died' };
     if (now - rxmOnsetTs < 60) return { rms, gate, meterOn, armed: true, entry };
 
     // A wrong note is called only when it is clear: not a harmonic of the asked-for note, and the asked-for
@@ -9276,6 +9286,12 @@
     const multi = !!(col && col.notes && col.notes.length > 1);
     if (multi) return { rms, gate, meterOn, armed: true, entry, why: 'chord' };
     if (rxmUsedMidis.has(entry.midi)) return { rms, gate, meterOn, armed: true, entry };
+    // the same letter an octave off, or a neighbour in the bass, can pass everything above
+    if (isTarget && targets.length === 1) {
+      const v = rxmJudge(targets[0], now, !!(askCol && askCol.rxAnyOctave), restrike);
+      if (!v) { rxmPend = { t: targets[0], on: rxmOnsetTs, any: !!(askCol && askCol.rxAnyOctave), again: restrike }; return { rms, gate, meterOn, armed: true, entry, why: 'octave?' }; }
+      if (v !== 1) entry = Object.assign({}, entry, { midi: v });
+    }
 
     rxmUsedMidis.add(entry.midi);
     rxmLastAccMidi = entry.midi; rxmLastAccTs = now;
@@ -9324,14 +9340,11 @@
     }
   }
   // A context made before the mic opened can run at a different rate from the mic (iPhones switch rates when
-  // recording starts). Rebuild it so the listener and the mic agree; the piano sound reloads into the new one.
+  // recording starts). Rebuild it so the listener and the mic agree. The piano's clips belong to no context, so they carry over.
   function rxmRebuildAudioContext() {
     try { if (audioCtx && audioCtx.close) audioCtx.close(); } catch (_) {}
     audioCtx = null;
-    const hadPiano = splendidPianoReady || splendidPianoLoading;
-    splendidPiano = null; splendidPianoReady = false; splendidPianoLoading = false;
     ensureAudioContext();
-    if (hadPiano) { try { initSplendidGrandPiano(); } catch (_) {} }
   }
   async function rxmCheckMicTrack(stream) {
     const info = { at: Date.now() };
@@ -9409,6 +9422,7 @@
 
     const meterPct = Math.min(100, Math.round(Math.pow(Math.min(1, rms2048 * 16), 0.58) * 100));
     document.getElementById("micLevelBar").style.width = `${meterPct}%`;
+    document.getElementById("felt").style.transform = `scaleX(${(meterPct / 100).toFixed(3)})`;
 
     // Tune Out Room: 75 quiet frames set the noise floor directly
     if (isCalibratingRoom && micFreqDbBuf) {
@@ -9482,7 +9496,16 @@
       const allColMidis = activeCol.notes.map(n => n.midi).sort((a, b) => a - b);
       const isOctavePair = allColMidis.length === 2 && (allColMidis[1] - allColMidis[0] === 12 || allColMidis[1] - allColMidis[0] === 24);
       if (isOctavePair && unsolvedNotes.length) {
-        const octRes = rxmOctaveCheck(now, allColMidis[0], allColMidis[1]);
+        let octRes = rxmOctaveCheck(now, allColMidis[0], allColMidis[1]);
+        // in a scale it is the keys and the hands that count: either hand may be an octave from where it is written, as long
+        // as they are one or two octaves apart. (An octave up for both is left out: the right hand alone would pass for it.)
+        if (!octRes.both && !octRes.foreign && activeCol.clef === "both" && (activeCol.rxHands || getEffectiveSubmode() === "scales") && unsolvedNotes.length === 2) {
+          const [lo, hi] = allColMidis;
+          for (const [a, b] of [[12, 0], [0, -12], [-12, 0], [0, 12], [-12, -12]]) {
+            const gap = hi + b - lo - a; if ((gap !== 12 && gap !== 24) || lo + a < 36) continue;
+            const alt = rxmOctaveCheck(now, lo + a, hi + b, true); if (alt.both) { octRes = alt; break; }
+          }
+        }
         // one hand already heard: only the other is waited for
         if (unsolvedNotes.length === 1 && (unsolvedNotes[0].midi === allColMidis[0] ? octRes.low : octRes.high)) octRes.both = true;
         if (octRes.both) {
@@ -9499,7 +9522,12 @@
           if (partialHighFrames >= rxmFramesFor(100, 3)) { partialHighFrames = 0; rxmUsed = true; handlePartialOctaveHandFromMic(activeCol.notes.find(n => n.midi === allColMidis[1]), "Left Hand octave"); }
         } else if (octRes.onlyLow) {
           chordVoteFrames = 0; partialLowFrames++;
-          if (partialLowFrames >= rxmFramesFor(100, 3)) { partialLowFrames = 0; rxmUsed = true; handlePartialOctaveHandFromMic(activeCol.notes.find(n => n.midi === allColMidis[0]), "Right Hand octave"); }
+          if (partialLowFrames >= rxmFramesFor(100, 3)) {
+            partialLowFrames = 0; rxmUsed = true; const low = activeCol.notes.find(n => n.midi === allColMidis[0]);
+            // the right hand can hide inside the left's overtones, so when both have been played again it is taken as heard
+            if (low.solved) { completeSimultaneousChordFromMic(); requestAnimationFrame(pollMicrophoneLoop); return; }
+            handlePartialOctaveHandFromMic(low, "Right Hand octave");
+          }
         } else {
           chordVoteFrames = 0;
         }
@@ -9536,16 +9564,24 @@
       chordVoteFrames = 0;
     }
 
-    if (r.accept == null && activeCol && activeCol.notes.length === 1 && !activeCol.rxRest && !advancingTimer && !overlayState && !rxTakeOn && !rxmRhythmOn() && rxmArmed && !rxmUsed && !(currentCols.length > 2)) {
-      const key = rxmOneKey(now, r, activeCol);
+    if (r.accept == null && activeCol && activeCol.notes.length === 1 && !activeCol.rxRest && !advancingTimer && !overlayState && !rxTakeOn && !rxmRhythmOn() && rxmArmed && !rxmUsed) {
+      let key = rxmPending(now);
+      if (key == null && !(currentCols.length > 2)) {
+        key = rxmOneKey(now, r, activeCol);
+        if (key != null && key === activeCol.notes[0].midi && !activeCol.notes[0].solved) { const v = rxmJudge(key, now, !!activeCol.rxAnyOctave); key = v === 1 ? key : v || null; }
+      }
       if (key != null) { r.accept = key; rxmUsed = true; rxmLastAccMidi = key; rxmLastAccTs = now; }
+    }
+    if (rxmCarry && r.accept == null && !advancingTimer && !overlayState) {
+      if (now > rxmCarry.until || !activeCol || activeCol.notes.length !== 1) rxmCarry = null;
+      else if (activeCol.notes[0].midi === rxmCarry.midi && !activeCol.notes[0].solved) { r.accept = rxmCarry.midi; rxmCarry = null; }
     }
     rxmDiagLog(now, r);
     if (r.accept != null) {
       if (engineTag) engineTag.textContent = "Heard " + rxmNoteLabel(r.accept, r.entry);
       lastAcceptedMidi = r.accept;
       lastAcceptedTs = now;
-      handleDetectedPitch(r.accept, "mic");
+      if (!rxmSkipped(now, r.accept)) handleDetectedPitch(r.accept, "mic");
     } else if (engineTag && r.armed && r.entry && !(activeCol && activeCol.notes.length > 1)) {
       engineTag.textContent = "Hearing " + rxmNoteLabel(r.entry.midi, r.entry);
     } else if (engineTag && !r.armed && now - lastAcceptedTs > 1500) {
@@ -9778,6 +9814,7 @@
       teardownMicAudioGraph();
       document.getElementById("mainMicCta").classList.remove("hidden");
       document.getElementById("micLevelBar").style.width = "0%";
+      document.getElementById("felt").style.transform = "scaleX(0)";
       rxMicSync();
       rxQuiet();
       return;
@@ -10286,7 +10323,7 @@
     t.practiceLog[d] = (t.practiceLog[d] || 0) + 1;
     if (++rxLogTick % 30 === 0) {
       const keys = Object.keys(t.practiceLog).sort();
-      if (keys.length > 90) keys.slice(0, keys.length - 90).forEach(k => { delete t.practiceLog[k]; });
+      if (keys.length > RX_HISTORY_KEEP) keys.slice(0, keys.length - RX_HISTORY_KEEP).forEach(k => { delete t.practiceLog[k]; });
       saveState();
     }
   }
@@ -10393,7 +10430,7 @@
     } else if (sub === "scales") {
       const sp = SCALE_SPECS[state.scaleKey] || SCALE_SPECS.C, best = state.scaleStats[state.scaleKey]?.bestBpm || 0;
       title = `${rxTidy(sp.name)}, ${RX_HAND_WORD[state.scaleHand]}`;
-      const rule = state.scaleHand === "contrary" ? "Thumbs start together and move apart with the same fingers." : state.scaleHand === "both" ? sp.ruleBoth : state.scaleHand === "rh" ? sp.ruleRH : sp.ruleLH;
+      const rule = state.scaleHand === "contrary" ? (sp.rhF.join() === [...sp.lhF].reverse().join() ? "Start together and move apart, with the same fingers in both hands." : "Start together and move apart. Each hand keeps its own fingers.") : state.scaleHand === "both" ? sp.ruleBoth : state.scaleHand === "rh" ? sp.ruleRH : sp.ruleLH;
       cue = [String(rule || "").replace(/^(Both Hands[^:]*: |RH |LH )/, "").replace(/ · /g, ". ").replace(/!$/, "."), best ? `Best so far: ${best}.` : ""].filter(Boolean).join(" ").replace(/([^.!])( Best)/, "$1.$2");
       const total = scaleMeasures.reduce((a, m) => a + m.length, 0), before = scaleMeasures.slice(0, scaleMeasureIdx).reduce((a, m) => a + m.length, 0);
       pct = ((before + activeColIdx) / Math.max(1, total)) * 100;
@@ -10496,14 +10533,6 @@
   }
 
   function bindEvents() {
-    document.getElementById("modeNav").addEventListener("click", (e) => {
-      const btn = e.target.closest(".seg-btn");
-      if (!btn) return;
-      document.querySelectorAll("#modeNav .seg-btn").forEach(b => b.classList.remove("active"));
-      btn.classList.add("active");
-      rxOpenDrill(btn.dataset.mode);
-    });
-
     rxBindScreens();
     if (!navigator.requestMIDIAccess) {
       const midiRow = document.getElementById("midiRow");
@@ -10725,7 +10754,7 @@
       if (audioCtx && audioCtx.state === "suspended") {
         audioCtx.resume().catch(() => {});
       }
-      initSalamanderGrandSampler();
+      rxSoundLoad();
     });
 
     document.getElementById("revealBtn").addEventListener("click", toggleManualReveal);
@@ -10789,11 +10818,10 @@
 
 
 
+    // a switch is drawn by the style sheet; this keeps its state in step for the eye and for a screen reader
+    const rxSwitch = (b, on) => { b.classList.toggle("active-dark", !!on); b.setAttribute("aria-checked", on ? "true" : "false"); b.setAttribute("aria-label", b.closest(".row").querySelector("b").textContent); };
     const optChordCueBtn = document.getElementById("optChordCueBtn");
-    const syncChordCueUI = () => {
-      optChordCueBtn.textContent = state.showChordFirstCue ? "On" : "Off";
-      optChordCueBtn.classList.toggle("active-dark", state.showChordFirstCue);
-    };
+    const syncChordCueUI = () => rxSwitch(optChordCueBtn, state.showChordFirstCue);
     syncChordCueUI();
     optChordCueBtn.addEventListener("click", () => {
       state.showChordFirstCue = !state.showChordFirstCue;
@@ -10828,10 +10856,7 @@
     });
 
     const optAccBtn = document.getElementById("optAccBtn");
-    const syncAccUI = () => {
-      optAccBtn.textContent = state.accidentals ? "On" : "Off";
-      optAccBtn.classList.toggle("active-dark", state.accidentals);
-    };
+    const syncAccUI = () => rxSwitch(optAccBtn, state.accidentals);
     syncAccUI();
     optAccBtn.addEventListener("click", () => {
       state.accidentals = !state.accidentals;
@@ -10841,10 +10866,7 @@
     });
 
     const optTestBtn = document.getElementById("optTestStripBtn");
-    const syncTestStripUI = () => {
-      optTestBtn.textContent = state.showTestStrip ? "On" : "Off";
-      optTestBtn.classList.toggle("active-dark", state.showTestStrip);
-    };
+    const syncTestStripUI = () => rxSwitch(optTestBtn, state.showTestStrip);
     syncTestStripUI();
     optTestBtn.addEventListener("click", () => {
       state.showTestStrip = !state.showTestStrip;
@@ -11611,124 +11633,19 @@
       const piece = BEGINNER_PIECES[state.pieceId] || BEGINNER_PIECES.ode_rh;
       if (titleEl) titleEl.textContent = rxPieceName(state.pieceId);
       if (subEl) subEl.textContent = `${piece.bars.length} bars. Tap one to practice it.`;
-      container.innerHTML = "";
-
-      const VF = (window.Vex && window.Vex.Flow) ? window.Vex.Flow : null;
-      const barsPerRow = window.innerWidth < 640 ? 1 : 2;
-      const vexKs = (KEY_SIGS[piece.ks] || KEY_SIGS.C).vex;
-
-      for (let rStart = 0; rStart < piece.bars.length; rStart += barsPerRow) {
-        const rowBars = piece.bars.slice(rStart, rStart + barsPerRow);
-        const rowWrap = document.createElement("div");
-        rowWrap.className = "sheet-row";
-        rowWrap.style.gridTemplateColumns = `repeat(${rowBars.length}, minmax(0, 1fr))`;
-
-        rowBars.forEach((barSpec, offset) => {
-          const bIdx = rStart + offset;
-          const isCur = (pieceBarIdx % piece.bars.length) === bIdx;
-          const card = document.createElement("button");
-          card.type = "button";
-          card.className = "sheet-bar" + (isCur ? " is-now" : "");
-
-          const hdr = document.createElement("div");
-          hdr.textContent = `Bar ${bIdx + 1}`;
-          card.appendChild(hdr);
-
-          const stageDiv = document.createElement("div");
-
-          card.appendChild(stageDiv);
-
-          card.addEventListener("click", () => {
-            pieceBarIdx = bIdx;
-            fullSheetModal.classList.add("hidden");
-            fullSheetModal.classList.remove("flex");
-            dealPrompt();
-          });
-          rowWrap.appendChild(card);
-
-          if (VF) {
-            try {
-              const bCols = buildBeginnerPieceMeasure(state.pieceId, bIdx);
-              const w = 390;
-              const h = 215;
-              const rend = new VF.Renderer(stageDiv, VF.Renderer.Backends.SVG);
-              rend.resize(w, h);
-              const ctx = rend.getContext();
-              const tStave = new VF.Stave(12, 12, w - 24);
-              const bStave = new VF.Stave(12, 98, w - 24);
-              if (offset === 0) {
-                tStave.addClef("treble");
-                bStave.addClef("bass");
-                if (vexKs && vexKs !== "C" && vexKs !== "Am") {
-                  tStave.addKeySignature(vexKs);
-                  bStave.addKeySignature(vexKs);
-                }
-              }
-              tStave.setContext(ctx).draw();
-              bStave.setContext(ctx).draw();
-              new VF.StaveConnector(tStave, bStave).setType(VF.StaveConnector.type.SINGLE_LEFT).setContext(ctx).draw();
-              new VF.StaveConnector(tStave, bStave).setType(VF.StaveConnector.type.SINGLE_RIGHT).setContext(ctx).draw();
-
-              const nsX = Math.max(tStave.getNoteStartX(), bStave.getNoteStartX());
-              tStave.setNoteStartX(nsX);
-              bStave.setNoteStartX(nsX);
-
-              const tTicks = [];
-              const bTicks = [];
-              bCols.forEach(c => {
-                const dur = c.duration || "q";
-                const tN = c.notes.filter(n => n.pos.clef === "treble");
-                const bN = c.notes.filter(n => n.pos.clef === "bass");
-                if (tN.length > 0) {
-                  const sn = new VF.StaveNote({ clef: "treble", keys: tN.map(n => n.key), duration: dur, auto_stem: true });
-                  rxDots(VF, sn, dur);
-                  tN.forEach((n, ki) => { if (n.explicitAcc) sn.addModifier(new VF.Accidental(n.explicitAcc), ki); });
-                  sn.setStyle({ fillStyle: "#17151A", strokeStyle: "#17151A" });
-                  tTicks.push(sn);
-                } else {
-                  tTicks.push(new VF.GhostNote(dur));
-                }
-                if (bN.length > 0) {
-                  const sn = new VF.StaveNote({ clef: "bass", keys: bN.map(n => n.key), duration: dur, auto_stem: true });
-                  rxDots(VF, sn, dur);
-                  bN.forEach((n, ki) => { if (n.explicitAcc) sn.addModifier(new VF.Accidental(n.explicitAcc), ki); });
-                  sn.setStyle({ fillStyle: "#17151A", strokeStyle: "#17151A" });
-                  bTicks.push(sn);
-                } else {
-                  bTicks.push(new VF.GhostNote(dur));
-                }
-              });
-              const rxStaffF = bCols.some(c => c.rxBar) ? rxStaffTickables(VF, bCols, (clef, notes, col, cIdx, dur) => {
-                const sn = new VF.StaveNote({ clef, keys: notes.map(n => n.key), duration: dur, auto_stem: true });
-                notes.forEach((n, ki) => { if (n.explicitAcc) sn.addModifier(new VF.Accidental(n.explicitAcc), ki); });
-                rxDots(VF, sn, dur); sn.setStyle({ fillStyle: "#17151A", strokeStyle: "#17151A" }); return sn;
-              }) : null;
-              if (rxStaffF) { tTicks.length = 0; tTicks.push(...rxStaffF.t); bTicks.length = 0; bTicks.push(...rxStaffF.b); }
-              const rxTupsF = rxStaffF ? [] : rxMakeTuplets(VF, bCols, tTicks, [bTicks]);
-              const tv = new VF.Voice({ num_beats: Math.max(4, bCols.length), beat_value: 4 }).setMode(VF.Voice.Mode.SOFT).addTickables(tTicks);
-              const bv = new VF.Voice({ num_beats: Math.max(4, bCols.length), beat_value: 4 }).setMode(VF.Voice.Mode.SOFT).addTickables(bTicks);
-              new VF.Formatter().joinVoices([tv]).joinVoices([bv]).format([tv, bv], Math.max(120, (w - 24) - (nsX - 12) - 18));
-              tv.draw(ctx, tStave);
-              bv.draw(ctx, bStave);
-              rxDrawTies(VF, ctx, bCols, tTicks);
-              rxDrawTuplets(ctx, rxTupsF);
-              if (rxStaffF) rxDrawStaffExtras(VF, ctx, rxStaffF, tStave, bStave);
-              const svgEl = stageDiv.querySelector("svg");
-              if (svgEl) {
-                rxCropSvg(svgEl, w, h);
-              }
-            } catch (_) {}
-          }
-        });
-        container.appendChild(rowWrap);
-      }
+      rxEngrave(container, piece, piece.bars.map((_, i) => i), { now: pieceBarIdx % piece.bars.length, onBar: (i) => {
+        pieceBarIdx = i;
+        fullSheetModal.classList.add("hidden");
+        fullSheetModal.classList.remove("flex");
+        dealPrompt();
+      } });
     }
 
     if (openFullSheetBtn && fullSheetModal) {
       openFullSheetBtn.addEventListener("click", () => {
-        renderFullSheetPreview();
         fullSheetModal.classList.remove("hidden");
         fullSheetModal.classList.add("flex");
+        renderFullSheetPreview();   // drawn once it is on screen, so the lines fit its real width
       });
     }
     if (closeFullSheetBtn && fullSheetModal) {
@@ -11833,11 +11750,6 @@
       const t = document.createElement("script");
       t.src = "tonal-5.0.0.min.js";
       document.head.appendChild(t);
-    }
-    if (!window.Tone) {
-      const tn = document.createElement("script");
-      tn.src = "tone-14.8.49.js";
-      document.head.appendChild(tn);
     }
     if (!window.Midi) {
       const tm = document.createElement("script");

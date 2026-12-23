@@ -2,8 +2,7 @@
    so a new version shows up right away; the saved copy is used only when offline. */
 const VERSION = "reflex-";
 const BUILD = "";
-const SAMPLES = "rx-piano-samples-v1";
-const CORE = ["./", "index.html", "vexflow-4.2.2.js", "tonal-5.0.0.min.js", "tone-14.8.49.js", "tonejs-midi-2.0.28.js", "ts-fsrs-5.4.2.js", "pitchy-4.1.0.js", "jost-var.woff2", "reflex-score-400.woff2", "reflex-score-700.woff2", "manifest.webmanifest", "apple-touch-icon.png", "icon-192.png", "icon-512.png"];
+const CORE = ["./", "index.html", "vexflow-4.2.2.js", "tonal-5.0.0.min.js", "tonejs-midi-2.0.28.js", "ts-fsrs-5.4.2.js", "pitchy-4.1.0.js", "piano.bin", "jost-var.woff2", "reflex-score-400.woff2", "reflex-score-700.woff2", "manifest.webmanifest", "apple-touch-icon.png", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (event) => {
   // "reload" goes past the browser's own cache, which can still hold the version before this one
@@ -13,7 +12,7 @@ self.addEventListener("install", (event) => {
 self.addEventListener("activate", (event) => {
   event.waitUntil(
     caches.keys()
-      .then((keys) => Promise.all(keys.filter((k) => k.startsWith("reflex-") && k !== VERSION).map((k) => caches.delete(k))))
+      .then((keys) => Promise.all(keys.filter((k) => (k.startsWith("reflex-") || k === "rx-piano-samples-v1") && k !== VERSION).map((k) => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });
@@ -47,14 +46,5 @@ self.addEventListener("fetch", (event) => {
       }))
     );
     return;
-  }
-
-  if (url.hostname === "tonejs.github.io") {
-    event.respondWith(
-      caches.open(SAMPLES).then((c) => c.match(req).then((hit) => hit || fetch(req).then((res) => {
-        if (res.ok) c.put(req, res.clone());
-        return res;
-      })))
-    );
   }
 });

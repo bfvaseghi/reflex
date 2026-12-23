@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#E8EDFB">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="Reflex">
+  <meta name="description" content="Memorize the notes, chords, scales and rhythms, at your own piano.">
+  <title>Reflex</title>
+  <link id="staticTouchIcon" rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link id="staticFavicon" rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <link rel="preload" href="jost-var.woff2" as="font" type="font/woff2" crossorigin>
+  <script>
+    // an early version could keep a second copy of the app in the browser; clear any that is left
+    (function () {
+      window.REFLEX_BASE_BUILD = "8.0";
+      try { indexedDB.deleteDatabase("ReflexDynamicDockDB"); } catch (_) {}
+      try { localStorage.removeItem("reflex_remote_upgrade_url"); } catch (_) {}
+    })();
+  </script>
+  <script defer src="vexflow-4.2.2.js"></script>
+  <script defer src="tonal-5.0.0.min.js"></script>
+  <script defer src="tone-14.8.49.js"></script>
+  <script defer src="ts-fsrs-5.4.2.js"></script>
+  <script defer src="pitchy-4.1.0.js"></script>
+  <style>
+<!--@@CSS@@-->
+  </style>
+</head>
+<body data-view="today">
+
+<svg width="0" height="0" class="sprite" aria-hidden="true">
+  <symbol id="i-today" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><ellipse class="dot" cx="9" cy="14.5" rx="3" ry="2.3" transform="rotate(-18 9 14.5)"/><path d="M11.8 13.9V4.5"/></symbol>
+  <symbol id="i-practice" viewBox="0 0 24 24"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M9.2 13v6.5M14.8 13v6.5"/><path class="solid" d="M7.3 4.5h3.8V13H7.3zM12.9 4.5h3.8V13h-3.8z"/></symbol>
+  <symbol id="i-progress" viewBox="0 0 24 24"><path d="M5 20v-5M12 20V10M19 20V4"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M18 7h2M4 17h2M11 17h9"/><circle cx="15.5" cy="7" r="2.4"/><circle cx="8.5" cy="17" r="2.4"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M14.5 6l-6 6 6 6"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M9.5 6l6 6-6 6"/></symbol>
+</svg>
+
+<nav class="tabs" id="tabs" aria-label="Reflex">
+  <div class="brand"><img id="brandMiniIcon" alt="" width="30" height="30"><span>Reflex</span></div>
+  <button type="button" class="tab is-on" data-tab="today"><svg><use href="#i-today"/></svg><span>Today</span></button>
+  <button type="button" class="tab" data-tab="practice"><svg><use href="#i-practice"/></svg><span>Practice</span></button>
+  <button type="button" class="tab" data-tab="progress" id="practicePlanBtn"><svg><use href="#i-progress"/></svg><span>Progress</span></button>
+  <button type="button" class="tab tab-last" data-tab="settings" id="optionsBtn"><svg><use href="#i-settings"/></svg><span>Settings</span></button>
+</nav>
+
+<main class="pages" id="pages">
+
+  <!-- Today -->
+  <section class="page" data-page="today" id="pageToday">
+    <div class="hero">
+      <div class="col">
+        <p id="tdTrial" class="td-trial hidden"></p>
+        <header class="hero-head">
+          <h1 id="tdDay">Today</h1>
+          <p id="tdMins"></p>
+        </header>
+        <div id="tdStaff" class="hero-staff"></div>
+        <p class="hero-known" id="tdKnown"></p>
+      </div>
+    </div>
+    <div class="col td-body">
+      <p class="td-work" id="tdWork"></p>
+      <button type="button" class="btn-main btn-start" id="tdStart">Start</button>
+      <p class="td-note" id="tdNote"></p>
+      <div class="td-week" id="tdWeek"></div>
+    </div>
+  </section>
+
+  <!-- Practice -->
+  <section class="page" data-page="practice" id="pagePractice" hidden>
+    <div class="col">
+      <header class="page-head"><h1>Practice</h1><p>Anything you like, for as long as you like.</p></header>
+      <div class="cards" id="modeNav">
+        <button type="button" class="seg-btn card" data-mode="notes"><span class="card-pic" id="picNotes"></span><span class="card-name">Notes</span><span class="card-sub" id="subNameNotes"></span></button>
+        <button type="button" class="seg-btn card" data-mode="scales"><span class="card-pic" id="picScales"></span><span class="card-name">Scales</span><span class="card-sub" id="subNameScales"></span></button>
+        <button type="button" class="seg-btn card" data-mode="chords"><span class="card-pic" id="picChords"></span><span class="card-name">Chords</span><span class="card-sub" id="subNameChords"></span></button>
+        <button type="button" class="seg-btn card" data-mode="pieces"><span class="card-pic" id="picPieces"></span><span class="card-name">Pieces</span><span class="card-sub" id="subNamePieces"></span></button>
+      </div>
+      <div class="rows">
+        <button type="button" class="row row-btn" id="weakBtn"><span><b>What you’re still learning</b><small id="weakSub"></small></span><svg class="chev"><use href="#i-next"/></svg></button>
+        <button type="button" class="row row-btn" id="landmarksGuideBtn"><span><b>Seven landmark notes</b><small>A one-page reference</small></span><svg class="chev"><use href="#i-next"/></svg></button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Progress -->
+  <section class="page" data-page="progress" id="pageProgress" hidden>
+    <div class="col col-wide">
+      <header class="page-head"><h1>Progress</h1></header>
+      <div id="practicePlanProgressBox"></div>
+    </div>
+  </section>
+
+  <!-- Settings -->
+  <section class="page" data-page="settings" id="pageSettings" hidden>
+    <div class="col" id="optionsPanel">
+      <header class="page-head"><h1>Settings</h1></header>
+
+      <h2 class="set-h">Lesson</h2>
+      <div class="rows">
+        <label class="row"><span><b>Length</b><small id="minsHelp"></small></span>
+          <select id="dailyMinsSelect">
+            <option value="0">10, or 20 at weekends</option>
+            <option value="10">10 minutes</option>
+            <option value="15">15 minutes</option>
+            <option value="20">20 minutes</option>
+            <option value="30">30 minutes</option>
+          </select></label>
+        <div class="row"><span><b>Answer on the screen</b><small>Tap the keys here instead of playing your piano</small></span>
+          <button id="optTestStripBtn" type="button" class="switch" role="switch">Off</button></div>
+        <div class="row"><span><b>Daily reminder</b><small id="remHelp">Adds a repeating event to your calendar</small></span>
+          <span class="row-group"><input type="time" class="rx-remtime" value="19:30" data-rx-time="1" aria-label="Reminder time"><button type="button" class="btn-soft" data-rx-act="remind">Add</button></span></div>
+      </div>
+
+      <h2 class="set-h">Microphone</h2>
+      <div class="rows">
+        <label class="row"><span><b>Piano and room</b></span>
+          <select id="optMicProfile">
+            <option value="room">Acoustic piano</option>
+            <option value="digital">Digital piano</option>
+            <option value="quiet">Playing softly</option>
+            <option value="noisy">Fan or room noise</option>
+          </select></label>
+        <div class="row"><span><b>Sensitivity</b><small>Lower it if other sounds get counted</small></span>
+          <button id="micSensBtn" type="button" class="btn-soft">High</button></div>
+        <div class="row"><span><b>Tune out the room</b><small>Stay quiet for a second and a half</small></span>
+          <button id="calibrateRoomBtn" type="button" class="btn-soft">Start</button></div>
+        <label id="micDeviceRow" class="row hidden"><span><b>Which microphone</b></span>
+          <select id="micDeviceSelect"></select></label>
+        <div class="row" id="midiRow"><span><b>MIDI keyboard</b></span>
+          <button id="midiBtn" type="button" class="btn-soft"><span id="midiDot" class="hidden"></span><span id="midiLabel">Connect</span></button></div>
+        <label class="row"><span><b>Piano tuning</b></span>
+          <select id="optTuningA4">
+            <option value="440">440 Hz</option>
+            <option value="442">442 Hz</option>
+            <option value="438">438 Hz</option>
+          </select></label>
+      </div>
+
+      <h2 class="set-h">Your progress on this device</h2>
+      <div class="rows">
+        <div class="row"><span><b>Move it to another device</b><small>Copy here, then paste in Reflex there. The newer record of each item is kept.</small></span>
+          <span class="row-group"><button type="button" class="btn-soft" data-rx-act="copy">Copy</button><button type="button" class="btn-soft" data-rx-act="paste">Paste</button></span></div>
+        <div class="row row-paste hidden" id="pasteRow"><textarea id="pasteBox" rows="3" placeholder="Paste the copied progress here" aria-label="Copied progress"></textarea><button type="button" class="btn-main" data-rx-act="pastego">Add it</button></div>
+        <div class="row"><span><b>Backup file</b><small id="backupHelp"></small></span>
+          <span class="row-group"><button id="exportProgressBtn" type="button" class="btn-soft">Save</button><label class="btn-soft">Restore<input id="importProgressInput" type="file" accept=".json,application/json" class="hidden"></label></span></div>
+        <div id="upgradeStatusMsg" class="hidden note"></div>
+        <div class="row"><span><b>Start over</b><small>Erases what this device knows</small></span>
+          <button id="resetBtn" type="button" class="btn-soft">Reset</button></div>
+      </div>
+
+      <h2 class="set-h">Practice pages</h2>
+      <div class="rows">
+        <div class="row"><span><b>Show chord notes the first time</b><small>Hidden on repeats</small></span>
+          <button id="optChordCueBtn" type="button" class="switch" role="switch">On</button></div>
+        <label class="row"><span><b>Key for Notes</b></span>
+          <select id="optKeySig">
+            <option value="C">C major</option><option value="G">G major, 1♯</option><option value="F">F major, 1♭</option>
+            <option value="D">D major, 2♯</option><option value="Bb">B♭ major, 2♭</option><option value="A">A major, 3♯</option>
+            <option value="Eb">E♭ major, 3♭</option><option value="E">E major, 4♯</option><option value="Ab">A♭ major, 4♭</option>
+            <option value="B">B major, 5♯</option><option value="Db">D♭ major, 5♭</option><option value="F#">F♯ major, 6♯</option>
+          </select></label>
+        <div class="row"><span><b>Random sharps and flats in Notes</b></span>
+          <button id="optAccBtn" type="button" class="switch" role="switch">Off</button></div>
+      </div>
+      <p class="set-foot">Reflex <span id="rxVersionTag">8</span><span class="keys-help">Keyboard: <kbd>Space</kbd> show me, <kbd>P</kbd> listen, <kbd>U</kbd> misheard, <kbd>M</kbd> microphone, <kbd>R</kbd> again, <kbd>Esc</kbd> close</span></p>
+    </div>
+  </section>
+</main>
+
+<!-- Where you play: the lesson and every practice page share it -->
+<section class="stage" id="stage" hidden aria-label="Playing">
+  <header class="st-top">
+    <button type="button" class="icon-btn" id="stClose" aria-label="Close"><svg><use href="#i-close"/></svg></button>
+    <div class="st-prog" id="stProg" aria-hidden="true"></div>
+    <div id="sprintBarWrap" class="st-bar"><i id="sprintBarFill" style="width:0%"></i></div>
+    <span id="hudTimer" class="st-time hidden"></span>
+    <button type="button" class="icon-btn hidden" id="stOptions" aria-label="Options"><svg><use href="#i-settings"/></svg></button>
+    <button type="button" class="icon-btn mic-btn" id="micBtn" aria-label="Microphone" title="Microphone (M)"><i id="micLevelBar"></i><svg><use href="#i-mic"/></svg></button>
+  </header>
+
+  <div class="st-head">
+    <h1 id="hudContextBadge" class="st-title"></h1>
+    <p id="scaleRuleHeader" class="st-cue hidden"></p>
+    <div class="st-piece hidden" id="pieceTools">
+      <div id="pieceBarPills" class="pills"></div>
+      <button id="openFullSheetBtn" type="button" class="btn-soft">Full page</button>
+    </div>
+  </div>
+
+  <div class="st-score" id="scoreCard">
+    <div id="badgeRH" class="hidden"></div><div id="badgeLH" class="hidden"></div>
+    <div id="askBig" class="ask hidden"></div>
+    <div id="vexStage"></div>
+  </div>
+
+  <div class="panel" id="verdictCard">
+    <div class="panel-in">
+      <div class="panel-say">
+        <div id="verdictText" class="say" aria-live="polite"></div>
+        <div id="sayMore" class="say-more"></div>
+      </div>
+      <div class="panel-keys" id="panelKeys"></div>
+      <div class="panel-tools">
+        <button id="mainMicCta" type="button" class="btn-main btn-mic">Turn on the microphone</button>
+        <button id="rxMicUndoBtn" type="button" class="btn-tool hidden" title="The microphone got that wrong (U)">Misheard</button>
+        <button id="hearBtn" type="button" class="btn-tool" title="Hear it (P)">Listen</button>
+        <button id="revealBtn" type="button" class="btn-tool" title="Show the answer (Space)">Show me</button>
+        <button id="pulseBtn" type="button" class="btn-tool hidden" title="A steady beat with a count-in"><span id="pulseBeatDot" class="beat-dot"></span><span id="pulseBtnLabel">Beat</span></button>
+      </div>
+      <div id="hudStatsWrap" class="stats hidden"><span><b id="hudPace">–</b> each</span><span><b id="hudAcc">–</b> clean</span><span><b id="hudStreak">0</b> in a row</span></div>
+    </div>
+  </div>
+
+  <!-- shown when a lesson or a set ends -->
+  <div id="stageOverlay" class="result hidden">
+    <div class="result-in">
+      <p id="ovKicker" class="res-kick"></p>
+      <h2 id="ovTitle"></h2>
+      <p id="ovSub" class="res-sub"></p>
+      <div id="ovStatsRow" class="res-stats hidden"></div>
+      <div id="ovTrendRow" class="res-more hidden"></div>
+      <div class="res-act">
+        <button id="ovPrimaryBtn" type="button" class="btn-main">Continue</button>
+        <button id="ovSecondaryBtn" type="button" class="btn-soft hidden">Again</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- options for the practice pages -->
+  <div class="sheet-back hidden" id="optSheet">
+    <div class="sheet" role="dialog" aria-label="Options">
+      <header class="sheet-head"><h2 id="optTitle">Options</h2><button type="button" class="btn-main btn-small" id="optDone">Done</button></header>
+
+      <section id="subNotes" class="opts hidden">
+        <label class="opt"><span>Notes</span>
+          <select id="notesRangePreset">
+            <option value="middle12">Around middle C (12)</option>
+            <option value="landmarks7">Seven landmarks</option>
+            <option value="core24">Core staff (24)</option>
+            <option value="ladder">One at a time, by ladder</option>
+            <option value="full34">Whole staff (34)</option>
+            <option value="acrossC">Across middle C</option>
+            <option value="all">Everything</option>
+          </select></label>
+        <div class="opt"><span>Staff</span>
+          <div id="notesScopeGroup" class="seg"><button type="button" class="seg-btn active" data-scope="both">Both</button><button type="button" class="seg-btn" data-scope="treble">Treble</button><button type="button" class="seg-btn" data-scope="bass">Bass</button></div></div>
+        <div class="opt"><span>Show</span>
+          <div id="notesStyleGroup" class="seg"><button type="button" class="seg-btn active" data-nstyle="single">One note</button><button type="button" class="seg-btn" data-nstyle="flow">Four</button><button type="button" class="seg-btn" data-nstyle="intervals">Intervals</button><button type="button" class="seg-btn" data-nstyle="twohand">Both hands</button></div></div>
+        <label class="opt"><span>Set length</span>
+          <select id="notesSprintGoalSelect"><option value="25">25 notes</option><option value="50" selected>50 notes</option><option value="75">75 notes</option><option value="100">100 notes</option><option value="0">No end</option></select></label>
+        <div class="opt opt-tall" id="notesMoreDrawer"><span>In play</span>
+          <div class="ladder"><button id="remNoteBtn" type="button" aria-label="One fewer note">−</button><b id="unlockedCountText">24 / 34</b><button id="addNoteBtn" type="button" aria-label="One more note">+</button></div>
+          <div id="capsuleStrip" class="capsules"></div></div>
+        <button id="toggleNotesMoreBtn" type="button" class="hidden"></button>
+      </section>
+
+      <section id="subScales" class="opts hidden">
+        <div class="opt opt-tall"><span>Scale</span><div id="scaleCapsuleStrip" class="chips"></div></div>
+        <label class="opt"><span>All scales</span>
+          <select id="scaleSelect">
+            <optgroup label="First five">
+              <option value="C">C major</option><option value="G">G major, 1♯</option><option value="F">F major, 1♭</option>
+              <option value="Am_nat">A natural minor</option><option value="Am_harm">A harmonic minor</option>
+            </optgroup>
+            <optgroup label="More majors and minors">
+              <option value="D">D major, 2♯</option><option value="A">A major, 3♯</option><option value="E">E major, 4♯</option><option value="Bb">B♭ major, 2♭</option><option value="Eb">E♭ major, 3♭</option>
+              <option value="Dm_harm">D harmonic minor</option><option value="Em_harm">E harmonic minor</option><option value="Cm_harm">C harmonic minor</option>
+              <option value="B">B major, 5♯</option><option value="F#">F♯ major, 6♯</option><option value="Ab">A♭ major, 4♭</option><option value="Db">D♭ major, 5♭</option>
+            </optgroup>
+            <optgroup label="Arpeggios and chromatic">
+              <option value="ARP_C">C major arpeggio</option><option value="ARP_Am">A minor arpeggio</option><option value="ARP_G">G major arpeggio</option><option value="ARP_F">F major arpeggio</option><option value="CHR">Chromatic from C</option>
+            </optgroup>
+          </select></label>
+        <div class="opt"><span>Hands</span>
+          <div id="scaleHandGroup" class="seg"><button type="button" class="seg-btn active" data-shand="both">Both</button><button type="button" class="seg-btn" data-shand="contrary" title="Both thumbs start together and move apart">Mirror</button><button type="button" class="seg-btn" data-shand="rh">Right</button><button type="button" class="seg-btn" data-shand="lh">Left</button></div></div>
+        <div class="opt"><span>Range</span>
+          <div id="scaleOctGroup" class="seg"><button type="button" class="seg-btn active" data-soct="1">1 octave</button><button type="button" class="seg-btn" data-soct="2">2 octaves</button></div></div>
+        <div class="opt"><span>Direction</span>
+          <div id="scaleDirGroup" class="seg"><button type="button" class="seg-btn active" data-sdir="updown">Up and down</button><button type="button" class="seg-btn" data-sdir="asc">Up only</button></div></div>
+        <div class="opt"><span>Finger numbers</span><button id="scaleFingerModeBtn" type="button" class="btn-soft">Fingers: All</button></div>
+      </section>
+
+      <section id="subChords" class="opts hidden">
+        <label class="opt"><span>Chords</span>
+          <select id="chordPackSelect">
+            <optgroup label="To memorize">
+              <option value="core12" selected>12 most common</option><option value="all22">All 24</option><option value="dom7">Seventh chords</option><option value="inversions">Inversions</option>
+            </optgroup>
+            <optgroup label="Smooth changes, hand in place">
+              <option value="smooth_c">C, F/C, G7/B, C</option><option value="smooth_am">Am, Dm/A, E7/G♯, Am</option><option value="smooth_g">G, C/G, D7/F♯, G</option>
+            </optgroup>
+            <optgroup label="Four-chord loops">
+              <option value="prog_alfred">C, F, G7, C</option><option value="prog_pop">C, G, Am, F</option><option value="prog_indie">Am, F, C, G</option><option value="prog_arctic">Dm, B♭, F, A7</option><option value="prog_g">G, C, D7, G</option><option value="prog_jazz">Dm7, G7, Cmaj7, Am7</option>
+            </optgroup>
+          </select></label>
+        <div class="opt"><span>Order</span>
+          <div id="chordDrillGroup" class="seg"><button type="button" class="seg-btn active" data-cdrill="rep5">5 of each</button><button type="button" class="seg-btn" data-cdrill="pin">One chord</button><button type="button" class="seg-btn" data-cdrill="pingpong">Two in turn</button><button type="button" class="seg-btn" data-cdrill="spaced">Mixed</button></div></div>
+        <div class="opt"><span>Hand</span>
+          <div id="chordHandGroup" class="seg"><button type="button" class="seg-btn active" data-chand="rh">Right</button><button type="button" class="seg-btn" data-chand="lh">Left</button><button type="button" class="seg-btn" data-chand="both">Both</button></div></div>
+        <div class="opt opt-tall" id="chordsMoreDrawer"><span>Go to</span><div id="familiarChordStrip" class="chips"></div></div>
+        <button id="toggleChordsMoreBtn" type="button" class="hidden"></button>
+      </section>
+
+      <section id="subPieces" class="opts hidden">
+        <label class="opt opt-tall"><span>Piece</span>
+          <select id="pieceSelect">
+            <optgroup label="First steps">
+              <option value="ode_rh">Ode to Joy, right hand</option><option value="ode_both">Ode to Joy, both hands</option><option value="au_clair">Au clair de la lune</option><option value="sakura">Sakura</option><option value="alfred_prelude">Broken-chord prelude in C</option>
+            </optgroup>
+            <optgroup label="Beginner studies">
+              <option value="beyer_op101_8">Beyer, Op. 101 No. 8</option><option value="czerny_op599_12">Czerny, Op. 599 No. 12</option><option value="gurlitt_op117_6">Gurlitt, Little Song</option><option value="kunz_canon_1">Kunz, Canon No. 1</option><option value="turk_carefree">Türk, Carefree</option><option value="gurlitt_morning_f">Gurlitt, Morning Song</option>
+            </optgroup>
+            <optgroup label="Classical">
+              <option value="mozart_twinkle">Mozart, Twinkle theme</option><option value="schumann_melody">Schumann, Melody</option><option value="bach_prelude_c">Bach, Prelude in C</option><option value="beethoven_russian">Beethoven, Russian Folk Song</option><option value="minuet_g">Petzold, Minuet in G</option><option value="fur_elise">Beethoven, Für Elise (opening)</option>
+            </optgroup>
+            <optgroup id="importedPiecesOptgroup" label="Your scores" class="hidden"></optgroup>
+          </select></label>
+        <div class="opt"><span>Show</span>
+          <div id="pieceFlowGroup" class="seg"><button type="button" class="seg-btn active" data-pflow="through">1 bar</button><button type="button" class="seg-btn" data-pflow="flow2" title="This bar and the next, so your eyes read ahead">2 bars</button><button type="button" class="seg-btn" data-pflow="loop1">Repeat 1</button></div></div>
+        <div class="opt"><span>Your own score</span><label class="btn-soft">Open a file<input id="musicXmlInput" type="file" multiple accept=".musicxml,.xml,.mxl,.mid,.midi,audio/midi,audio/x-midi,application/vnd.recordare.musicxml+xml,application/vnd.recordare.musicxml" class="hidden"></label></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- the whole range of keys, for answering on the screen -->
+  <section id="testStripSection" class="hidden"><div class="rx-keys-scroll"><div id="blankKeybed"></div></div></section>
+</section>
+
+<!-- Landmark notes -->
+<div id="landmarksGuideModal" class="modal hidden">
+  <div class="modal-in">
+    <header class="sheet-head"><h2>Seven landmark notes</h2><button id="closeLandmarksModalBtn" type="button" class="btn-main btn-small">Done</button></header>
+    <div id="landmarksSvgChart"></div>
+  </div>
+</div>
+
+<!-- A whole piece on one page -->
+<div id="fullSheetModal" class="modal hidden">
+  <div class="modal-in modal-wide">
+    <header class="sheet-head"><div><h2 id="fullSheetTitle">Piece</h2><p id="fullSheetSub"></p></div><button id="closeFullSheetBtn" type="button" class="btn-main btn-small">Done</button></header>
+    <div id="fullSheetContainer"></div>
+  </div>
+</div>
+
+<!-- Controls from earlier versions that the script still looks for. Nothing here is shown. -->
+<div class="hidden" aria-hidden="true" id="retired">
+  <button id="topMicBtn" type="button"><span id="topMicDot"></span><span id="topMicLabel"></span></button>
+  <div id="liveMeterWrap"><span id="livePulseDot"></span><span id="micEngineTag"></span><i id="micGateTick"></i></div>
+  <span id="heardPitchPill"></span>
+  <button id="focusBtn" type="button"></button>
+  <button id="downloadStandaloneBtn" type="button"></button>
+  <div id="revealBanner"><span id="revealNoteTitle"></span><span id="revealZoneBadge"></span><span id="revealEyeText"></span><span id="revealHandText"></span><span id="revealKeyDiagram"></span></div>
+  <section id="subDaily">
+    <div id="dailyTrackGroup"></div><div id="guidedStagesWrap"></div>
+    <div id="dailyStepsWrap"><button type="button" id="dailyStep0Btn"></button></div>
+    <select id="guidedLevelSelect"></select>
+    <div id="dailyWarmupControls"><select id="dailyNoteGoalSelect"><option value="50">50</option></select><select id="dailyKeySelect"><option value="C">C</option></select></div>
+    <button id="dailyProgressChip" type="button"></button>
+  </section>
+  <section id="subLH"><select id="lhLoopSelect"><option value="C">C</option></select><div id="lhBarPills"></div><div id="lhPatternGroup"></div></section>
+  <div id="practicePlanModal"><button id="closePracticePlanBtn" type="button"></button><div id="rxProgramBody"></div></div>
+  <div id="dockUpgradeModal"><button id="dockAppBtn" type="button"><span id="dockAppLabel"></span></button><button id="closeDockModalBtn" type="button"></button></div>
+  <canvas id="dockIconPreviewCanvas" width="256" height="256"></canvas><span id="buildVersionBadge"></span>
+  <div id="nativePwaInstallRow"><button id="triggerNativeInstallBtn" type="button"></button></div>
+  <button id="dlQuickIndexBtn" type="button"></button><button id="dlDockIcnsBtn" type="button"></button><button id="dlDockIconBtn" type="button"></button><button id="dlIndexHtmlBtn" type="button"></button><button id="dlReflexHtmlBtn" type="button"></button>
+  <input id="upgradeFileInput" type="file"><textarea id="upgradeCodeInput"></textarea><input id="upgradeUrlInput" type="url">
+  <button id="pullUrlUpgradeBtn" type="button"></button><button id="applyLiveUpgradeBtn" type="button"></button><button id="saveOverwriteDiskBtn" type="button"></button><button id="revertBaseBuildBtn" type="button"></button>
+</div>
+
+<script>
+<!--@@APP@@-->
+</script>
+</body>
+</html>

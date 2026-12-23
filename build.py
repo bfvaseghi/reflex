@@ -1,0 +1,100 @@
+#!/usr/bin/env python3
+"""Puts Reflex together: src/ in, one page out.
+
+    python3 build.py --trial    a copy to try, into new/, leaving the live page alone
+    python3 build.py            the live page; if new/ is there it becomes a pointer to it
+    python3 build.py --check    write nothing, only report whether the script parses
+
+The page has to stay a single file (that is what the offline copy and the Dock and Home Screen apps load), so the
+parts live in src/ and this joins them:
+
+    src/shell.html       the page
+    src/styles.css       how it looks
+    src/app.js           the engine: staff, listening, memory, practice pages
+    src/screens.js       the pages, the stage and the panel
+    src/pieces-data.js   the public-domain pieces
+    src/sw.js            the offline worker
+    src/fonts/           Jost, and the figures and chord names cut from Edwin
+    src/sample.json      three weeks of made-up progress, only for the trial copy
+
+The stamp goes into the page and its worker together: an open copy of the page compares the two and reloads itself
+when a newer one is out."""
+import datetime, pathlib, re, shutil, subprocess, sys, tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parent
+SRC = ROOT / "src"
+FONTS = sorted((SRC / "fonts").glob("*.woff2"))
+read = lambda name: (SRC / name).read_text(encoding="utf-8")
+
+def put(text, mark, body):
+    if text.count(mark) != 1:
+        sys.exit(f"{mark} appears {text.count(mark)} times, not once")
+    return text.replace(mark, body)
+
+app = read("app.js")
+app = put(app, "/*@@PIECES@@*/", read("pieces-data.js").rstrip("\n").lstrip())
+app = put(app, "/*@@SCREENS@@*/", read("screens.js").rstrip("\n"))
+stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
+app = re.sub(r'const mine = "[^"]*";', f'const mine = "{stamp}";', app)
+version = re.search(r'const APP_BUILD_VERSION = "([^"]+)"', app).group(1)
+
+page = put(read("shell.html"), "<!--@@CSS@@-->", read("styles.css").rstrip("\n"))
+page = put(page, "<!--@@APP@@-->", app.rstrip("\n"))
+
+if shutil.which("node"):
+    with tempfile.NamedTemporaryFile("w", suffix=".js", encoding="utf-8", delete=False) as f:
+        f.write(app)
+    r = subprocess.run(["node", "--check", f.name], capture_output=True, text=True)
+    pathlib.Path(f.name).unlink()
+    if r.returncode:
+        sys.exit("the script does not parse:\n" + r.stderr[:1500])
+if "--check" in sys.argv:
+    print("parses"); sys.exit()
+
+new = ROOT / "new"
+if "--trial" in sys.argv:
+    # beside the live page, at new/: its own record, its own (empty) worker, the live page's libraries and icons
+    new.mkdir(exist_ok=True)
+    page = put(page, "const RX_TRIAL = false,", "const RX_TRIAL = true,")
+    page = put(page, '  <link rel="manifest" href="manifest.webmanifest">\n', "")
+    page = put(page, "<title>Reflex</title>", "<title>Reflex, new version</title>")
+    for name in [p.name for p in ROOT.glob("*.js") if p.name != "sw.js"] + ["apple-touch-icon.png", "icon-192.png", "icon-512.png"]:
+        page = page.replace(f'"{name}"', f'"../{name}"')
+    (new / "index.html").write_text(page, encoding="utf-8")
+    (new / "sw.js").write_text(f"""/* The trial copy keeps nothing offline. This worker is here so that the live page's worker leaves the copy alone. */
+const BUILD = "{stamp}";
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
+""", encoding="utf-8")
+    for f in FONTS:
+        shutil.copy(f, new / f.name)
+    shutil.copy(SRC / "sample.json", new / "sample.json")
+    print(f"Reflex {version} to try, build {stamp}, in new/")
+    sys.exit()
+
+(ROOT / "index.html").write_text(page, encoding="utf-8")
+sw = read("sw.js")
+sw = put(sw, 'const VERSION = "reflex-";', f'const VERSION = "reflex-{version}-{stamp}";')
+sw = put(sw, 'const BUILD = "";', f'const BUILD = "{stamp}";')
+(ROOT / "sw.js").write_text(sw, encoding="utf-8")
+shutil.copy(SRC / "manifest.webmanifest", ROOT / "manifest.webmanifest")
+for f in FONTS:
+    shutil.copy(f, ROOT / f.name)
+if (new / "index.html").exists():
+    # the trial is over: its address leads to the live page, and its worker removes itself
+    for f in [new / x.name for x in FONTS] + [new / "sample.json"]:
+        f.unlink(missing_ok=True)
+    (new / "index.html").write_text("""<!DOCTYPE html>
+<html lang="en">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="refresh" content="0; url=../">
+<title>Reflex</title>
+<p><a href="../">Open Reflex</a></p>
+</html>
+""", encoding="utf-8")
+    (new / "sw.js").write_text(f"""const BUILD = "{stamp}";
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", (e) => e.waitUntil(self.registration.unregister()));
+""", encoding="utf-8")
+print(f"Reflex {version}, build {stamp}, {len(page.encode()) / 1e6:.2f} MB")

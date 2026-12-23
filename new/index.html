@@ -3877,7 +3877,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) .pages{padding-bottom:calc(var(
 
   /* ---------- stay current: a restored window can hold an old copy of the page, so ask the site which build is live ---------- */
   (function rxWatchBuild() {
-    const mine = "20261223-031637";
+    const mine = "20261223-035004";
     const check = () => {
       try {
         fetch("sw.js", { cache: "no-store" }).then(r => (r.ok ? r.text() : "")).then(txt => {
@@ -7903,15 +7903,20 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) .pages{padding-bottom:calc(var(
           }
           gNote.setStyle({ fillStyle: ghostNote.color, strokeStyle: ghostNote.color });
           gNote.setStave(gStave).setContext(ctx);
-          const activeAbsX = vexPrimaryNotes[activeColIdx].getAbsoluteX();
+          const activeAbsX = vexPrimaryNotes[activeColIdx].getAbsoluteX(), two = vexPrimaryNotes.length === 2;
           const desiredRelX = Math.min(
-            staveW - (noteStartX - staveX) - (ghostNote.label ? 44 : 34),
-            (activeAbsX - gStave.getNoteStartX()) + (vexPrimaryNotes.length > 1 ? 26 : layout.narrow ? 38 : 54)
+            staveW - (noteStartX - staveX) - (two ? 14 : ghostNote.label ? 44 : 34),
+            (activeAbsX - gStave.getNoteStartX()) + (two ? 28 : vexPrimaryNotes.length > 1 ? 26 : layout.narrow ? 38 : 54)
           );
           const tc = new VF.TickContext();
           tc.addTickable(gNote).preFormat().setX(Math.max(12, desiredRelX));
           gNote.draw();
-          if (ghostNote.label && currentCols.length <= 2) rxNameNote(ctx, ghostNote.label.replace(/\d+$/, ""), gNote.getAbsoluteX() + 20, gNote.getYs()[0], ghostNote.color, "left", 12);
+          if (ghostNote.label && currentCols.length <= 2) {
+            // after a given note there is little room to the right, so there the name goes above or below it
+            const nm = ghostNote.label.replace(/\d+$/, ""), gx = gNote.getAbsoluteX(), gy = gNote.getYs()[0];
+            if (two) rxNameNote(ctx, nm, gx + 8, gy + (gy < vexPrimaryNotes[activeColIdx].getYs()[0] ? -13 : 14), ghostNote.color, "center", 11);
+            else rxNameNote(ctx, nm, gx + 20, gy, ghostNote.color, "left", 12);
+          }
         } catch (_) {}
       }
 
@@ -7923,9 +7928,15 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) .pages{padding-bottom:calc(var(
           [vexTrebleNotes[cIdx], vexBassNotes[cIdx]].forEach((sn, which) => {
             if (!sn || !sn.getYs) return;
             const mine = col.notes.filter(n => n.pos.clef === (which ? "bass" : "treble")).sort((x, y) => x.midi - y.midi), ys = sn.getYs();
-            // one note is named on its left, clear of any wrong note to its right; a chord on its right, clear of its own accidentals
+            // one note is named on its left, clear of any wrong note to its right; a chord on its right, clear of its own accidentals,
+            // with the names of neighbours eased apart; and a note that follows a given one, off the end without the stem
             const x = sn.getAbsoluteX();
-            if (mine.length > 1) mine.forEach((n, i) => rxNameNote(ctx, rxNoteName(n), x + (col.duration === "w" ? 22 : 18), ys[i], color, "left", 10));
+            if (mine.length > 1) {
+              const at = ys.slice(), gap = 8.8;
+              for (let k = 0; k < 4; k++) for (let i = 1; i < at.length; i++) { const d = gap - (at[i - 1] - at[i]); if (d > 0) { at[i - 1] += d / 2; at[i] -= d / 2; } }
+              const past = (sn.getMetrics && sn.getMetrics().rightDisplacedHeadPx) || 0;   // two notes a step apart sit side by side
+              mine.forEach((n, i) => rxNameNote(ctx, rxNoteName(n), x + (col.duration === "w" ? 22 : 18) + past, at[i], color, "left", 8.5));
+            } else if (currentCols.length === 2) rxNameNote(ctx, rxNoteName(mine[0]), x + 6, ys[0] + (sn.hasStem && sn.hasStem() && sn.getStemDirection() < 0 ? -14 : 14), color, "center", 11);
             else rxNameNote(ctx, rxNoteName(mine[0], currentCols.length === 1 && col.notes.length === 1), x - 8 - (mine[0].explicitAcc ? 14 : 0), ys[0], color, "right", currentCols.length === 1 ? 13 : 11);
           });
         } catch (_) {}

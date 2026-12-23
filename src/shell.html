@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-  <meta name="theme-color" content="#E8EDFB">
+  <meta name="theme-color" content="#FFFFFF">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
@@ -17,9 +17,19 @@
   <script>
     // an early version could keep a second copy of the app in the browser; clear any that is left
     (function () {
-      window.REFLEX_BASE_BUILD = "8.0";
+      window.REFLEX_BASE_BUILD = "9.0";
       try { indexedDB.deleteDatabase("ReflexDynamicDockDB"); } catch (_) {}
       try { localStorage.removeItem("reflex_remote_upgrade_url"); } catch (_) {}
+      // day or night before the first thing is drawn: the setting if there is one, else whatever this device is set to
+      var root = document.documentElement, dark = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
+      window.rxLook = function () {
+        var want = ""; try { want = localStorage.getItem("reflex_look") || ""; } catch (_) {}
+        var night = want ? want === "night" : !!(dark && dark.matches);
+        root.dataset.look = night ? "night" : "day";
+        var m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = night ? "#11162A" : "#FFFFFF";
+      };
+      window.rxLook();
+      if (dark) { if (dark.addEventListener) dark.addEventListener("change", window.rxLook); else if (dark.addListener) dark.addListener(window.rxLook); }
     })();
   </script>
   <script defer src="vexflow-4.2.2.js"></script>
@@ -33,88 +43,77 @@
 <body data-view="today">
 
 <svg width="0" height="0" class="sprite" aria-hidden="true">
-  <symbol id="i-today" viewBox="0 0 256 256"><path d="M116,36V20a12,12,0,0,1,24,0V36a12,12,0,0,1-24,0Zm80,92a68,68,0,1,1-68-68A68.07,68.07,0,0,1,196,128Zm-24,0a44,44,0,1,0-44,44A44.05,44.05,0,0,0,172,128ZM51.51,68.49a12,12,0,1,0,17-17l-12-12a12,12,0,0,0-17,17Zm0,119-12,12a12,12,0,0,0,17,17l12-12a12,12,0,1,0-17-17ZM196,72a12,12,0,0,0,8.49-3.51l12-12a12,12,0,0,0-17-17l-12,12A12,12,0,0,0,196,72Zm8.49,115.51a12,12,0,0,0-17,17l12,12a12,12,0,0,0,17-17ZM48,128a12,12,0,0,0-12-12H20a12,12,0,0,0,0,24H36A12,12,0,0,0,48,128Zm80,80a12,12,0,0,0-12,12v16a12,12,0,0,0,24,0V220A12,12,0,0,0,128,208Zm108-92H220a12,12,0,0,0,0,24h16a12,12,0,0,0,0-24Z"/></symbol>
-  <symbol id="i-today-on" viewBox="0 0 256 256"><path d="M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm8,24a64,64,0,1,0,64,64A64.07,64.07,0,0,0,128,64ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z"/></symbol>
-  <symbol id="i-practice" viewBox="0 0 256 256"><path d="M208,28H48A20,20,0,0,0,28,48V208a20,20,0,0,0,20,20H208a20,20,0,0,0,20-20V48A20,20,0,0,0,208,28ZM92,132V52h24v80Zm52,24v48H112V156Zm20-24H140V52h24ZM52,52H68v92a12,12,0,0,0,12,12h8v48H52ZM204,204H168V156h8a12,12,0,0,0,12-12V52h16Z"/></symbol>
-  <symbol id="i-practice-on" viewBox="0 0 256 256"><path d="M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM88,208H48V48H72v96a8,8,0,0,0,8,8h8Zm64,0H104V152h8a8,8,0,0,0,8-8V48h16v96a8,8,0,0,0,8,8h8Zm56,0H168V152h8a8,8,0,0,0,8-8V48h24V208Z"/></symbol>
-  <symbol id="i-progress" viewBox="0 0 256 256"><path d="M224,196h-4V40a12,12,0,0,0-12-12H152a12,12,0,0,0-12,12V76H96A12,12,0,0,0,84,88v36H48a12,12,0,0,0-12,12v60H32a12,12,0,0,0,0,24H224a12,12,0,0,0,0-24ZM164,52h32V196H164Zm-56,48h32v96H108ZM60,148H84v48H60Z"/></symbol>
-  <symbol id="i-progress-on" viewBox="0 0 256 256"><path d="M232,208a8,8,0,0,1-8,8H32a8,8,0,0,1,0-16h8V136a8,8,0,0,1,8-8H72a8,8,0,0,1,8,8v64H96V88a8,8,0,0,1,8-8h32a8,8,0,0,1,8,8V200h16V40a8,8,0,0,1,8-8h40a8,8,0,0,1,8,8V200h8A8,8,0,0,1,232,208Z"/></symbol>
-  <symbol id="i-settings" viewBox="0 0 256 256"><path d="M40,92H70.06a36,36,0,0,0,67.88,0H216a12,12,0,0,0,0-24H137.94a36,36,0,0,0-67.88,0H40a12,12,0,0,0,0,24Zm64-24A12,12,0,1,1,92,80,12,12,0,0,1,104,68Zm112,96H201.94a36,36,0,0,0-67.88,0H40a12,12,0,0,0,0,24h94.06a36,36,0,0,0,67.88,0H216a12,12,0,0,0,0-24Zm-48,24a12,12,0,1,1,12-12A12,12,0,0,1,168,188Z"/></symbol>
-  <symbol id="i-settings-on" viewBox="0 0 256 256"><path d="M32,80a8,8,0,0,1,8-8H77.17a28,28,0,0,1,53.66,0H216a8,8,0,0,1,0,16H130.83a28,28,0,0,1-53.66,0H40A8,8,0,0,1,32,80Zm184,88H194.83a28,28,0,0,0-53.66,0H40a8,8,0,0,0,0,16H141.17a28,28,0,0,0,53.66,0H216a8,8,0,0,0,0-16Z"/></symbol>
-  <symbol id="i-close" viewBox="0 0 256 256"><path d="M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z"/></symbol>
-  <symbol id="i-mic" viewBox="0 0 256 256"><path d="M80,128V64a48,48,0,0,1,96,0v64a48,48,0,0,1-96,0Zm128,0a8,8,0,0,0-16,0,64,64,0,0,1-128,0,8,8,0,0,0-16,0,80.11,80.11,0,0,0,72,79.6V240a8,8,0,0,0,16,0V207.6A80.11,80.11,0,0,0,208,128Z"/></symbol>
-  <symbol id="i-mic-off" viewBox="0 0 256 256"><path d="M213.38,229.92a8,8,0,0,1-11.3-.54l-30.92-34A78.83,78.83,0,0,1,136,207.59V240a8,8,0,0,1-16,0V207.6A80.11,80.11,0,0,1,48,128a8,8,0,0,1,16,0,64.07,64.07,0,0,0,64,64,63.41,63.41,0,0,0,32.21-8.68l-11.1-12.2A48,48,0,0,1,80,128V95.09L42.08,53.38A8,8,0,0,1,53.92,42.62l160,176A8,8,0,0,1,213.38,229.92Zm-24.19-63.13a7.88,7.88,0,0,0,3.51.82,8,8,0,0,0,7.19-4.49A79.16,79.16,0,0,0,208,128a8,8,0,0,0-16,0,63.32,63.32,0,0,1-6.48,28.09A8,8,0,0,0,189.19,166.79Zm-27.33-29.22A8,8,0,0,0,175.74,133a49.49,49.49,0,0,0,.26-5V64A48,48,0,0,0,84,44.87a8,8,0,0,0,1.41,8.57Z"/></symbol>
-  <symbol id="i-options" viewBox="0 0 256 256"><path d="M40,92H70.06a36,36,0,0,0,67.88,0H216a12,12,0,0,0,0-24H137.94a36,36,0,0,0-67.88,0H40a12,12,0,0,0,0,24Zm64-24A12,12,0,1,1,92,80,12,12,0,0,1,104,68Zm112,96H201.94a36,36,0,0,0-67.88,0H40a12,12,0,0,0,0,24h94.06a36,36,0,0,0,67.88,0H216a12,12,0,0,0,0-24Zm-48,24a12,12,0,1,1,12-12A12,12,0,0,1,168,188Z"/></symbol>
-  <symbol id="i-prev" viewBox="0 0 256 256"><path d="M168.49,199.51a12,12,0,0,1-17,17l-80-80a12,12,0,0,1,0-17l80-80a12,12,0,0,1,17,17L97,128Z"/></symbol>
-  <symbol id="i-next" viewBox="0 0 256 256"><path d="M184.49,136.49l-80,80a12,12,0,0,1-17-17L159,128,87.51,56.49a12,12,0,1,1,17-17l80,80A12,12,0,0,1,184.49,136.49Z"/></symbol>
-  <symbol id="i-listen" viewBox="0 0 256 256"><path d="M160,32.25V223.69a8.29,8.29,0,0,1-3.91,7.18,8,8,0,0,1-9-.56l-65.57-51A4,4,0,0,1,80,176.16V79.84a4,4,0,0,1,1.55-3.15l65.57-51a8,8,0,0,1,10,.16A8.27,8.27,0,0,1,160,32.25ZM60,80H32A16,16,0,0,0,16,96v64a16,16,0,0,0,16,16H60a4,4,0,0,0,4-4V84A4,4,0,0,0,60,80Zm126.77,20.84a8,8,0,0,0-.72,11.3,24,24,0,0,1,0,31.72,8,8,0,1,0,12,10.58,40,40,0,0,0,0-52.88A8,8,0,0,0,186.74,100.84Zm40.89-26.17a8,8,0,1,0-11.92,10.66,64,64,0,0,1,0,85.34,8,8,0,1,0,11.92,10.66,80,80,0,0,0,0-106.66Z"/></symbol>
-  <symbol id="i-show" viewBox="0 0 256 256"><path d="M247.31,124.76c-.35-.79-8.82-19.58-27.65-38.41C194.57,61.26,162.88,48,128,48S61.43,61.26,36.34,86.35C17.51,105.18,9,124,8.69,124.76a8,8,0,0,0,0,6.5c.35.79,8.82,19.57,27.65,38.4C61.43,194.74,93.12,208,128,208s66.57-13.26,91.66-38.34c18.83-18.83,27.3-37.61,27.65-38.4A8,8,0,0,0,247.31,124.76ZM128,168a40,40,0,1,1,40-40A40,40,0,0,1,128,168Z"/></symbol>
-  <symbol id="i-misheard" viewBox="0 0 256 256"><path d="M213.92,210.62a8,8,0,1,1-11.84,10.76L191.8,210.07a103.18,103.18,0,0,0,11.83-10.77ZM64.2,45.93,53.92,34.62A8,8,0,1,0,42.08,45.38L52.37,56.7A103.18,103.18,0,0,1,64.2,45.93ZM203.63,199.3,64.2,45.93A103.94,103.94,0,0,1,203.63,199.3ZM159,104a32,32,0,0,0-20.08-22.09,8,8,0,0,0-5.45,15,16,16,0,0,1,10,11,8,8,0,0,0,7.74,6,7.68,7.68,0,0,0,2-.26A8,8,0,0,0,159,104Zm33,8a64,64,0,0,0-85.89-60.16,8,8,0,0,0,5.47,15A48,48,0,0,1,176,112a8,8,0,0,0,16,0Zm-44,56a20,20,0,0,1-20-20,24.11,24.11,0,0,1,1-7l-20.45-22.5A7.91,7.91,0,0,1,104,120a8,8,0,0,1-8-8,32,32,0,0,1,.68-6.56L84.39,91.92A47.59,47.59,0,0,0,80,112c0,11.9,6.71,20.5,13.82,29.6,7,8.92,14.18,18.15,14.18,30.4a20,20,0,0,0,34,14.29,8,8,0,1,1,11.19,11.42A36,36,0,0,1,92,172c0-6.74-5-13.14-10.79-20.55C73.54,141.63,64,129.41,64,112a63.5,63.5,0,0,1,9-32.66L52.37,56.7A103.94,103.94,0,0,0,191.8,210.07L153,167.37A19.82,19.82,0,0,1,148,168Z"/></symbol>
-  <symbol id="i-beat" viewBox="0 0 256 256"><path d="M187.14,114.84l26.78-29.46a8,8,0,0,0-11.84-10.76l-20.55,22.6-17.2-54.07A15.94,15.94,0,0,0,149.08,32H106.91A15.94,15.94,0,0,0,91.66,43.15l-50.91,160A16,16,0,0,0,56,224H200a16,16,0,0,0,15.25-20.85ZM71.27,160,106.91,48h42.17l20,62.9L124.46,160Zm74.81,0,28.62-31.48,10,31.48Z"/></symbol>
-  <symbol id="i-page" viewBox="0 0 256 256"><path d="M220,48V88a12,12,0,0,1-24,0V60H168a12,12,0,0,1,0-24h40A12,12,0,0,1,220,48ZM88,196H60V168a12,12,0,0,0-24,0v40a12,12,0,0,0,12,12H88a12,12,0,0,0,0-24Zm120-40a12,12,0,0,0-12,12v28H168a12,12,0,0,0,0,24h40a12,12,0,0,0,12-12V168A12,12,0,0,0,208,156ZM88,36H48A12,12,0,0,0,36,48V88a12,12,0,0,0,24,0V60H88a12,12,0,0,0,0-24Z"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M3 8h9.500M20.500 8H21M3 16h.5M11.500 16H21"/><circle cx="16.500" cy="8" r="3.200" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.200"/><circle cx="7.500" cy="16" r="3.200" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.200"/></symbol>
+  <symbol id="i-options" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M3 8h9.500M20.500 8H21M3 16h.5M11.500 16H21"/><circle cx="16.500" cy="8" r="3.200" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.200"/><circle cx="7.500" cy="16" r="3.200" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.200"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="M5.200 3.700c0-1.500 1.600-2.400 2.900-1.700l13 7.900c1.300.8 1.300 2.600 0 3.400l-13 7.900c-1.300.8-2.900-.2-2.900-1.700z" transform="translate(.4 .4)"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="3.200" d="M4.500 12.800l5 5L19.700 6.400"/></symbol>
+  <symbol id="i-close" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.500" d="M4.500 4.500l15 15M19.500 4.500l-15 15"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.700" d="M15.500 4L7.500 12l8 8"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.700" d="M8.500 4l8 8-8 8"/></symbol>
+  <symbol id="i-mic" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="12.500" rx="4" fill="currentColor"/><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.100" d="M4.300 11.200a7.700 7.700 0 0 0 15.400 0M12 19v3"/></symbol>
+  <symbol id="i-listen" viewBox="0 0 24 24"><path fill="currentColor" stroke="currentColor" stroke-width="1.800" stroke-linejoin="round" d="M3 9h3.600L12 4.500v15L6.600 15H3z"/><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.100" d="M15.600 8.700q2.800 3.300 0 6.600M18.800 6q5 6 0 12"/></symbol>
+  <symbol id="i-show" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 4.800c5.300 0 9 3.500 10.800 6.500.3.500.3 1 0 1.500C21 15.700 17.300 19.200 12 19.200S3 15.700 1.200 12.800c-.3-.5-.3-1 0-1.500C3 8.300 6.700 4.800 12 4.800zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></symbol>
+  <symbol id="i-misheard" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.100" d="M6.300 13.200A6.200 6.200 0 0 1 5.500 10c0-1 .2-1.900.6-2.700M8.700 4.400A6.400 6.400 0 0 1 18.300 10c0 1.900-.8 3.100-1.700 4.100M8.300 15.300c.9 1.300.7 2.300 1.300 3.600.9 2 3.700 2.200 4.700.2M3.500 3.500l17 17"/></symbol>
+  <symbol id="i-beat" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.100" d="M9 3.500h6l3.700 17H5.300zM6.700 14.500h10.600M12 14.500l6.300-9"/></symbol>
+  <symbol id="s-mem" viewBox="0 0 28 28"><rect x="3" y="4.500" width="22" height="19" rx="3.800" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.200"/><path fill="currentColor" d="M8.600 5h3.600v9.400H8.600zM15.800 5h3.600v9.400h-3.600z"/><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.200" d="M10.400 15v8M17.600 15v8"/></symbol>
+  <symbol id="s-stay" viewBox="0 0 28 28"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.300" d="M4 5.500q2.500 13 10.500 14.300 5 .8 9.500 1.200"/><circle cx="4.500" cy="6" r="2.800" fill="currentColor"/><circle cx="14" cy="19.600" r="2.800" fill="currentColor"/></symbol>
+  <symbol id="s-spd" viewBox="0 0 28 28"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.300" d="M4.500 21.300a11.400 11.400 0 1 1 19 0"/><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.400" d="M14 16.200l5-6"/><circle cx="14" cy="16.200" r="2.500" fill="currentColor"/></symbol>
+  <symbol id="s-mix" viewBox="0 0 28 28"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.300" d="M4 9.300h18M17.500 4.800L22 9.300l-4.500 4.500M24 18.700H6M10.500 14.200L6 18.700l4.500 4.500"/></symbol>
+  <symbol id="s-next" viewBox="0 0 28 28"><rect x="3.500" y="5.500" width="21" height="18" rx="4.200" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.200"/><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.200" d="M4 11.700h20M9 3v4M19 3v4"/></symbol>
+  <symbol id="s-time" viewBox="0 0 28 28"><circle cx="14" cy="14" r="10.500" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.200"/><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.300" d="M14 8.200V14l4 2.600"/></symbol>
 </svg>
 
-<nav class="tabs" id="tabs" aria-label="Reflex">
-  <div class="brand"><img id="brandMiniIcon" alt="" width="30" height="30"><span>Reflex</span></div>
-  <button type="button" class="tab is-on" data-tab="today"><svg class="off"><use href="#i-today"/></svg><svg class="on"><use href="#i-today-on"/></svg><span>Today</span></button>
-  <button type="button" class="tab" data-tab="practice"><svg class="off"><use href="#i-practice"/></svg><svg class="on"><use href="#i-practice-on"/></svg><span>Memorize</span></button>
-  <button type="button" class="tab" data-tab="progress" id="practicePlanBtn"><svg class="off"><use href="#i-progress"/></svg><svg class="on"><use href="#i-progress-on"/></svg><span>Progress</span></button>
-  <button type="button" class="tab tab-last" data-tab="settings" id="optionsBtn"><svg class="off"><use href="#i-settings"/></svg><svg class="on"><use href="#i-settings-on"/></svg><span>Settings</span></button>
-</nav>
+<div id="safeFoot" aria-hidden="true"></div>
+<header class="bar" id="tabs">
+  <div class="brand">Reflex</div>
+  <nav class="seg nav" aria-label="Reflex">
+    <button type="button" class="seg-btn is-on" data-tab="today">Today</button>
+    <button type="button" class="seg-btn" data-tab="practice">Memorize</button>
+    <button type="button" class="seg-btn" data-tab="progress" id="practicePlanBtn">Stats</button>
+  </nav>
+  <button type="button" class="gear" data-tab="settings" id="optionsBtn" aria-label="Settings"><svg><use href="#i-settings"/></svg></button>
+</header>
 
 <main class="pages" id="pages">
 
-  <!-- Today -->
+  <!-- Today: how long, what is in it, and the button; the week is an octave, a key to a day -->
   <section class="page" data-page="today" id="pageToday">
-    <div class="hero">
-      <div class="hero-say">
-        <p id="tdTrial" class="td-trial hidden"></p>
-        <header class="hero-head">
-          <h1 id="tdDay">Today</h1>
-          <p id="tdMins"></p>
-        </header>
-        <p class="hero-big" id="tdBig"></p>
-        <p class="hero-known" id="tdKnown"></p>
-      </div>
-      <div id="tdOctave" class="octave"></div>
+    <p id="tdTrial" class="td-trial hidden"></p>
+    <div class="td-top">
+      <h1 class="td-big" id="tdBig"></h1>
+      <p class="td-work" id="tdWork"></p>
     </div>
-    <div class="td-body">
-      <div class="td-go">
-        <p class="td-work" id="tdWork"></p>
-        <button type="button" class="btn-main btn-start" id="tdStart">Start</button>
-        <p class="td-note" id="tdNote"></p>
-      </div>
-      <div class="td-week">
-        <div class="td-week-h"><h2>This week</h2><p id="tdWeekSum"></p></div>
-        <div id="tdWeek" class="week"></div>
-      </div>
+    <div class="td-line" id="tdLine">
+      <div class="td-music" id="tdMusic" aria-hidden="true"></div>
+      <button type="button" class="go" id="tdStart"><span class="go-dot"><svg><use href="#i-play" id="tdIcon"/></svg></span><span class="go-say" id="tdGo">Start</span></button>
     </div>
+    <p class="td-note" id="tdNote"></p>
+    <div class="td-week-h" id="tdWeekSum"></div>
+    <div id="tdWeek" class="week"></div>
   </section>
 
-  <!-- Memorize: pick a topic, then learn what is next in it or be tested on what you have -->
+  <!-- Memorize: a line of music for each topic. Open one to learn what is next in it or be tested on what you have -->
   <section class="page" data-page="practice" id="pagePractice" hidden>
-    <div class="col col-wide">
-      <header class="page-head"><h1>Memorize</h1><p>Learn what’s next, or test what you have.</p></header>
-      <div class="cards" id="topicCards"></div>
+    <div class="keyline" id="memKey"></div>
+    <div id="topicCards"></div>
+    <div class="col rows-col">
       <div class="rows">
+        <button type="button" class="row row-btn" data-topic="pieces" id="piecesBtn"><span><b>Pieces</b><small id="piecesSub"></small></span><svg class="chev"><use href="#i-next"/></svg></button>
         <button type="button" class="row row-btn" id="weakBtn"><span><b>What you’re still learning</b><small id="weakSub"></small></span><svg class="chev"><use href="#i-next"/></svg></button>
         <button type="button" class="row row-btn" id="landmarksGuideBtn"><span><b>Seven landmark notes</b><small>A one-page reference</small></span><svg class="chev"><use href="#i-next"/></svg></button>
+        <div class="row"><span><b>Finishing</b><small id="finishSub"></small></span></div>
       </div>
     </div>
   </section>
   <section class="page" data-page="topic" id="pageTopic" hidden>
-    <div class="col col-wide" id="topicBox"></div>
+    <div id="topicBox"></div>
   </section>
   <div class="pickbar hidden" id="pickBar"></div>
 
-  <!-- Progress -->
+  <!-- Stats: one question to a page, answered by one picture; a wide screen shows all six at once -->
   <section class="page" data-page="progress" id="pageProgress" hidden>
-    <div class="col col-wide">
-      <header class="page-head"><h1>Progress</h1></header>
-      <div class="seg pg-seg" id="pgSeg" role="tablist"><button type="button" class="seg-btn active" data-pg="stats" role="tab">Stats</button><button type="button" class="seg-btn" data-pg="map" role="tab">What you know</button></div>
-      <div id="statsBox"></div>
-      <div id="practicePlanProgressBox" class="hidden"></div>
-    </div>
+    <div class="st-tabs" id="stTabs" role="tablist"></div>
+    <div id="statsBox"></div>
   </section>
 
   <!-- Settings -->
@@ -134,8 +133,14 @@
           </select></label>
         <div class="row"><span><b>Answer on the screen</b><small>Tap the keys here instead of playing your piano</small></span>
           <button id="optTestStripBtn" type="button" class="switch" role="switch">Off</button></div>
-        <div class="row"><span><b>Daily reminder</b><small id="remHelp">Adds a repeating event to your calendar</small></span>
+        <div class="row"><span><b>Daily reminder</b><small id="remHelp">Repeats in your calendar</small></span>
           <span class="row-group"><input type="time" class="rx-remtime" value="19:30" data-rx-time="1" aria-label="Reminder time"><button type="button" class="btn-soft" data-rx-act="remind">Add</button></span></div>
+      </div>
+
+      <h2 class="set-h">Look</h2>
+      <div class="rows">
+        <label class="row"><span><b>Day or night</b><small id="lookHelp"></small></span>
+          <select id="lookSelect"><option value="">Same as this device</option><option value="day">Day</option><option value="night">Night</option></select></label>
       </div>
 
       <h2 class="set-h">Microphone</h2>
@@ -189,7 +194,7 @@
         <div class="row"><span><b>Random sharps and flats in Notes</b></span>
           <button id="optAccBtn" type="button" class="switch" role="switch">Off</button></div>
       </div>
-      <p class="set-foot">Reflex <span id="rxVersionTag">8</span><span class="keys-help">Keyboard: <kbd>Space</kbd> show me, <kbd>P</kbd> listen, <kbd>U</kbd> misheard, <kbd>M</kbd> microphone, <kbd>R</kbd> again, <kbd>Esc</kbd> close</span></p>
+      <p class="set-foot">Reflex <span id="rxVersionTag">9</span><span class="keys-help">Keyboard: <kbd>Space</kbd> show me, <kbd>P</kbd> listen, <kbd>U</kbd> misheard, <kbd>M</kbd> microphone, <kbd>R</kbd> again, <kbd>Esc</kbd> close</span></p>
     </div>
   </section>
 </main>
@@ -245,12 +250,13 @@
       <p id="ovKicker" class="res-kick"></p>
       <h2 id="ovTitle"></h2>
       <p id="ovSub" class="res-sub"></p>
+      <div id="ovLine" class="res-line hidden"></div>
       <div id="ovStatsRow" class="res-stats hidden"></div>
-      <div id="ovTrendRow" class="res-more hidden"></div>
       <div class="res-act">
+        <button id="ovSecondaryBtn" type="button" class="btn-white hidden">Again</button>
         <button id="ovPrimaryBtn" type="button" class="btn-main">Continue</button>
-        <button id="ovSecondaryBtn" type="button" class="btn-soft hidden">Again</button>
       </div>
+      <div id="ovTrendRow" class="res-more hidden"></div>
     </div>
   </div>
 

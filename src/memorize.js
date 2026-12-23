@@ -6,7 +6,7 @@
      ===================================================================== */
   const RX_TOPIC_N = { notes: 4, rhythm: 3, chords: 3, scales: 2, accidentals: 4, intervals: 3, keys: 3 };
   let rxTopic = "notes", rxPicked = new Set();
-  function rxOpenTopic(tr) { if (tr === "pieces") { rxOpenDrill("pieces"); return; } rxTopic = tr; rxPicked.clear(); rxGo("topic"); }
+  function rxOpenTopic(tr) { if (tr === "pieces") { rxOpenDrill("pieces"); return; } rxTopic = tr; rxPicked.clear(); const at = rxView === "practice" ? window.scrollY : 0; rxGo("topic"); rxFromTopic = at; }
 
   // what a thing is built from has to be met first: a chord on the staff needs its notes, a position needs its chord
   function rxTopicReady(id) {
@@ -40,19 +40,18 @@
 
   /* ---------- the map of a topic ---------- */
   function rxTopicMap(tr) {
-    const G = (f) => RX_GROUPS.filter(g => g.track === tr && (!f || f(g))).flatMap(g => g.items);
-    const sub = (t) => `<h2 class="tp-sub">${t}</h2>`, grid = (ids) => `<div class="grid-ch">${ids.map(id => rxChip(id, "sq")).join("")}</div>`, tags = (ids) => `<div class="tags">${ids.map(id => rxChip(id)).join("")}</div>`;
+    const G = (f) => RX_GROUPS.filter(g => g.track === tr && (!f || f(g))).flatMap(g => g.items), part = (t, body, full) => `<section${full ? ' class="is-full"' : ""}><h2 class="tp-sub">${t}</h2>${body}</section>`;
+    const grid = (ids) => `<div class="grid-ch">${ids.map(id => rxChip(id, "sq")).join("")}</div>`, tags = (ids) => `<div class="tags">${ids.map(id => rxChip(id)).join("")}</div>`;
     const roots = ["C", "G", "D", "A", "E", "B", "F#", "Db", "Ab", "Eb", "Bb", "F"], minors = ["Am", "Em", "Bm", "F#m", "C#m", "G#m", "Ebm", "Bbm", "Fm", "Cm", "Gm", "Dm"], sevens = roots.map(r => r + "7");
     const have = (f, l) => l.map(k => `${f}:${k}`).filter(id => RX_GROUP_OF[id]);
     if (tr === "notes") return `<div id="tpStaff" class="map-staff"></div>`;
-    if (tr === "accidentals") return RX_GROUPS.filter(g => g.track === tr).map(g => sub(rxEsc(g.title)) + tags(g.items)).join("");
-    if (tr === "chords") return sub("Major, from the name") + grid(have("chy", roots)) + sub("Minor") + grid(have("chy", minors)) + sub("Sevenths") + grid(have("chy", sevens))
-      + sub("Read from the staff") + grid(have("chs", roots.concat(minors, sevens))) + sub("Inversions") + tags(G(g => rxFacet(g.items[0]) === "inv")) + sub("By ear") + tags(G(g => rxFacet(g.items[0]) === "ear"));
-    if (tr === "intervals") return sub("Read from the staff") + tags(["2", "3", "4", "5", "6", "7", "8"].map(k => "rd:" + k)) + sub("Played above a note") + tags(["m2", "M2", "m3", "M3", "P4", "TT", "P5", "m6", "M6", "m7", "M7", "P8"].map(k => "inm:" + k))
-      + sub("By ear, going up") + tags(G(g => /^ear:\+/.test(g.items[0])).sort((a, b) => Number(rxKey(a)) - Number(rxKey(b)))) + sub("By ear, going down") + tags(G(g => /^ear:-/.test(g.items[0])));
-    if (tr === "scales") return rxScaleRing() + sub("Harmonic minors") + tags(G(g => /_harm/.test(g.items[0])));
-    if (tr === "keys") return sub("Major") + grid(have("ks", RX_FIFTHS)) + sub("Minor") + grid(RX_FIFTHS.map(k => "ksm:" + (RX_MIN_OF_FIFTH[k] || "")).filter(id => RX_GROUP_OF[id])) + sub("Reading notes in the key") + grid(have("ksr", RX_FIFTHS));
-    return RX_GROUPS.filter(g => g.track === tr).map(g => sub(rxEsc(g.title)) + tags(g.items)).join("");
+    if (tr === "chords") return part("Major", grid(have("chy", roots))) + part("Minor", grid(have("chy", minors))) + part("Sevenths", grid(have("chy", sevens)))
+      + part("Inversions", tags(G(g => rxFacet(g.items[0]) === "inv"))) + part("Read from the staff", grid(have("chs", roots.concat(minors, sevens))), true) + part("By ear", tags(G(g => rxFacet(g.items[0]) === "ear")));
+    if (tr === "intervals") return part("Read from the staff", tags(["2", "3", "4", "5", "6", "7", "8"].map(k => "rd:" + k))) + part("Played above a note", tags(["m2", "M2", "m3", "M3", "P4", "TT", "P5", "m6", "M6", "m7", "M7", "P8"].map(k => "inm:" + k)))
+      + part("By ear, going up", tags(G(g => /^ear:\+/.test(g.items[0])).sort((a, b) => Number(rxKey(a)) - Number(rxKey(b))))) + part("By ear, going down", tags(G(g => /^ear:-/.test(g.items[0]))));
+    if (tr === "scales") return `<section>${rxScaleRing()}</section>` + part("Harmonic minors", tags(G(g => /_harm/.test(g.items[0]))));
+    if (tr === "keys") return part("Major", grid(have("ks", RX_FIFTHS))) + part("Minor", grid(RX_FIFTHS.map(k => "ksm:" + (RX_MIN_OF_FIFTH[k] || "")).filter(id => RX_GROUP_OF[id]))) + part("Reading notes in the key", grid(have("ksr", RX_FIFTHS)));
+    return RX_GROUPS.filter(g => g.track === tr).map(g => part(rxEsc(g.title), tags(g.items))).join("");
   }
   const RX_MIN_OF_FIFTH = {};
   Object.keys(RX_MINOR_OF).forEach(m => { RX_MIN_OF_FIFTH[RX_MINOR_OF[m]] = m; });
@@ -74,15 +73,21 @@
     return `${w.length === 1 ? "One is" : `${w.length} are`} waiting for ${w.length === 1 ? "its" : "their"} four-week test, ${w.length === 1 ? "" : "the first "}${rxWhen(Math.min(...w.map(id => rxSt(id).due)))}.`;
   }
   function rxRenderTopic() {
-    const tr = rxTopic, ids = rxTrackItems(tr), met = ids.filter(id => rxSt(id)).length, test = rxTopicTest(tr).length, line = rxExamLine(tr), wait = rxWaitSay(tr), next = rxTopicNext(tr), names = rxNames(next);
-    const say = next.length ? (names ? `Next: ${names}` : `Next: ${next.length} new patterns`) : met === ids.length ? "You’ve learned them all." : "What’s left is built on things you haven’t met yet.";
-    rxEl("topicBox").innerHTML = `<header class="tp-head"><button type="button" class="icon-btn" data-do="back" aria-label="Back to Memorize"><svg><use href="#i-prev"/></svg></button><h1>${rxEsc(RX_TRACK_NAME[tr])}</h1><p>${met} of ${ids.length}</p></header>
-      <div class="tp-go"><p>${rxEsc(say)}</p><div>${next.length ? `<button type="button" class="btn-main" data-do="learn">Learn ${next.length} new</button>` : ""}${test ? `<button type="button" class="${next.length ? "btn-white" : "btn-main"}" data-do="test">Test me</button>` : ""}</div></div>
-      ${wait || (line && met) ? `<p class="tp-note">${rxEsc([line && met ? line : "", wait].filter(Boolean).join(" "))}</p>` : ""}<p class="tp-pick">Or tap the ones you want.</p><div id="tpMap">${rxTopicMap(tr)}</div>
-      <div class="pg-key tp-key"><span><i style="background:#fff;box-shadow:inset 0 0 0 1.5px #93A5DF"></i>to come</span><span><i style="background:${RX_K[1]}"></i>learning</span><span><i style="background:${RX_K[2]}"></i>held overnight</span><span><i style="background:${RX_K[3]}"></i>held a week</span><span><i style="background:${RX_K[4]}"></i>memorized</span></div>
+    const tr = rxTopic, ids = rxTrackItems(tr), met = ids.filter(id => rxSt(id)).length, test = rxTopicTest(tr).length, line = rxExamLine(tr), wait = rxWaitSay(tr), next = rxTopicNext(tr), names = rxNames(next), W = document.documentElement.clientWidth;
+    const say = next.length ? (names ? `<b>Next:</b> ${rxEsc(names)}.` : `<b>Next:</b> ${next.length} new patterns.`) : met === ids.length ? "You’ve learned them all." : "What’s left is built on things you haven’t met yet.";
+    const go = `<div class="tp-go">${next.length ? `<button type="button" class="btn-main" data-do="learn">Learn ${next.length} new</button>` : ""}${test ? `<button type="button" class="${next.length ? "btn-white" : "btn-main"}" data-do="test">Test me</button>` : ""}</div>
+      <p class="tp-say">${say} Or tap the ones you want.</p>`, more = [line && met ? line : "", wait].filter(Boolean).join(" ");
+    const map = `<div class="tp-map${W >= 900 && tr !== "notes" ? " tp-wide" : ""}" id="tpMap">${rxTopicMap(tr)}</div>`, groups = RX_GROUPS.filter(g => g.track === tr);
+    rxEl("topicBox").innerHTML = `<header class="tp-head"><button type="button" class="icon-btn" data-do="back" aria-label="Back to Memorize"><svg><use href="#i-prev"/></svg></button><h1>${rxEsc(RX_TRACK_NAME[tr])}</h1><p><b>${met}</b> of ${ids.length}</p></header>
+      ${tr === "notes" ? map + go : `<div class="tp-line">${muTrack(tr, W, W >= 900 ? 15 : 12.5, { pad: rxGut(), up: 3.9, down: 1.9 })}</div>` + go + map}
+      <div class="keyline tp-key">${RX_KEYLINE}</div>${more ? `<p class="tp-say tp-wait">${rxEsc(more)}</p>` : ""}
+      ${groups.length > 1 ? `<details class="tp-more"><summary>See every group</summary>${tr === "rhythm" ? rxRhythmLines(groups) : rxGroupLines(groups)}</details>` : ""}
       ${RX_FREE[tr].length ? `<div class="rows">${RX_FREE[tr].map(([mode, t]) => `<button type="button" class="row row-btn" data-free="${mode}"><span><b>${t}</b><small>${rxEsc(rxFreeSay(mode))}</small></span><svg class="chev"><use href="#i-next"/></svg></button>`).join("")}</div>` : ""}`;
     if (tr === "notes") rxStaffPicture(rxEl("tpStaff"));
     rxRingPicks(); rxPickBar();
+  }
+  function rxRhythmLines(groups) {
+    return `<div class="lines">${groups.map(g => { const met = g.items.some(id => rxSt(id)); return `<div class="line${met ? "" : " is-off"}"><span class="line-r"><span class="line-g">${rxRhythmGlyphs(rxKey(g.items[/\|w$/.test(g.items[0]) ? 1 : 0]).split("|")[1])}</span><span>${rxEsc(g.title)}</span></span>${rxStageBar(g.items)}</div>`; }).join("")}</div>`;
   }
   // a slice of the ring that is picked gets the same outline as a picked key: white, then blue
   function rxRingPicks() {
@@ -98,7 +103,7 @@
     const f = rxFacet(ids[0] || ""), one = ids.every(id => rxFacet(id) === f);
     if (!ids.length || f === "rh") return "";
     if (f === "sc") { const p = ids.map(id => rxScaleParts(rxKey(id))), key = p[0].k; if (p.length > 1 && p.every(x => x.k === key)) return `${p[0].name}, each hand`; return p.map(x => `${x.name}, ${RX_HAND[x.h]}`).join(", then "); }
-    const name = (id) => rxFacet(id) === "note" ? rxPosName(id) : one && RX_ASKED[f] != null ? rxChipText(id) : rxShortLabel(id), n = ids.map(name);
+    const name = (id) => rxFacet(id) === "note" ? rxPosName(id) : one && RX_ASKED[f] != null ? rxChipText(id) : rxShortLabel(id), all = ids.map(name), n = all.filter((t, i) => all.indexOf(t) === i).map(t => rxFacet(ids[all.indexOf(t)]) === "note" && all.lastIndexOf(t) > all.indexOf(t) ? `${t} in both clefs` : t);
     return (n.length > 1 ? `${n.slice(0, -1).join(", ")} and ${n[n.length - 1]}` : n[0]) + (one ? RX_ASKED[f] || "" : "");
   }
   function rxChipText(id) { const t = document.createElement("i"); t.innerHTML = rxChipLabel(id); return /^(inm|ear|rd)$/.test(rxFacet(id)) ? lc(t.textContent) : t.textContent; }
@@ -121,7 +126,7 @@
     if (on && el && !bar.classList.contains("hidden")) { const under = el.getBoundingClientRect().bottom + 14 - bar.getBoundingClientRect().top; if (under > 0) window.scrollBy({ top: under, behavior: "smooth" }); }
   }
   function rxBindMemorize() {
-    rxEl("topicCards").addEventListener("click", e => { const b = e.target.closest("[data-topic]"); if (b) rxOpenTopic(b.dataset.topic); });
+    rxEl("pagePractice").addEventListener("click", e => { const b = e.target.closest("[data-topic]"); if (b) rxOpenTopic(b.dataset.topic); });
     rxEl("topicBox").addEventListener("click", e => {
       const go = e.target.closest("[data-do]"), free = e.target.closest("[data-free]"), k = e.target.closest("#tpMap [data-id], #tpMap [data-note]");
       if (go) rxTopicDo(go.dataset.do);
@@ -241,4 +246,5 @@
     stats.push([mins, mins === 1 ? "minute" : "minutes"]);
     showStageOverlay(name, title, sub, () => rxCloseStage(), again, go, stats, rxTagLists(lists));
     document.getElementById("ovPrimaryBtn").textContent = "Done";
+    rxFinishLine(o.mode === "learn" ? uniq(o.fresh).map(id => ({ id, c: "new" })) : uniq(o.miss).map(id => ({ id, c: "no" })).concat(uniq(o.got.concat(o.slow)).filter(id => !o.miss.includes(id)).map(id => ({ id, c: MU_K[rxStage(id)] }))));
   }

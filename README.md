@@ -4,7 +4,7 @@ A piano trainer that listens through the microphone. It teaches the fundamentals
 
 - **Today** is the lesson. It decides what to practise.
 - **Memorize** is for choosing: pick a topic, learn the next few things in it, be tested on what you have, or tap exactly the ones you want. It all goes on the same record as the lesson.
-- **Progress** has the stats (how much is memorized, what would come back right now, what stays, how long it lasts, speed, mix-ups, what is coming back, when it will all be learned, time) and a map of everything known.
+- **Stats** answers six questions: how much is memorized, how much stays, how fast you are, what you mix up, what is coming, and how long you have played. Each has one picture and the study behind it.
 
 Live at https://bfvaseghi.github.io/reflex/
 
@@ -13,9 +13,13 @@ Live at https://bfvaseghi.github.io/reflex/
 | | |
 |---|---|
 | `index.html`, `sw.js`, `manifest.webmanifest`, fonts, icons, libraries, `piano.bin` | the live page, version 8 since December 23, 2026 |
-| `src/`, `build.py` | what it is built from |
-| `new/` | where version 8 was tried first; it now leads to the live page |
+| `new/` | version 9, a new look, to try at https://bfvaseghi.github.io/reflex/new/ |
+| `src/`, `build.py` | what version 9 is built from (version 8’s is at commit 7fd9fe2) |
 | `licenses/` | the licenses of the type, the icons and the piano |
+
+## How it looks
+
+Everything is drawn as music. Today’s lesson is a line of what is due and what is new, a week is an octave whose keys go down as the days are played, a topic is a line of its own notes, and a chart is notes on five lines. Purple is being learned, blue has held a week, green is memorized, pale is still to come, and red is only ever a wrong answer. The pictures come from `src/draw.js` and take their colours by name from `src/styles.css`, where day and night each give the same names their own values. The page follows the device unless Settings says otherwise.
 
 ## What counts as memorized
 
@@ -34,9 +38,14 @@ The spacing follows Rawson and Dunlosky (2011), Bahrick and Phelps (1987) and Ba
 
 Commit and push to `main`. An open copy of the page notices the new build and reloads itself. A trial copy starts from the progress already in the browser and keeps its own record; whatever was practised in it joins the live record the first time the live page opens after the trial ends.
 
-## Going back to version 7
+## Going back
 
-Restore the root files from the commit before version 8 went live: `git checkout 351f44b -- index.html sw.js manifest.webmanifest apple-touch-icon.png icon-192.png icon-512.png`, then commit and push. The fonts and the library that only version 7 used (`cormorant-*.woff2`, `instrument-sans-*.woff2`, `tone-14.8.49.js`) are still in the folder for that reason. The record as version 7 last left it is kept in the browser under `reflex_before_8`.
+Restore the root files from an earlier commit, then commit and push:
+
+    git checkout 7fd9fe2 -- index.html sw.js manifest.webmanifest apple-touch-icon.png icon-192.png icon-512.png    version 8
+    git checkout 351f44b -- index.html sw.js manifest.webmanifest apple-touch-icon.png icon-192.png icon-512.png    version 7
+
+Versions 8 and 9 keep the same record. The fonts and the library that only version 7 used (`cormorant-*.woff2`, `instrument-sans-*.woff2`, `tone-14.8.49.js`) are still in the folder, and the record as version 7 last left it is kept in the browser under `reflex_before_8`.
 
 ## Made with
 

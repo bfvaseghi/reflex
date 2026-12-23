@@ -94,17 +94,18 @@
   }
 
   /* ---------- the Stats page ----------
-     One plain picture to a box, the answer in large figures, and under it, where there is one, what a study found. */
-  const RX_STUDIES = [
-    ["Bahrick and Phelps, Journal of Experimental Psychology: Learning, Memory, and Cognition, 1987", "https://www.gwern.net/doc/psychology/spaced-repetition/1987-bahrick.pdf", "a month between tests"],
-    ["Rawson and Dunlosky, Journal of Experimental Psychology: General, 2011", "https://doi.org/10.1037/a0023956", "how many times is enough"],
-    ["Karpicke and Roediger, Science, 2008", "https://pubmed.ncbi.nlm.nih.gov/18276894/", "testing yourself"],
-    ["Bahrick and others, Psychological Science, 1993", "https://www.psychologicalscience.org/journals/psychological-science/j.1467-9280.1993.tb00571.x/", "spacing over months"],
-    ["Grégoire, Perruchet and Poulin-Charronnat, Quarterly Journal of Experimental Psychology, 2014", "https://sc22231b1184e2bd1.jimcontent.com/download/version/1726342391/module/9918016721/name/LG_PP_&_BPC_QJEP.pdf", "how fast musicians name notes"],
-    ["Simmons, Journal of Research in Music Education, 2012", "https://doi.org/10.1177/0022429411424798", "a day between practices"],
-    ["FSRS, the memory model in Anki", "https://docs.ankiweb.net/faqs/what-spaced-repetition-algorithm.md", "how long things last"]
-  ];
-  const rxDates = (l, last) => l.map((d, i) => i === l.length - 1 ? last : i && d.slice(0, 7) === l[i - 1].slice(0, 7) ? String(Number(d.slice(8))) : rxDate(d));
+     Six questions, a page to each: the answer in a sentence, one picture, a few figures, and what a study found. The pictures
+     are music too: the five lines are the scale, and each note is a day, a week or a wait. A wide screen shows all six. */
+  const RX_STUDY = {
+    month: ["words practiced a month apart", "https://www.gwern.net/doc/psychology/spaced-repetition/1987-bahrick.pdf", "Bahrick and Phelps, Journal of Experimental Psychology: Learning, Memory, and Cognition, 1987"],
+    three: ["three spaced returns", "https://doi.org/10.1037/a0023956", "Rawson and Dunlosky, Journal of Experimental Psychology: General, 2011"],
+    test: ["a 2008 study", "https://pubmed.ncbi.nlm.nih.gov/18276894/", "Karpicke and Roediger, Science, 2008"],
+    years: ["one long study", "https://www.psychologicalscience.org/journals/psychological-science/j.1467-9280.1993.tb00571.x/", "Bahrick and others, Psychological Science, 1993"],
+    names: ["said its name aloud", "https://sc22231b1184e2bd1.jimcontent.com/download/version/1726342391/module/9918016721/name/LG_PP_&_BPC_QJEP.pdf", "Grégoire, Perruchet and Poulin-Charronnat, Quarterly Journal of Experimental Psychology, 2014"],
+    day: ["a 2012 study", "https://doi.org/10.1177/0022429411424798", "Simmons, Journal of Research in Music Education, 2012"],
+    fsrs: ["the memory model in Anki", "https://docs.ankiweb.net/faqs/what-spaced-repetition-algorithm.md", "FSRS, the memory model in Anki"]
+  };
+  const rxStudy = (k) => { const [t, u, n] = RX_STUDY[k]; return `<a href="${rxEsc(u)}" target="_blank" rel="noopener" title="${rxEsc(n)}">${rxEsc(t)}</a>`; };
   const rxDate = (d, o) => new Date(d + "T12:00:00").toLocaleDateString("en-US", o || { month: "short", day: "numeric" });
   function rxSpanText(days) {   // [figure, unit]
     if (days < 21) return [Math.max(1, Math.round(days)), Math.round(days) <= 1 ? "day" : "days"];
@@ -112,67 +113,125 @@
     if (days < 700) return [Math.round(days / 30.4), "months"];
     return [Math.round(days / 365 * 2) / 2, "years"];
   }
-  // a ring: what is memorized in blue, what you've learned in pale, the rest still white
-  function rxRing(mem, learned, n) {
-    const r = 50, C = 2 * Math.PI * r, arc = (f, c) => f > 0.002 ? `<circle cx="60" cy="60" r="${r}" fill="none" stroke="${c}" stroke-width="15" stroke-linecap="round" stroke-dasharray="${(C * Math.min(1, f)).toFixed(1)} ${C.toFixed(1)}" transform="rotate(-90 60 60)"/>` : "";
-    return `<svg class="ring-now" viewBox="0 0 120 120" aria-hidden="true"><circle cx="60" cy="60" r="${r}" fill="none" stroke="#fff" stroke-width="15"/>${arc(learned, RX_K[1])}${arc(mem, RX_K[3])}${n ? `<text x="60" y="63" class="rn-n">${n}</text><text x="60" y="80" class="rn-t">learned</text>` : ""}</svg>`;
+  const RX_PRO_SEC = 0.74;   // the time trained musicians take to a note
+  // notes standing on a scale of five lines: list [{v, top, foot, foot2, c, open}], v from 0 to 4 lines up; the stems hang to the floor
+  function rxNotesPic(W, g, list, o) {
+    const t = o || {}, pad = t.pad != null ? t.pad : W * 0.06, y = 4 * g + (t.up || 40), floor = y + (t.drop != null ? t.drop : 14), n = list.length, dx = (W - 2 * pad - (t.right || 0)) / n, hg = Math.min(t.head || 22, dx * 0.6), fs = t.size || 16;
+    let b = muLines(y, g, 0, W, "staff", 1.4);
+    (t.labels || []).forEach(([v, s]) => { b += muText(W - 10, y - v * g - 5, s, 13.5, { a: "end", w: 500, c: "faint" }); });
+    if (t.mark) b += `<path d="M0 ${muN(y - t.mark * g)}H${W}" stroke="${muV("ok")}" stroke-width="2.4" stroke-dasharray=".1 8" stroke-linecap="round"/>`;
+    list.forEach((q, i) => {
+      const x = pad + (i + 0.5) * dx, yh = y - q.v * g, c = q.c || "blue";
+      if (!q.none) b += muStem(x - MU_X * hg, yh + 0.1 * hg, Math.max(floor, yh + 0.9 * hg), hg * 1.15, c) + muHead(x, yh, hg, c, q.open);
+      else b += `<circle cx="${muN(x)}" cy="${muN(floor - 2)}" r="3" fill="${muV("later")}"/>`;
+      if (q.top) b += muText(x + (q.none ? 0 : 1), (q.none ? floor - 12 : yh - 0.72 * hg - 6), q.top, t.topSize || 20, { c: q.none ? "faint" : "ink", w: q.none ? 500 : 650 });
+      b += muText(x - (q.none ? 0 : MU_X * hg * 0.6), floor + fs * 1.45, q.foot, fs, { w: q.on ? 650 : 550, c: q.on ? "blue" : q.foot2 ? "ink" : "mute" });
+      if (q.foot2) b += muText(x - MU_X * hg * 0.6, floor + fs * 2.65, q.foot2, fs * 0.95, { w: 500, c: "mute" });
+    });
+    return muSvg(W, floor + fs * (list.some(q => q.foot2) ? 3.1 : 1.9), b, ` role="img" aria-label="${rxEsc(list.map(q => `${q.foot}${q.foot2 ? " " + q.foot2 : ""}: ${q.top || "none"}`).join(", "))}"`);
   }
-  // columns: [{v, top, foot, on}], the figure on each cap and its day or date underneath
-  function rxCols(list, tall) {
-    const hi = Math.max(1, ...list.map(x => x.v));
-    return `<div class="cols">${list.map(x => `<div class="col-1${x.on ? " is-on" : ""}"><b>${x.top}</b><i style="height:${Math.max(x.v ? 5 : 2, Math.round((tall || 88) * x.v / hi))}px"></i><span>${x.foot}</span></div>`).join("")}</div>`;
+  // a tune that comes down as you get faster: a note for each week, joined by fours
+  function rxSpeedPic(W, weeks, k) {
+    const g = 34 * k, step = Math.max(0.25, Math.ceil((Math.max(...weeks.map(w => w.s)) - 0.5) / 4 * 20) / 20), y = 4 * g + 62 * k, Y = (s) => y - (s - 0.5) / step * g, hg = 18, pad = W * 0.045, dx = (W - 2 * pad - 34) / Math.max(4, weeks.length), X = (i) => pad + (i + 0.5) * dx;
+    let b = muLines(y, g, 0, W, "staff", 1.4);
+    [0, 1, 2, 3, 4].forEach(k => { b += muText(W - 10, y - k * g - 5, `${(0.5 + k * step).toFixed(step * 100 % 10 ? 2 : 1)} s`, 13.5, { a: "end", w: 500, c: "faint" }); });
+    b += `<path d="M0 ${muN(Y(RX_PRO_SEC))}H${W}" stroke="${muV("ok")}" stroke-width="2.4" stroke-dasharray=".1 8" stroke-linecap="round"/>`;
+    for (let a = 0; a < weeks.length; a += 4) {
+      const l = weeks.slice(a, a + 4).map((w, k) => [X(a + k) + MU_X * hg, Y(w.s)]), n = l.length - 1, slope = n ? Math.max(-0.14, Math.min(0.14, (l[n][1] - l[0][1]) / (l[n][0] - l[0][0]))) : 0, base = Math.min(...l.map(([x, v]) => v - 40 * k - slope * (x - l[0][0]))), at = (x) => base + slope * (x - l[0][0]);
+      l.forEach(([x, v]) => { b += muStem(x, v - 2, at(x), hg, "blue") + muHead(x - MU_X * hg, v, hg, "blue"); });
+      if (n) b += `<path d="M${muN(l[0][0])} ${muN(at(l[0][0]) + 3)}L${muN(l[n][0])} ${muN(at(l[n][0]) + 3)}" stroke="${muV("blue")}" stroke-width="9" stroke-linecap="round"/>`;
+    }
+    b += muText(X(0) - hg * 0.7, y + 30, rxDate(weeks[0].d), 15.5, { a: "start", w: 500, c: "mute" }) + (weeks.length > 1 ? muText(X(weeks.length - 1) + hg * 0.7, y + 30, "now", 15.5, { a: "end", w: 650, c: "blue" }) : "");
+    return muSvg(W, y + 38, b, ` role="img" aria-label="Seconds to play a note, week by week: ${weeks.map(w => w.s.toFixed(1)).join(", ")}. Trained musicians: ${RX_PRO_SEC}."`);
   }
-  const rxMeterRow = (name, f, val) => `<div class="mt"><span>${name}</span><i><em style="width:${(100 * Math.max(0, Math.min(1, f))).toFixed(1)}%"></em></i><b>${val}</b></div>`;
-  // seconds a note, lesson by lesson, against the time trained musicians take
-  const RX_PRO_SEC = 0.74;
-  function rxSpeedPlot(past) {
-    const p = past.slice(-60), W = 340, H = 132, L = 6, R = 40, top = Math.max(...p.map(x => x.s), RX_PRO_SEC * 1.5), Y = (s) => 14 + (H - 34) * (1 - (Math.min(s, top) - 0.3) / Math.max(0.2, top - 0.3)), X = (i) => L + (W - L - R) * (p.length > 1 ? i / (p.length - 1) : 1);
-    const last = p[p.length - 1], y = Y(RX_PRO_SEC), ly = Y(last.s);
-    return `<svg class="spd-plot" viewBox="0 0 ${W} ${H}" role="img" aria-label="From ${p[0].s.toFixed(1)} seconds a note to ${last.s.toFixed(1)}. Trained musicians: ${RX_PRO_SEC}.">
-      <line x1="${L}" x2="${W}" y1="${y.toFixed(1)}" y2="${y.toFixed(1)}" stroke="#625E69" stroke-width="1.5" stroke-dasharray="6 4"/>
-      <polyline points="${p.map((x, i) => `${X(i).toFixed(1)},${Y(x.s).toFixed(1)}`).join(" ")}" fill="none" stroke="${RX_K[3]}" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round"/>
-      <circle cx="${X(p.length - 1).toFixed(1)}" cy="${ly.toFixed(1)}" r="6" fill="${RX_K[3]}" stroke="#E6EDFE" stroke-width="2"/>
-      ${p.length > 3 && p[1].s < p[0].s * 0.92 ? `<text x="${(X(0) + 9).toFixed(1)}" y="${(Y(p[0].s) + 4).toFixed(1)}">${p[0].s.toFixed(1)} s</text>` : `<text x="${L}" y="${(Y(Math.max(...p.slice(0, 6).map(x => x.s))) - 8).toFixed(1)}">${p[0].s.toFixed(1)} s</text>`}
-      <text x="${L}" y="${H - 1}">${rxDate(p[0].d)}</text><text x="${W - R}" y="${H - 1}" text-anchor="end">${rxDate(last.d)}</text></svg>
-      <p class="bx-key"><i></i>trained musicians, ${RX_PRO_SEC} s</p>`;
+  // four weeks as four bars of music: a note for each day, its stem as tall as the minutes, a dot where nothing was played
+  function rxTimePic(W, weeks) {
+    const g = 25, y = 4 * g + 16, pad = Math.max(8, W * 0.022), bw = (W - 2 * pad) / weeks.length, dx = (bw - 12) / 7, hg = Math.min(11, dx * 0.82), hi = Math.max(20, ...weeks.flatMap(w => w.days.map(x => x || 0)));
+    let b = muLines(y, g, 0, W, "staff", 1.4);
+    weeks.forEach((w, k) => {
+      const x0 = pad + k * bw;
+      if (k) b += `<path d="M${muN(x0)} ${y - 4 * g}V${y}" stroke="${muV("staff2")}" stroke-width="1.8"/>`;
+      w.days.forEach((v, i) => {
+        const x = x0 + 6 + (i + 0.5) * dx;
+        if (v == null) b += `<circle cx="${muN(x)}" cy="${y - 2 * g}" r="1.9" fill="${muV("staff")}"/>`;
+        else if (v < 1) b += `<circle cx="${muN(x)}" cy="${y - 2 * g}" r="2.7" fill="${muV("wait")}"/>`;
+        else b += muStem(x + MU_X * hg * 0.9, y - 1, y - Math.max(0.34, v / hi * 4) * g, hg * 1.5, "blue") + muHead(x, y, hg, "blue");
+      });
+      const now = k === weeks.length - 1;
+      b += muText(x0 + bw / 2, y + 42, `${w.min} min`, Math.min(20, bw * 0.215), {}) + muText(x0 + bw / 2, y + 63, now ? "This week" : rxDate(w.d), 15, { w: now ? 650 : 500, c: now ? "blue" : "mute" });
+    });
+    return muSvg(W, y + 72, b, ` role="img" aria-label="Minutes a week: ${weeks.map(w => w.min).join(", ")}"`);
   }
-  // the note asked for and the one played, side by side on their staff
-  function rxMixPic(id, midi) {
-    const f = rxFacet(id), [pid, a] = f === "acc" ? rxKey(id).split(":") : [rxKey(id), ""], p = POS_BY_ID[pid], sp = 8, half = sp / 2; if (!p) return "";
-    const top = p.clef === "treble" ? 10 : -2, name = formatMidiNoteName(midi, a === "b"), oct = Number((name.match(/-?\d+$/) || ["4"])[0]), d = (oct - 4) * 7 + RX_LETTERS.indexOf(name[0]), sign = (name.match(/[#b♯♭]/) || [""])[0];
-    if (Math.abs(d - p.d) > 11) return "";
-    const y0 = Math.max(14, (Math.max(p.d, d) - top) * half + 10), y = (k) => y0 + (top - k) * half, h = Math.max(y(top - 8) + 14, y(Math.min(p.d, d)) + 10, y0 + 46);
-    const led = (x, k) => { let s = ""; for (let q = top - 10; q >= k; q -= 2) s += `<line x1="${x - 3}" x2="${x + 13}" y1="${y(q)}" y2="${y(q)}"/>`; for (let q = top + 2; q <= k; q += 2) s += `<line x1="${x - 3}" x2="${x + 13}" y1="${y(q)}" y2="${y(q)}"/>`; return s; };
-    const mark = (s, x, k, c) => s ? `<text x="${x - 3}" y="${y(k) + 6}" text-anchor="end" class="mix-acc" fill="${c}">${/[#♯]/.test(s) ? "♯" : "♭"}</text>` : "";
-    return `<svg class="mix-pic" viewBox="0 0 116 ${h}" style="height:${h}px" aria-hidden="true"><g stroke="#8F9BC4" stroke-width="1">${[0, 1, 2, 3, 4].map(k => `<line x1="0" x2="116" y1="${y0 + k * sp}" y2="${y0 + k * sp}"/>`).join("")}${led(50, p.d)}${led(90, d)}</g>${rxG(p.clef === "treble" ? "gClef" : "fClef", 4, p.clef === "treble" ? y(4) : y(-4), sp / 10, RX_INK)}${rxG("noteheadBlack", 50, y(p.d), sp / 10, RX_INK)}${mark(a, 50, p.d, RX_INK)}${rxG("noteheadBlack", 90, y(d), sp / 10, RX_NO)}${mark(sign, 90, d, RX_NO)}</svg>`;
+  // the note that was asked for in blue and the one that was played in red, on their own staff
+  function rxMixPic(W, id, midi, times) {
+    const f = rxFacet(id), [pid, a] = f === "acc" ? rxKey(id).split(":") : [rxKey(id), ""], p = POS_BY_ID[pid], g = 11.5; if (!p) return "";
+    const step = p.clef === "treble" ? p.d - 2 : p.d + 10, name = formatMidiNoteName(midi, a === "b"), oct = Number((name.match(/-?\d+$/) || ["4"])[0]), s2 = (oct - 4) * 7 + RX_LETTERS.indexOf(name[0]) + (p.clef === "treble" ? -2 : 10), sign = (name.match(/[#b♯♭]/) || [""])[0];
+    if (Math.abs(s2 - step) > 11) return "";
+    const y = Math.max(4 * g + 22, muN(Math.max(step, s2) * g / 2 + 14)), H = Math.max(y + 22, y - Math.min(step, s2) * g / 2 + 14), k = Math.min(1.25, W / 393), x1 = 116 * k, x2 = 226 * k, note = (x, s, c, m, label) => (m ? muMark(m === "b" || m === "♭" ? "b" : "#", x - 1.35 * g, muY(y, g, s), g, c) : "") + muLedger(x, y, g, s) + muHead(x, muY(y, g, s), g * 1.25, c) + muText(x + g * 1.35, muY(y, g, s) + 8, label, 23, { a: "start", c, halo: 1 });
+    const nice = (x) => rxNice(x.replace(/-?\d+$/, "")), asked = f === "note" ? (/C4_/.test(id) ? "C" : p.letter) : p.letter + (a === "b" ? "♭" : "♯");
+    return muSvg(W, H, muLines(y, g, 0, W, "staff", 1.4) + rxG(p.clef === "treble" ? "gClef" : "fClef", 22 * k, p.clef === "treble" ? y - g : y - 3 * g, g / 10, muV("clef")) + note(x1, step, "blue", a, asked) + note(x2, s2, "no", sign, nice(name)) + muText(W - 20 * k, y - 2 * g + 7, times, 17, { a: "end", w: 550, c: "mute", halo: 1 }), ` role="img" aria-label="${rxEsc(`${asked} played as ${nice(name)}, ${times}`)}"`);
   }
-  function rxMixRow(x) {
-    const midi = Number(x.heard), num = x.heard !== "" && !isNaN(midi), f = rxFacet(x.id), pic = num && (f === "note" || f === "acc") ? rxMixPic(x.id, midi) : "", flat = f === "acc" && /:b$/.test(x.id);
+  const rxTimes = (n) => n === 1 ? "once" : n === 2 ? "twice" : `${n} times`;
+  function rxMixRow(W, x) {
+    const midi = Number(x.heard), num = x.heard !== "" && !isNaN(midi), f = rxFacet(x.id), pic = num && (f === "note" || f === "acc") ? rxMixPic(W, x.id, midi, rxTimes(x.n)) : "", flat = f === "acc" && /:b$/.test(x.id);
+    if (pic) return `<li class="mix-row">${pic}</li>`;
     const as = num ? formatMidiNoteName(midi, flat).replace("#", "♯").replace(/([A-G])b/, "$1♭") : x.heard, name = f === "note" ? rxPosName(x.id) : f === "chy" || f === "chs" ? (RX_CHORD[rxKey(x.id)] || {}).name : rxShortLabel(x.id);
-    return `<li${pic ? "" : ' class="no-pic"'}>${pic}<span><b>${rxEsc(rxUp(name || ""))}</b><br>played as ${rxEsc(as)}</span><em>${x.n === 1 ? "once" : x.n === 2 ? "twice" : `${x.n} times`}</em></li>`;
+    return `<li class="mix-row no-pic"><span><b>${rxEsc(rxUp(name || ""))}</b> played as ${rxEsc(as)}</span><em>${rxTimes(x.n)}</em></li>`;
   }
+  let rxStTab = "mem";
+  const RX_ST_TABS = [["mem", "Memorized"], ["stay", "Staying"], ["spd", "Speed"], ["mix", "Mix-ups"], ["next", "Ahead"], ["time", "Time"]];
   function rxRenderStats() {
-    const s = rxStatNumbers(), box = rxEl("statsBox"), bx = (title, body, cls) => `<section class="bx${cls ? " " + cls : ""}"><h2>${title}</h2>${body}</section>`, study = (t) => `<p class="bx-study">${t}</p>`;
-    const big = (n, unit, say) => `<p class="bx-big"><b>${n}</b>${unit ? ` <span>${unit}</span>` : ""}</p>${say ? `<p class="bx-say">${say}</p>` : ""}`;
-    if (!s.learned) { box.innerHTML = `<section class="bx bx-now"><div><h2>Nothing to count yet</h2><p class="bx-say">After your first lesson this page shows how much you’d remember, how long it lasts and how fast you are.</p></div>${rxRing(0, 0)}</section>`; return; }
-    const out = [], days = s.weeks.length ? s.weeks[s.weeks.length - 1].days : 0, [dn, du] = rxSpanText(days), right = Math.round(s.right), today = rxMemToday(), full = { month: "long", day: "numeric" };
-    const wait = s.mem === s.all ? "Every one of them." : `${s.wait ? `${s.wait}${s.mem ? " more" : ""} ${s.wait === 1 ? "is" : "are"} waiting for ${s.wait === 1 ? "its" : "their"} four-week test. ` : ""}${s.first ? `The ${s.mem ? "next" : "first"} can count ${s.first <= today ? "today" : `on ${rxDate(s.first, full)}`}.` : "A new one can count five weeks after you learn it."}`;
-    out.push(`<section class="bx bx-now"><div><h2>Memorized</h2>${big(s.mem, `of ${s.all}`, wait)}</div>${rxRing(s.mem / s.all, s.learned / s.all, s.learned)}${study("Something counts once it’s right and fast after four weeks without it. In one study, words practiced a month apart lasted best over eight years.")}</section>`);
-    out.push(bx("Right now", big(right, `of ${s.learned}`, "would come back to you if you were asked") + `<div class="mt-1"><em style="width:${(100 * s.right / s.learned).toFixed(1)}%"></em></div>` + study("Worked out from your own answers, with the memory model Anki uses.")));
-    const kept = s.keep.filter((k, i) => k.n >= 4 || i < 3);
-    out.push(bx("What stays", `<div class="mts">${kept.map(k => rxMeterRow(k.name, k.n >= 4 ? k.ok / k.n : 0, k.n >= 4 ? `${Math.round(100 * k.ok / k.n)}%` : "not yet")).join("")}</div>` + study("In a 2008 study, people who kept testing themselves had 80% a week later. Those who stopped had about 35%.")));
-    out.push(bx("How long it lasts", big(dn, du, "before a typical one starts to slip, if you stopped") + (s.weeks.length > 1 ? rxCols(s.weeks.map((w, i) => { return { v: w.days, top: w.days < 400 ? `${Math.round(w.days)}d` : `${(w.days / 365).toFixed(1)}y`, foot: rxDates(s.weeks.map(x => x.d), "now")[i], on: i === s.weeks.length - 1 }; })) : "")));
-    if (s.note != null && s.past.length > 1) out.push(bx("Speed", big(s.note.toFixed(1), "s", "to play a note you see") + rxSpeedPlot(s.past) + study("They had 12 years of training, and said the note’s name aloud.")));
-    const mix = s.mix.slice(0, 3).map(rxMixRow).join("");
-    out.push(bx("Mix-ups", mix ? `<ul class="mix">${mix}</ul>` + (s.mix.length > 1 ? `<button type="button" class="btn-soft" data-mix="1">Practice these</button>` : "") : `<p class="bx-say">When you play one thing for another, the pair shows here.</p>`));
-    const total = s.ahead.reduce((a, x) => a + x.n, 0);
-    out.push(bx("Coming back this week", rxCols(s.ahead.map((x, i) => ({ v: x.n, top: x.n || "", foot: i ? new Date(x.d + "T12:00:00").toLocaleDateString("en-US", { weekday: "short" }) : "today", on: !i }))) + study("In one long study, 13 reviews two months apart held as well as 26 two weeks apart.")));
-    // a new thing takes a day, a week and four weeks to count, so the last is memorized 36 days after it is learned at the soonest
-    const all = (d, say) => `<p class="bx-big bx-date"><b${/^J/.test(d) ? ' class="is-j"' : ""}>${d}</b></p><p class="bx-say">${say}</p>`;
-    out.push(bx(`All ${s.all}`, s.mem === s.all ? all("Done", "Every one of them is memorized.") : !s.left ? all(rxDate(s.last, full), "when the last could be memorized. You’ve learned every one.")
-      : s.done ? all(rxDate(s.done, full), `when you’d have learned them all, at your ${String(Math.round(s.pace * 10) / 10)} a day. The last could be memorized by ${rxDate(rxShiftDay(s.done, 36), full)}.`) : all("No date yet", "Learn a few new ones and this works out when you’d have them all.")));
-    const sum = s.wk.reduce((a, w) => a + w.min, 0), dys = s.wk.reduce((a, w) => a + w.days, 0);
-    out.push(bx("Time", big(sum >= 100 ? Math.round(sum / 6) / 10 : sum, sum >= 100 ? "hours" : "minutes", `over ${dys} days${s.wk.length > 1 ? ", in minutes a week" : ""}`) + (s.wk.length > 1 ? rxCols(s.wk.map((w, i) => ({ v: w.min, top: w.min || "", foot: rxDates(s.wk.map(x => x.d), "now")[i], on: i === s.wk.length - 1 }))) : "") + study("Musicians in a 2012 study made fewer mistakes with a day between practices than with hours.")));
-    box.innerHTML = `<div class="bxs">${out.join("")}</div><div class="bx-src"><h2>The studies</h2>${RX_STUDIES.map(([n, u, t]) => `<a href="${rxEsc(u)}" target="_blank" rel="noopener">${rxEsc(n)}</a><span>${t}</span>`).join("")}</div>`;
+    const box = rxEl("statsBox"), W0 = document.documentElement.clientWidth, wide = W0 >= 900, W = Math.floor(wide ? W0 / (W0 > 1160 ? 3 : 2) : W0), k = wide ? Math.max(0.66, Math.min(1, (window.innerHeight - 300) / 800)) : 1;   // k: how tall the pictures are drawn
+    rxEl("stTabs").innerHTML = RX_ST_TABS.map(([k, t]) => `<button type="button" class="st-tab${k === rxStTab ? " is-on" : ""}" role="tab" aria-selected="${k === rxStTab}" data-st="${k}"><svg><use href="#s-${k}"/></svg><span>${t}</span></button>`).join("");
+    const s = rxStatNumbers(), today = rxMemToday(), full = { month: "long", day: "numeric" };
+    rxEl("stTabs").classList.toggle("hidden", !s.learned);
+    const fig = (c, n, say) => `<div class="fig" style="--c:${muV(c)}"><b>${n}</b>${say}</div>`, figs = (l) => `<div class="sg-figs is-${l.length}">${l.join("")}</div>`, study = (...l) => `<div class="sg-study">${l.map(x => `<p>${x}</p>`).join(" ")}</div>`, cap = (t) => t ? `<p class="sg-cap">${t}</p>` : "";
+    const sg = (k, head, pic, rest) => `<section class="sg" data-sg="${k}"><h2><span>${head}</span></h2><div class="sg-pic">${pic}</div>${rest}</section>`;
+    if (!s.learned) {
+      box.innerHTML = `<section class="sg"><h2><span>Your first lesson starts this page</span></h2><div class="sg-pic">${rxTopicKeys(W0, Math.min(320, Math.max(220, W0 * 0.66)))}</div>${cap("Each key is a topic. It turns blue as you learn what’s in it and green once you’ve memorized it. After a lesson or two this page also shows how much stays with you, how fast you are and what you mix up.")}</section>`;
+      return;
+    }
+    const pages = {
+      mem: () => {
+        const wait = s.mem === s.all ? "Every one of them." : `${s.wait ? `${s.wait}${s.mem ? " more" : ""} ${s.wait === 1 ? "is" : "are"} waiting for ${s.wait === 1 ? "its" : "their"} four-week test. ` : ""}${s.first ? `The ${s.mem ? "next" : "first"} can count ${s.first <= today ? "today" : `on ${rxDate(s.first, full)}`}.` : "A new one can count five weeks after you learn it."}`;
+        return sg("mem", s.mem ? `You’ve memorized ${s.mem} of ${s.all}` : `You’ve learned ${s.learned} of ${s.all}`, rxTopicKeys(W, Math.round(Math.min(300, Math.max(210, W * 0.64)) * (wide ? k * 1.02 : 1))), figs([fig("ok-b", s.mem, "memorized"), fig("way", s.learned - s.mem, "on the way"), fig("edge", s.all - s.learned, "to come")])
+          + study(`It counts once it’s right and fast after four weeks without it. ${wait}`, `In studies, ${rxStudy("month")} lasted best over eight years, and ${rxStudy("three")} were enough.`));
+      },
+      stay: () => {
+        const NAME = ["a night", "a week", "four weeks", "eight weeks"], kept = s.keep.map((k, i) => Object.assign({ i, pct: k.n ? Math.round(100 * k.ok / k.n) : 0, on: k.n >= 4 }, k)), best = kept.filter(k => k.on).pop(), show = kept.filter(k => k.on || k.i < 3), [dn, du] = rxSpanText(s.weeks.length ? s.weeks[s.weeks.length - 1].days : 0), right = Math.round(s.right);
+        const pic = rxNotesPic(W, 38 * k, show.map(k => ({ v: k.on ? Math.max(0, (k.pct - 20) / 20) : 0, none: !k.on, top: k.on ? `${k.pct}%` : "not yet", foot: rxUp(NAME[k.i]), foot2: "later" })), { labels: [[4, "100%"], [2, "60%"], [0, "20%"]], pad: W * 0.03, right: 44, up: 46, topSize: 22, head: 23, size: 16 });
+        const grow = s.weeks.length > 2 ? `<p class="sg-sub">How long a typical one lasts</p><div class="sg-pic">${(() => { const hi = Math.max(...s.weeks.map(w => w.days)); return rxNotesPic(W, 17, s.weeks.map((w, i) => ({ v: 4 * w.days / hi, top: w.days < 100 ? String(Math.round(w.days)) : `${Math.round(w.days / 30.4)}mo`, foot: i === s.weeks.length - 1 ? "now" : i % 2 ? "" : rxDate(w.d), on: i === s.weeks.length - 1 })), { up: 34, topSize: 16, head: 14, size: 14, pad: W * 0.035, drop: 10 }); })()}</div>${cap("In days, at the end of each week.")}` : "";
+        return sg("stay", best ? `After ${NAME[best.i]} you still get ${best.pct}% right` : "Come back tomorrow to see what stayed", pic, figs([fig("blue-b", right, `of ${s.learned} you’d get right this minute`), fig("blue-b", `${dn} ${du}`, "before a typical one starts to slip")]) + (wide ? "" : grow)
+          + study(`In ${rxStudy("test")}, people who kept testing themselves had 80% a week later and those who stopped had about 35%.`, `Right this minute is worked out from your answers by ${rxStudy("fsrs")}.`));
+      },
+      spd: () => {
+        const by = {}, mon = (d) => { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return formatLocalISODate(x); };
+        s.past.forEach(x => { const k = mon(x.d); (by[k] = by[k] || []).push(x.s); });
+        const weeks = Object.keys(by).sort().slice(-8).map(d => ({ d, s: rxMedian(by[d]) }));
+        if (s.note == null || !weeks.length) return sg("spd", "Your speed shows after a few lessons", rxNotesPic(W, 30, [0, 1, 2, 3].map(() => ({ none: true, v: 0, foot: "" })), {}), cap("It’s the time from seeing a note to playing it."));
+        return sg("spd", `You play a note in ${s.note.toFixed(1)} seconds`, rxSpeedPic(W, weeks, k), figs([fig("blue-b", `${s.note.toFixed(1)} s`, "a note"), fig("blue-b", s.chord != null ? `${s.chord.toFixed(1)} s` : "–", "a chord"), fig("ok-b", `${RX_PRO_SEC} s`, "trained musicians")])
+          + study(`A note is a week of lessons, and lower is faster. The dotted line is musicians with 12 years of training, who saw the note and ${rxStudy("names")}.`));
+      },
+      mix: () => {
+        if (!s.mix.length) return sg("mix", "No mix-ups right now", muSvg(W, 150, muLines(100, 15, 0, W, "staff", 1.4) + rxG("gClef", 20, 85, 1.5, muV("clef"))), cap("When you play one thing for another, the pair shows here, and it leaves once you’ve had it right three times running."));
+        return sg("mix", s.mix.length === 1 ? "You mix up one pair" : "These are the ones you mix up", `<ul class="mixes">${s.mix.slice(0, wide ? 2 : 3).map(x => rxMixRow(W, x)).join("")}</ul>`, `<div class="sg-act"><button type="button" class="btn-white" data-mix="1">Practice these</button></div>`
+          + study("Blue is what was asked and red is what you played. A pair leaves once you’ve had it right three times running."));
+      },
+      next: () => {
+        const hi = Math.max(1, ...s.ahead.map(x => x.n)), a = s.ahead[0].n, b = s.ahead[1].n;
+        const pic = rxNotesPic(W, 32 * (wide ? k * 1.05 : 1), s.ahead.map((x, i) => ({ v: 4 * x.n / hi, none: !x.n, top: x.n ? String(x.n) : "", foot: i ? new Date(x.d + "T12:00:00").toLocaleDateString("en-US", { weekday: "short" }) : "Today", on: !i })), { up: 38, head: 19, pad: W * 0.03, size: 15.5 });
+        // a new thing takes a day, a week and four weeks to count, so the last is memorized 36 days after it is learned at the soonest
+        const when = s.mem === s.all ? [] : !s.left ? [fig("ok-b", rxDate(s.last), "when the last could be memorized. You’ve learned every one.")] : s.done ? [fig("blue-b", rxDate(s.done), `when you’d have learned all ${s.all}, at ${String(Math.round(s.pace * 10) / 10)} a day`), fig("ok-b", rxDate(rxShiftDay(s.done, 36)), "when the last could be memorized")] : [fig("blue-b", "No date yet", "Learn a few new ones and this works out when you’d have them all.")];
+        return sg("next", `${a ? `${a} to review today` : "Nothing left to review today"}, ${b ? b : "none"} tomorrow`, pic, (when.length ? figs(when) : "") + study(`Things come back less often as they hold. In ${rxStudy("years")}, 13 reviews two months apart held as well as 26 two weeks apart.`));
+      },
+      time: () => {
+        const log = rxTeacher().practiceLog || {}, mon = (d) => { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return formatLocalISODate(x); }, first = Object.keys(log).filter(d => log[d] >= 60).sort()[0] || today, weeks = [];
+        for (let k = 3; k >= 0; k--) { const d = rxShiftDay(mon(today), -7 * k), days = Array.from({ length: 7 }, (_, j) => { const x = rxShiftDay(d, j); return x > today || x < first ? null : (log[x] || 0) / 60; }); weeks.push({ d, days, min: Math.round(days.reduce((a, v) => a + (v || 0), 0)) }); }
+        const span = Math.min(28, rxDayNo(today) - rxDayNo(first) + 1), last = Array.from({ length: span }, (_, k) => (log[rxShiftDay(today, -k)] || 0) / 60), on = last.filter(v => v >= 1).length, all = Object.values(log).reduce((a, v) => a + v, 0) / 60, avg = on ? last.reduce((a, v) => a + v, 0) / on : 0;
+        return sg("time", span < 3 ? "You’ve begun" : on === span ? `You’ve played every one of the last ${span} days` : `You’ve played ${on} of the last ${span} days`, rxTimePic(W, weeks), figs([fig("blue-b", all >= 100 ? `${(all / 60).toFixed(1)} h` : `${Math.round(all)} min`, "in all"), fig("blue-b", `${weeks[3].min} min`, "this week"), fig("blue-b", `${Math.round(avg)} min`, "on a day you play")])
+          + study(`A note is a day, and its stem is the minutes. Musicians in ${rxStudy("day")} made fewer mistakes with a day between practices than with hours.`));
+      }
+    };
+    box.innerHTML = wide ? `<div class="sgs">${RX_ST_TABS.map(([k]) => pages[k]()).join("")}</div>` : pages[rxStTab]();
     const go = box.querySelector("[data-mix]"); if (go) go.onclick = () => { rxMem.from = "progress"; rxStartOnly(RX_GROUP_OF[s.mix[0].id].track, "test", [...new Set(s.mix.slice(0, 12).map(x => x.id))], "Mix-ups"); };
   }

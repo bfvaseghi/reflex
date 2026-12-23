@@ -50,7 +50,7 @@
   --blue:#2A50DD; --blue-d:#1B3AB4; --blue-b:#2A50DD; --blue-s:#B9C8FF; --blue-p:#E3EAFF; --band:rgba(42,80,221,.10); --band-new:rgba(163,36,139,.08);
   --ok:#128757; --ok-d:#0B6540; --ok-b:#128757; --ok-s:#BFE7D3; --ok-p:#E0F5EB;
   --new:#A3248B; --new-d:#7A1467; --new-b:#A3248B; --new-s:#EDBFE3; --new-p:#FBEAF7;
-  --no:#C93E17; --no-d:#A93412; --no-b:#D8481F; --no-s:#FBC6B4; --no-p:#FDE9E2; --hm:#8A5B00;
+  --no:#C93E17; --no-d:#A93412; --no-b:#D8481F; --no-s:#FBC6B4; --no-p:#FDE9E2; --hm:#A85D00;
   --wkey:#FFFFFF; --wedge:#C5D2F6; --bkey:#1C2D6E; --bkey2:#32468F; --shade:rgba(40,60,130,.16); --glow:rgba(30,60,190,.28); --veil:rgba(20,32,84,.40);
   --halo:#FAFCFF;
   --font:Jost,"Reflex Marks","Avenir Next",system-ui,sans-serif;
@@ -74,7 +74,7 @@ html{-webkit-text-size-adjust:100%;overscroll-behavior:none auto;background:var(
 body{margin:0;font:400 17px/1.4 var(--font);color:var(--ink);-webkit-font-smoothing:antialiased;overflow-x:hidden}
 body::before{content:"";position:fixed;z-index:-1;inset:0;background:linear-gradient(var(--p1),var(--p2))}
 h1,h2,h3,p{margin:0}
-.halo{paint-order:stroke;stroke:var(--halo);stroke-width:.17em;stroke-linejoin:round}
+.halo{fill:var(--halo);stroke:var(--halo);stroke-width:.17em;stroke-linejoin:round}
 h1,h2,h3{font-weight:650;line-height:1.15;letter-spacing:-.012em}
 button,select,input,textarea{font:inherit;color:inherit}
 button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
@@ -3883,7 +3883,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
 
   /* ---------- stay current: a restored window can hold an old copy of the page, so ask the site which build is live ---------- */
   (function rxWatchBuild() {
-    const mine = "20261223-170926";
+    const mine = "20261223-171548";
     const check = () => {
       try {
         fetch("sw.js", { cache: "no-store" }).then(r => (r.ok ? r.text() : "")).then(txt => {
@@ -6073,7 +6073,8 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     saveState();
     s.undo = snap;
     const say = c.kind === "warm" ? "" : f === "rh" ? (ok ? "In time" : "Not quite in time") : f === "sc" ? (fast ? "Clean" : ok ? "Clean, but slow" : "Slips in there") : rxAnswerText(c.id, currentCols, currentCols.length - 1, c.pick)[0];
-    const tone = c.kind === "warm" ? "hit" : ok && !fast && c.kind !== "study" ? "octave" : ok || f !== "rh" ? "hit" : "miss";
+    const tone = c.kind === "warm" ? "hit" : ok && !fast && c.kind !== "study" ? "slow" :   // right, so not in a warning’s colour; the line under it says what to aim for
+       ok || f !== "rh" ? "hit" : "miss";
     rxAns = { kind: c.kind === "warm" ? "warm" : fast ? "right" : ok ? "slow" : "missed", all: true, rhythm: f === "rh" ? rxRhythmStrip(rxCurRhythm.pattern, measureStepTimes.slice(), ok) : "" };
     setVerdict(tone, say, null, more);
     rxUndoSync();
@@ -7581,9 +7582,10 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     ctx.setFont("Jost", size || 13, "600");
     ctx.setFillStyle(color);
     const w = ctx.measureText(text).width;
-    ctx.fillText(text, align === "right" ? x - w : align === "center" ? x - w / 2 : x, y + (size || 13) * 0.35);
+    const put = () => { ctx.fillText(text, align === "right" ? x - w : align === "center" ? x - w / 2 : x, y + (size || 13) * 0.35); const all = ctx.svg ? ctx.svg.getElementsByTagName("text") : []; return all[all.length - 1]; };
     // the staff lines stop short of a name, so that none of them reads as part of a letter
-    const all = currentCols.length === 1 && ctx.svg ? ctx.svg.getElementsByTagName("text") : []; if (all.length) all[all.length - 1].classList.add("halo");
+    if (currentCols.length === 1) { const under = put(); if (under) { under.setAttribute("class", "halo"); under.setAttribute("aria-hidden", "true"); } }
+    put();
     ctx.restore();
   }
   function renderVexFlowScore() {
@@ -12619,7 +12621,8 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   function muSvg(w, h, body, more) { return `<svg width="${muN(w)}" height="${muN(h)}" viewBox="0 0 ${muN(w)} ${muN(h)}" fill="none"${more || ' aria-hidden="true"'}>${body}</svg>`; }
   function muText(x, y, s, size, o) {
     const t = o || {};
-    return `<text x="${muN(x)}" y="${muN(y)}" font-size="${muN(size)}" font-weight="${t.w || 650}" text-anchor="${t.a || "middle"}" fill="${muV(t.c || "ink")}"${t.halo ? ` class="halo"` : ""}${t.ls ? ` letter-spacing="${t.ls}"` : ""}>${s}</text>`;
+    const as = `x="${muN(x)}" y="${muN(y)}" font-size="${muN(size)}" font-weight="${t.w || 650}" text-anchor="${t.a || "middle"}"${t.ls ? ` letter-spacing="${t.ls}"` : ""}`;
+    return `${t.halo ? `<text ${as} class="halo" aria-hidden="true">${s}</text>` : ""}<text ${as} fill="${muV(t.c || "ink")}">${s}</text>`;   // halo: clear ground under a name that stands on the staff
   }
   function muLines(y, g, x0, x1, c, w) { return `<path d="${[0, 1, 2, 3, 4].map(i => `M${muN(x0)} ${muN(y - i * g)}H${muN(x1)}`).join("")}" stroke="${muV(c || "staff")}" stroke-width="${w || 1.5}"/>`; }
   function muHead(x, y, g, c, open) {
@@ -12823,6 +12826,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     rxEl("pulseBtn").classList.toggle("hidden", !(kind === "drill" && (activeMode === "scales" || activeMode === "pieces")));
     hideStageOverlay();
     rxMicSync();
+    rxUndoSync();   // nothing has been heard yet, so nothing can have been misheard
   }
   function rxCloseStage() {
     if (rxTake) { rxTake.onClose = () => {}; rxCloseTake(); }
@@ -13449,7 +13453,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   function rxRenderPractice() {
     const W = document.documentElement.clientWidth, wide = W >= 900, g = wide ? Math.max(7.4, Math.min(12, ((window.innerHeight - 124) / 7 - 39) / 7.5)) : W >= 640 ? 10 : 8.6, m = rxM();   // on a computer all seven fit the window
     rxEl("memKey").innerHTML = RX_KEYLINE;
-    rxEl("topicCards").innerHTML = RX_TOPICS.map(tr => { const ids = rxTrackItems(tr), met = ids.filter(id => rxSt(id)).length; return `<button type="button" class="sys" data-topic="${tr}"><span class="sys-h"><b>${rxEsc(RX_TRACK_NAME[tr])}</b><span><b>${met}</b> of ${ids.length}</span></span><span class="sys-pic">${muTrack(tr, W, g, { pad: rxGut(), up: 2, down: 1.5 })}</span></button>`; }).join("");
+    rxEl("topicCards").innerHTML = RX_TOPICS.map((tr, i) => { const ids = rxTrackItems(tr), met = ids.filter(id => rxSt(id)).length; return `<button type="button" class="sys" data-topic="${tr}"><span class="sys-h"><b>${rxEsc(RX_TRACK_NAME[tr])}</b><span><b>${met}</b> of ${ids.length}${i ? "" : " learned"}</span></span><span class="sys-pic">${muTrack(tr, W, g, { pad: rxGut(), up: 2, down: 1.5 })}</span></button>`; }).join("");
     rxEl("piecesSub").textContent = rxPieceName(state.pieceId);
     const ids = rxLearningNotes(), certs = RX_TRACKS.filter(tr => m.cert[tr]).length, f = rxExam("final");
     rxEl("weakBtn").classList.toggle("hidden", ids.length < 3);

@@ -5223,7 +5223,8 @@
     saveState();
     s.undo = snap;
     const say = c.kind === "warm" ? "" : f === "rh" ? (ok ? "In time" : "Not quite in time") : f === "sc" ? (fast ? "Clean" : ok ? "Clean, but slow" : "Slips in there") : rxAnswerText(c.id, currentCols, currentCols.length - 1, c.pick)[0];
-    const tone = c.kind === "warm" ? "hit" : ok && !fast && c.kind !== "study" ? "octave" : ok || f !== "rh" ? "hit" : "miss";
+    const tone = c.kind === "warm" ? "hit" : ok && !fast && c.kind !== "study" ? "slow" :   // right, so not in a warning’s colour; the line under it says what to aim for
+       ok || f !== "rh" ? "hit" : "miss";
     rxAns = { kind: c.kind === "warm" ? "warm" : fast ? "right" : ok ? "slow" : "missed", all: true, rhythm: f === "rh" ? rxRhythmStrip(rxCurRhythm.pattern, measureStepTimes.slice(), ok) : "" };
     setVerdict(tone, say, null, more);
     rxUndoSync();
@@ -6731,9 +6732,10 @@
     ctx.setFont("Jost", size || 13, "600");
     ctx.setFillStyle(color);
     const w = ctx.measureText(text).width;
-    ctx.fillText(text, align === "right" ? x - w : align === "center" ? x - w / 2 : x, y + (size || 13) * 0.35);
+    const put = () => { ctx.fillText(text, align === "right" ? x - w : align === "center" ? x - w / 2 : x, y + (size || 13) * 0.35); const all = ctx.svg ? ctx.svg.getElementsByTagName("text") : []; return all[all.length - 1]; };
     // the staff lines stop short of a name, so that none of them reads as part of a letter
-    const all = currentCols.length === 1 && ctx.svg ? ctx.svg.getElementsByTagName("text") : []; if (all.length) all[all.length - 1].classList.add("halo");
+    if (currentCols.length === 1) { const under = put(); if (under) { under.setAttribute("class", "halo"); under.setAttribute("aria-hidden", "true"); } }
+    put();
     ctx.restore();
   }
   function renderVexFlowScore() {

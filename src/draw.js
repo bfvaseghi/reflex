@@ -10,7 +10,8 @@
   function muSvg(w, h, body, more) { return `<svg width="${muN(w)}" height="${muN(h)}" viewBox="0 0 ${muN(w)} ${muN(h)}" fill="none"${more || ' aria-hidden="true"'}>${body}</svg>`; }
   function muText(x, y, s, size, o) {
     const t = o || {};
-    return `<text x="${muN(x)}" y="${muN(y)}" font-size="${muN(size)}" font-weight="${t.w || 650}" text-anchor="${t.a || "middle"}" fill="${muV(t.c || "ink")}"${t.halo ? ` class="halo"` : ""}${t.ls ? ` letter-spacing="${t.ls}"` : ""}>${s}</text>`;
+    const as = `x="${muN(x)}" y="${muN(y)}" font-size="${muN(size)}" font-weight="${t.w || 650}" text-anchor="${t.a || "middle"}"${t.ls ? ` letter-spacing="${t.ls}"` : ""}`;
+    return `${t.halo ? `<text ${as} class="halo" aria-hidden="true">${s}</text>` : ""}<text ${as} fill="${muV(t.c || "ink")}">${s}</text>`;   // halo: clear ground under a name that stands on the staff
   }
   function muLines(y, g, x0, x1, c, w) { return `<path d="${[0, 1, 2, 3, 4].map(i => `M${muN(x0)} ${muN(y - i * g)}H${muN(x1)}`).join("")}" stroke="${muV(c || "staff")}" stroke-width="${w || 1.5}"/>`; }
   function muHead(x, y, g, c, open) {

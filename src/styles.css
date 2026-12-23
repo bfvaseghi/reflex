@@ -12,7 +12,7 @@
   --blue:#2A50DD; --blue-d:#1B3AB4; --blue-b:#2A50DD; --blue-s:#B9C8FF; --blue-p:#E3EAFF; --band:rgba(42,80,221,.10); --band-new:rgba(163,36,139,.08);
   --ok:#128757; --ok-d:#0B6540; --ok-b:#128757; --ok-s:#BFE7D3; --ok-p:#E0F5EB;
   --new:#A3248B; --new-d:#7A1467; --new-b:#A3248B; --new-s:#EDBFE3; --new-p:#FBEAF7;
-  --no:#C93E17; --no-d:#A93412; --no-b:#D8481F; --no-s:#FBC6B4; --no-p:#FDE9E2; --hm:#8A5B00;
+  --no:#C93E17; --no-d:#A93412; --no-b:#D8481F; --no-s:#FBC6B4; --no-p:#FDE9E2; --hm:#A85D00;
   --wkey:#FFFFFF; --wedge:#C5D2F6; --bkey:#1C2D6E; --bkey2:#32468F; --shade:rgba(40,60,130,.16); --glow:rgba(30,60,190,.28); --veil:rgba(20,32,84,.40);
   --halo:#FAFCFF;
   --font:Jost,"Reflex Marks","Avenir Next",system-ui,sans-serif;
@@ -36,7 +36,7 @@ html{-webkit-text-size-adjust:100%;overscroll-behavior:none auto;background:var(
 body{margin:0;font:400 17px/1.4 var(--font);color:var(--ink);-webkit-font-smoothing:antialiased;overflow-x:hidden}
 body::before{content:"";position:fixed;z-index:-1;inset:0;background:linear-gradient(var(--p1),var(--p2))}
 h1,h2,h3,p{margin:0}
-.halo{paint-order:stroke;stroke:var(--halo);stroke-width:.17em;stroke-linejoin:round}
+.halo{fill:var(--halo);stroke:var(--halo);stroke-width:.17em;stroke-linejoin:round}
 h1,h2,h3{font-weight:650;line-height:1.15;letter-spacing:-.012em}
 button,select,input,textarea{font:inherit;color:inherit}
 button{border:0;background:none;padding:0;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}

@@ -70,6 +70,7 @@
     rxEl("pulseBtn").classList.toggle("hidden", !(kind === "drill" && (activeMode === "scales" || activeMode === "pieces")));
     hideStageOverlay();
     rxMicSync();
+    rxUndoSync();   // nothing has been heard yet, so nothing can have been misheard
   }
   function rxCloseStage() {
     if (rxTake) { rxTake.onClose = () => {}; rxCloseTake(); }
@@ -696,7 +697,7 @@
   function rxRenderPractice() {
     const W = document.documentElement.clientWidth, wide = W >= 900, g = wide ? Math.max(7.4, Math.min(12, ((window.innerHeight - 124) / 7 - 39) / 7.5)) : W >= 640 ? 10 : 8.6, m = rxM();   // on a computer all seven fit the window
     rxEl("memKey").innerHTML = RX_KEYLINE;
-    rxEl("topicCards").innerHTML = RX_TOPICS.map(tr => { const ids = rxTrackItems(tr), met = ids.filter(id => rxSt(id)).length; return `<button type="button" class="sys" data-topic="${tr}"><span class="sys-h"><b>${rxEsc(RX_TRACK_NAME[tr])}</b><span><b>${met}</b> of ${ids.length}</span></span><span class="sys-pic">${muTrack(tr, W, g, { pad: rxGut(), up: 2, down: 1.5 })}</span></button>`; }).join("");
+    rxEl("topicCards").innerHTML = RX_TOPICS.map((tr, i) => { const ids = rxTrackItems(tr), met = ids.filter(id => rxSt(id)).length; return `<button type="button" class="sys" data-topic="${tr}"><span class="sys-h"><b>${rxEsc(RX_TRACK_NAME[tr])}</b><span><b>${met}</b> of ${ids.length}${i ? "" : " learned"}</span></span><span class="sys-pic">${muTrack(tr, W, g, { pad: rxGut(), up: 2, down: 1.5 })}</span></button>`; }).join("");
     rxEl("piecesSub").textContent = rxPieceName(state.pieceId);
     const ids = rxLearningNotes(), certs = RX_TRACKS.filter(tr => m.cert[tr]).length, f = rxExam("final");
     rxEl("weakBtn").classList.toggle("hidden", ids.length < 3);

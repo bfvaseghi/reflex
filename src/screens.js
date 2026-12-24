@@ -479,8 +479,9 @@
         const sn = new VF.StaveNote({ clef, keys: notes.map(x => x.key), duration: dur, auto_stem: true }), c = opt.color && opt.color(n, col.rxCi != null ? col.rxCi : cIdx);
         notes.forEach((x, i) => { if (x.explicitAcc) sn.addModifier(new VF.Accidental(x.explicitAcc), i); });
         rxDots(VF, sn, dur);
-        const main = c ? c.main : RX_INK; sn.setStyle({ fillStyle: main, strokeStyle: main });
-        if (c) notes.forEach((x, i) => { const own = c.of(x.midi); if (own) sn.setKeyStyle(i, { fillStyle: own, strokeStyle: own }); });
+        // a note alone, or a chord missed whole, is that colour from head to stem
+        const owns = c ? notes.map(x => c.of(x.midi)) : [], all = owns.length && owns.every(o => o && o === owns[0]) ? owns[0] : "", main = all || (c ? c.main : RX_INK); sn.setStyle({ fillStyle: main, strokeStyle: main });
+        if (!all) owns.forEach((own, i) => { if (own) sn.setKeyStyle(i, { fillStyle: own, strokeStyle: own }); });
         if (notes.length === 1 && notes[0].finger) fingers.push({ sn, clef, finger: notes[0].finger, color: RX_REST });
         return sn;
       });
@@ -510,15 +511,16 @@
       const div = document.createElement("div"); div.className = "page-line"; box.appendChild(div);
       const rend = new VF.Renderer(div, VF.Renderer.Backends.SVG); rend.resize(width, 260);
       const ctx = rend.getContext(), natural = l.sum - l.lead, spread = l.sum < room * 0.5 ? 1.5 : (room - l.lead) / natural;
-      let x = L; const at = [], said = [];
+      let x = L; const at = [], said = [], open = [];   // open: notes held over a barline
       l.bars.forEach((b, i) => {
+        b.rs.ties = b.rs.ties.filter(([p, q]) => { if (p && q) return true; open.push({ i, h: b.rs.t.includes(p || q) ? "t" : "b", p, q }); return false; });
         const w = b.need * spread + (i ? 0 : l.lead), o = { fill_style: RX_LINE }, make = (y) => { const v = new VF.Stave(x, y, w, o); v.setDefaultLedgerLineStyle({ strokeStyle: RX_LINE, lineWidth: 1.4 }); return v; }, T = make(26), B = one ? T : make(26 + gap), staves = one ? [[one === "t" ? "treble" : "bass", T]] : [["treble", T], ["bass", B]];
         if (!i) staves.forEach(([clef, v]) => { v.addClef(clef); if (vexKs) v.addKeySignature(vexKs); if (b.bi === 0 && m.ts) v.addTimeSignature(m.ts); });
         ctx.setFillStyle(RX_INK); ctx.setStrokeStyle(RX_INK);
         staves.forEach(([, v]) => v.setContext(ctx).draw());
         const join = (kind) => new VF.StaveConnector(T, B).setType(VF.StaveConnector.type[kind]).setContext(ctx).draw();
         if (!i && !one) { ctx.setFillStyle(RX_CLEF); ctx.setStrokeStyle(RX_CLEF); join("BRACE"); join("SINGLE_LEFT"); ctx.setFillStyle(RX_INK); ctx.setStrokeStyle(RX_INK); }
-        ctx.setFillStyle(RX_LINE); ctx.setStrokeStyle(RX_LINE); join(b.bi === last ? "BOLD_DOUBLE_RIGHT" : "SINGLE_RIGHT"); ctx.setFillStyle(RX_INK); ctx.setStrokeStyle(RX_INK);
+        ctx.setFillStyle(RX_CLEF); ctx.setStrokeStyle(RX_CLEF); join(b.bi === last ? "BOLD_DOUBLE_RIGHT" : "SINGLE_RIGHT"); ctx.setFillStyle(RX_INK); ctx.setStrokeStyle(RX_INK);
         const from = Math.max(...staves.map(([, v]) => v.getNoteStartX())) + (i ? 4 : 0); staves.forEach(([, v]) => v.setNoteStartX(from));
         b.fmt.format(b.vs, Math.max(20, x + w - from - 20));
         b.vs.forEach((v, j) => v.draw(ctx, staves[j][1]));
@@ -528,7 +530,13 @@
         at.push({ bi: b.bi, x: i ? x : L, w });
         x += w;
       });
+      open.forEach(o => {
+        if (o.done) return;
+        const on = o.p && open.find(z => z.q && z.i === o.i + 1 && z.h === o.h); if (on) on.done = true;
+        rxDrawTie(VF, ctx, o.p, on ? on.q : o.q);
+      });
       const svg = div.querySelector("svg"), ns = "http://www.w3.org/2000/svg";
+      svg.querySelectorAll("rect").forEach(r => { if (Number(r.getAttribute("width")) <= 2 && Number(r.getAttribute("height")) > 38) r.setAttribute("fill", RX_CLEF); });   // every barline in one colour, the clef's
       let top = piece.line ? 58 : 20, bot = 26 + (one ? 84 : gap + 84);   // the staff begins at 66; a page of a piece leaves more room between its lines
       try { svg.querySelectorAll("path,rect,text").forEach(el => { const q = el.getBBox(); if (q.width || q.height) { top = Math.min(top, q.y); bot = Math.max(bot, q.y + q.height); } }); } catch (_) {}
       // the names of the chords stand on one level, over everything in the line
@@ -617,7 +625,7 @@
     big.textContent = done ? "Done for today" : n(going ? left : plan.mins, "minute");
     big.classList.toggle("is-words", done);
     const parts = [plan.due ? `<span class="c-blue">${plan.due} to review</span>` : "", plan.news ? `<span class="c-new">${plan.news} new</span>` : ""].filter(Boolean).join(", ");
-    rxEl("tdWork").innerHTML = done ? [played ? n(played, "minute") : "", next && next < Infinity ? `${played ? "next" : "Next"} review ${rxWhen(next)}` : ""].filter(Boolean).join(", ") : going ? "left in today’s lesson" : plan.ex ? `Today: the ${rxExamName(plan.ex)}` : parts || "Nothing due. Notes and chords in a row.";
+    rxEl("tdWork").innerHTML = done ? [played ? n(played, "minute") : "", next && next < Infinity ? `${played ? "next" : "Next"} review ${rxWhen(next)}` : ""].filter(Boolean).join(", ") : going ? "left in today’s lesson" : plan.ex ? `Today: the ${rxExamName(plan.ex)}` : parts || (rxReadReady() ? "Nothing due. Rows of chords, then music to read." : "Nothing due. Notes and chords in a row.");
     rxEl("tdGo").textContent = going ? "Continue" : done ? "Practice more" : "Start";
     rxEl("tdIcon").setAttribute("href", done ? "#i-check" : "#i-play");
     go.classList.toggle("is-done", done); go.classList.toggle("is-part", going);

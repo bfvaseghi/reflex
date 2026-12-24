@@ -330,14 +330,16 @@
   const rxAndList = (l) => l.length > 1 ? `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}` : l[0] || "";
   // how it went, in a sentence or two; the notes on the page show the rest in colour
   function rxReadSay(result) {
-    const p = rxTake.piece, ev = rxTake.events, flats = (KEY_SIGS[p.ks] || KEY_SIGS.C).type === "flat", bpm = Math.round(result.bpm / (p.six ? 1.5 : 1)), nice = (m) => rxNice(formatMidiNoteName(m, flats).replace(/-?\d+$/, ""));
+    const p = rxTake.piece, ev = rxTake.events, flats = (KEY_SIGS[p.ks] || KEY_SIGS.C).type === "flat", bpm = Math.round(result.bpm / (p.six ? 1.5 : 1)), name1 = (m, f) => rxNice(formatMidiNoteName(m, f).replace(/-?\d+$/, "")), steps = (a, b) => { const d = rxMod(LETTERS.indexOf(a[0]) - LETTERS.indexOf(b[0]), 7); return Math.min(d, 7 - d); };
+    // a wrong key is named as the key signature would, unless the other name is the neighbour of what was asked: B♭ for C, not A♯
+    const nice = (m, asked) => { const a = name1(m, flats), b = name1(m, !flats); return steps(a, asked) > 1 && steps(b, asked) < steps(a, asked) ? b : a; };
     let last = result.res.length - 1; while (last > 0 && !result.res[last].found) last--;
     const short = result.res.length - 1 - last >= 2, stops = result.res.slice(0, last + 1).filter(r => r.pause).length, at = (r) => `bar ${Math.max(1, r.bar - (p.up ? 1 : 0))}`, speed = `at about ${bpm} beats a minute`;
     const wrong = [], lost = [];
-    result.res.slice(0, last + 1).forEach((r, i) => r.notes.forEach((n, j) => { if (n.ok) return; const name = ev[i].notes[j].name; if (n.wrong != null && !/n/.test(name)) wrong.push(`${nice(n.wrong)} for ${name} in ${at(r)}`); else lost.push([at(r), name, n.hand]); }));
+    result.res.slice(0, last + 1).forEach((r, i) => r.notes.forEach((n, j) => { if (n.ok) return; const name = ev[i].notes[j].name; if (n.wrong != null && !/n/.test(name)) wrong.push(`${nice(n.wrong, name)} for ${name} in ${at(r)}`); else lost.push([at(r), name, n.hand]); }));
     const one = result.right === result.total ? `<b>All ${result.total} notes</b>, ${stops ? "" : "without stopping, "}${speed}.` : `<b>${result.right} of ${result.total} notes</b>${last >= 3 ? `, ${speed}` : ""}.`;
     const more = []; if (short) more.push(`You got as far as ${at(result.res[last])}.`);
-    if (wrong.length) more.push(`You played ${rxAndList(wrong.slice(0, 3))}.`);
+    if (wrong.length) more.push(`You played ${rxAndList([...new Set(wrong)].slice(0, 3))}.`);
     if (lost.length) {   // by the bar: “C and E in bar 1”; the same note in both hands is “either C”
       const bars = [...new Set(lost.map(l => l[0]))].map(b => { const own = lost.filter(l => l[0] === b); return `${rxAndList([...new Set(own.map(l => l[1]))].map(x => new Set(own.filter(l => l[1] === x).map(l => l[2])).size > 1 ? `either ${x}` : x))} in ${b}`; });
       more.push(`Reflex didn’t hear ${lost.length > 4 ? `${lost.length} of them, marked in red` : rxAndList(bars)}.`);

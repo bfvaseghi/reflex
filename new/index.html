@@ -326,13 +326,14 @@ kbd{font:600 14px var(--font);background:var(--seg);border-radius:7px;padding:2p
 .take-in > .rx-take-bars{margin:auto 0}
 .take-foot{display:flex;flex-direction:column;gap:10px;text-align:center}
 .rx-take-status{color:var(--mute);min-height:24px}
-.take-btns{display:flex;gap:10px}
-.take-btns > *{flex:1}
+.take-btns{display:flex;gap:10px;min-height:54px}   /* the same room with a button or without, so the music never moves as you begin */
+.take-btns > *{flex:1;min-height:54px;border-radius:27px}
 .rx-take-report{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:16px 0}
 .rx-take-report .rx-take-head{font-size:19px} .rx-take-report .rx-take-head b{font-size:32px;font-weight:650}
 .rx-take-report ul{margin:8px 0 0;padding-left:20px} .rx-take-report p{margin-top:6px}
 .rx-take-key{color:var(--mute);font-size:15px} .rx-k{display:inline-block;white-space:nowrap;margin-right:7px}
 /* the next line comes by itself: the button fills while it waits */
+.take-btns .btn-main.is-quiet{background:var(--seg);color:var(--blue);font-size:16px}
 .btn-main.is-next{position:relative;overflow:hidden}
 .btn-main.is-next::after{content:"";position:absolute;inset:0;background:var(--on);opacity:.22;transform-origin:left;transform:scaleX(calc(1 - var(--left,1)));transition:transform .1s linear;pointer-events:none}
 
@@ -3010,13 +3011,26 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
         const e = events[i], at = r.found ? hits.map((h, j) => j).filter(j => j === r.j || (!used.has(j) && Math.abs(hits[j].t - r.t) < 0.16)) : [];
         const near = [i - 1, i + 1].flatMap(j => res[j] && res[j].found && r.found && Math.abs(res[j].t - r.t) < 0.19 ? events[j].notes.map(n => n.midi) : []);
         const ring = [...new Set(res.slice(Math.max(0, i - 12), i).flatMap((q, j) => q.found && r.t - q.t < 3 ? events[Math.max(0, i - 12) + j].notes.map(n => n.midi) : []))];
-        e.notes.forEach(n => {
-          const others = e.notes.filter(q => q !== n).map(q => q.midi), nt = { midi: n.midi, hand: n.hand, ok: false, at: r.t, v: 0, masked: false }; r.notes.push(nt);
-          if (!r.found) return;
-          let k = null; at.forEach(j => { const q = tell(hits[j].pk, n.midi, others, tune, was[i], e.notes.length > 1 ? 4 : 12, near, ring); if (!k || (k.best && !q.best) || (!!k.best === !!q.best && q.v > k.v)) { k = q; nt.at = hits[j].t; } });
-          nt.v = k.v; nt.masked = k.hid;
-          if (k.best && (!k.hid || k.best.b >= 0.5)) nt.wrong = k.best.k;
-          else if (k.v >= 0.2) nt.ok = true;
+        e.notes.forEach(n => r.notes.push({ midi: n.midi, hand: n.hand, ok: false, at: r.t, v: 0, masked: false }));
+        if (!r.found) return;
+        /* One wrong key can make the right ones beside it look wrong, since its overtones fall where theirs would. So when several look wrong, the
+           one whose key explains the most of what is new, and that is least there itself, is taken first, and the rest are judged again with that key sounding. */
+        const sounds = e.notes.map(n => n.midi), told = e.notes.map(() => null), far = e.notes.length > 1 ? 4 : 12;
+        const gain = (x) => { const h = hits[told[x].j].pk, up = parts(h, told[x].best.k, tune, false, true), rest = sounds.filter((m, y) => y !== x).flatMap(m => parts(h, m, tune, false, false, 16)); return up.reduce((a, p) => a + (rest.some(q => Math.abs(q.f - p.f) < Math.max(p.f * 0.02, 3)) ? 0 : p.got * p.w), 0) * (1 - Math.min(0.9, told[x].v)); };
+        for (let pass = 0; pass <= e.notes.length; pass++) {
+          const out = [];
+          e.notes.forEach((n, x) => {
+            const nt = r.notes[x]; if (nt.wrong != null) return;
+            let k = null; at.forEach(j => { const q = tell(hits[j].pk, n.midi, sounds.filter((m, y) => y !== x), tune, was[i], far, near, ring); q.j = j; if (!k || (k.best && !q.best) || (!!k.best === !!q.best && q.v > k.v)) k = q; });
+            told[x] = k; if (k.best && (!k.hid || k.best.b >= 0.5)) out.push(x);
+          });
+          if (!out.length) break;
+          const x = out.length > 1 ? out.map(y => [y, gain(y)]).reduce((a, b) => b[1] > a[1] ? b : a)[0] : out[0];
+          r.notes[x].wrong = sounds[x] = told[x].best.k;
+        }
+        r.notes.forEach((nt, x) => {
+          const k = told[x]; nt.at = hits[k.j].t; nt.v = k.v; nt.masked = k.hid; if (nt.wrong != null) return;
+          if (k.v >= 0.2) nt.ok = true;
           else if (k.hid) { nt.ok = true; nt.unsure = true; }        // most of what it would sound like belongs to another note of the moment as well
         });
       });
@@ -3826,7 +3840,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
 
   /* ---------- stay current: a restored window can hold an old copy of the page, so ask the site which build is live ---------- */
   (function rxWatchBuild() {
-    const mine = "20261224-024623";
+    const mine = "20261224-031429";
     const check = () => {
       try {
         fetch("sw.js", { cache: "no-store" }).then(r => (r.ok ? r.text() : "")).then(txt => {
@@ -4346,15 +4360,19 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   function rxPartBars(rs) {
     rs.segs.forEach((seg, k) => { if (!k) return; const moved = new Set(); seg.all.forEach(sn => { try { moved.add(sn.getTickContext()); } catch (_) {} }); moved.forEach(tc => tc.setX(tc.getX() + k * RX_BAR_GAP)); });
   }
+  // a note held on: one curve from head to head, for every note of a chord that is held, in the note's own colour. Without a or b it runs off the line.
+  function rxDrawTie(VF, ctx, a, b) {
+    try {
+      const own = a || b, ka = a ? a.getKeys() : [], kb = b ? b.getKeys() : [], st = own.getStyle && own.getStyle(), c = st && st.fillStyle || RX_INK, pairs = a && b ? ka.map((k, i) => [i, kb.indexOf(k)]).filter(([, j]) => j >= 0) : own.getKeys().map((_, i) => [i, i]);
+      if (!pairs.length) pairs.push([0, 0]);
+      ctx.save(); ctx.setStrokeStyle(c); ctx.setFillStyle(c);
+      new VF.StaveTie({ first_note: a, last_note: b, first_indices: pairs.map(p => p[0]), last_indices: pairs.map(p => p[1]) }).setContext(ctx).draw();
+      ctx.restore();
+    } catch (_) {}
+  }
   function rxDrawStaffExtras(VF, ctx, rs, trebleStave, bassStave, tint) {
     rs.beams.forEach(b => { try { const c = tint ? tint(b.cols) : RX_INK; b.beam.setStyle({ fillStyle: c, strokeStyle: c }); b.beam.setContext(ctx).draw(); } catch (_) {} });
-    rs.ties.forEach(([a, b]) => {
-      try {
-        ctx.save(); ctx.setStrokeStyle(RX_INK); ctx.setFillStyle(RX_INK);
-        new VF.StaveTie({ first_note: a, last_note: b, first_indices: [0], last_indices: [0] }).setContext(ctx).draw();
-        ctx.restore();
-      } catch (_) {}
-    });
+    rs.ties.forEach(([a, b]) => rxDrawTie(VF, ctx, a, b));
     rxDrawTuplets(ctx, rs.tups);
     // a barline before each later bar on screen (the two-bar view)
     const edge = [trebleStave.getNoteStartX()];
@@ -4712,7 +4730,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     $("#rxTakeSub").textContent = line ? rxReadSub(line) : rxTake.sub || `${rxPieceName(rxTake.pieceId)}, ${first === last ? `bar ${first}` : `bars ${first} to ${last}`}. Keep going at a speed you can hold.`;
     ["#rxTakeReport", "#rxTakeAgain", "#rxTakeNext", "#rxTakeHear"].forEach(id => $(id).classList.add("hidden"));
     $("#rxTakeSwap").classList.toggle("hidden", !line || !!line.marked);
-    const go = $("#rxTakeGo"); go.textContent = "Start"; go.classList.remove("hidden"); go.disabled = false; rxReadStay();
+    const go = $("#rxTakeGo"); go.textContent = "Start"; go.classList.remove("hidden", "is-quiet"); go.disabled = false; rxReadStay();
     const skip = $("#rxTakeSkip"); skip.textContent = line ? rxTake.lesson ? "Finish" : "Close" : rxTake.lesson ? "Skip" : "Close"; skip.classList.remove("hidden");
     $("#rxTakeStatus").textContent = "";
     m.classList.remove("hidden");
@@ -4817,7 +4835,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
       rec.room = rec.room == null ? min : Math.min(rec.room + 0.03, min);   // how quiet it gets here: a note still ringing when the page opened dies away and lets it down
       const loud = top > Math.max(-50, rec.room + 8);
       if (loud || (rec.on.length && now - rec.on[rec.on.length - 1] < 200)) rec.lastLoud = now;
-      if (!rec.heard) { if (rec.on.length) rec.heard = true; else { rec.t0 = now; while (rec.chunks.length > 12) rec.chunks.shift(); return; } }
+      if (!rec.heard) { if (rec.on.length) { rec.heard = true; m.querySelector("#rxTakeSwap").classList.add("hidden"); go.classList.remove("hidden"); } else { rec.t0 = now; while (rec.chunks.length > 12) rec.chunks.shift(); return; } }
       const c = rec.on.length, since = now - rec.on[c - 1], q = rec.seen;
       if (!rec.asking && !(q && q.c === c) && (since > 2500 || (since > 1000 && c >= N * 0.5) || (q && now - q.at > 6000 && since > 300))) ask();
       let done = since > 16000;
@@ -4831,7 +4849,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     };
     micSourceNode.connect(sp); sp.connect(micZeroGainNode || audioCtx.destination);
     own.rec = rec;
-    go.textContent = "Stop";
+    go.textContent = "Stop"; go.classList.add("is-quiet", "hidden");   // while it waits there is nothing to press; this comes with the first note, where Another was
     stat.textContent = "Play when you’re ready. It stops when you do.";
     m.querySelector("#rxTakeReport").classList.add("hidden");
   }
@@ -4847,7 +4865,8 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     if (silent) return;
     const m = rxTakeModal(), stat = m.querySelector("#rxTakeStatus"), go = m.querySelector("#rxTakeGo");
     if (!rec.heard) {
-      if (own.line) { go.textContent = "Start"; stat.textContent = "Reflex did not hear any playing."; return; }
+      go.classList.remove("is-quiet");
+      if (own.line) { go.textContent = "Start"; go.classList.remove("hidden"); stat.textContent = "Reflex did not hear any playing."; return; }
       go.classList.add("hidden"); stat.textContent = "Reflex did not hear any playing."; m.querySelector("#rxTakeAgain").classList.remove("hidden"); return;
     }
     go.classList.add("hidden"); m.querySelector("#rxTakeSwap").classList.add("hidden");
@@ -4898,7 +4917,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     if (line) {
       // the name was kept back so that it was read and not remembered
       const L = rxRead, end = !L || (L.n && L.i >= L.n), go = $("#rxTakeGo"); rxTake.over = true;
-      $("#rxTakeSwap").classList.add("hidden"); go.classList.remove("hidden"); go.textContent = end ? "Finish" : "Next"; $("#rxTakeSkip").classList.toggle("hidden", !!end && rxTake.lesson);
+      $("#rxTakeSwap").classList.add("hidden"); go.classList.remove("hidden", "is-quiet"); go.textContent = end ? "Finish" : "Next"; $("#rxTakeSkip").classList.toggle("hidden", !!end && rxTake.lesson);
       if (bad) { stat.textContent = (result && result.error) || "Reflex could not check this take."; return; }
       stat.textContent = ""; rxTake.result = result;
       const [name, sub] = rxReadName(line); $("#rxTakeTitle").textContent = name; $("#rxTakeSub").textContent = sub;
@@ -13476,8 +13495,9 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
         const sn = new VF.StaveNote({ clef, keys: notes.map(x => x.key), duration: dur, auto_stem: true }), c = opt.color && opt.color(n, col.rxCi != null ? col.rxCi : cIdx);
         notes.forEach((x, i) => { if (x.explicitAcc) sn.addModifier(new VF.Accidental(x.explicitAcc), i); });
         rxDots(VF, sn, dur);
-        const main = c ? c.main : RX_INK; sn.setStyle({ fillStyle: main, strokeStyle: main });
-        if (c) notes.forEach((x, i) => { const own = c.of(x.midi); if (own) sn.setKeyStyle(i, { fillStyle: own, strokeStyle: own }); });
+        // a note alone, or a chord missed whole, is that colour from head to stem
+        const owns = c ? notes.map(x => c.of(x.midi)) : [], all = owns.length && owns.every(o => o && o === owns[0]) ? owns[0] : "", main = all || (c ? c.main : RX_INK); sn.setStyle({ fillStyle: main, strokeStyle: main });
+        if (!all) owns.forEach((own, i) => { if (own) sn.setKeyStyle(i, { fillStyle: own, strokeStyle: own }); });
         if (notes.length === 1 && notes[0].finger) fingers.push({ sn, clef, finger: notes[0].finger, color: RX_REST });
         return sn;
       });
@@ -13507,15 +13527,16 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
       const div = document.createElement("div"); div.className = "page-line"; box.appendChild(div);
       const rend = new VF.Renderer(div, VF.Renderer.Backends.SVG); rend.resize(width, 260);
       const ctx = rend.getContext(), natural = l.sum - l.lead, spread = l.sum < room * 0.5 ? 1.5 : (room - l.lead) / natural;
-      let x = L; const at = [], said = [];
+      let x = L; const at = [], said = [], open = [];   // open: notes held over a barline
       l.bars.forEach((b, i) => {
+        b.rs.ties = b.rs.ties.filter(([p, q]) => { if (p && q) return true; open.push({ i, h: b.rs.t.includes(p || q) ? "t" : "b", p, q }); return false; });
         const w = b.need * spread + (i ? 0 : l.lead), o = { fill_style: RX_LINE }, make = (y) => { const v = new VF.Stave(x, y, w, o); v.setDefaultLedgerLineStyle({ strokeStyle: RX_LINE, lineWidth: 1.4 }); return v; }, T = make(26), B = one ? T : make(26 + gap), staves = one ? [[one === "t" ? "treble" : "bass", T]] : [["treble", T], ["bass", B]];
         if (!i) staves.forEach(([clef, v]) => { v.addClef(clef); if (vexKs) v.addKeySignature(vexKs); if (b.bi === 0 && m.ts) v.addTimeSignature(m.ts); });
         ctx.setFillStyle(RX_INK); ctx.setStrokeStyle(RX_INK);
         staves.forEach(([, v]) => v.setContext(ctx).draw());
         const join = (kind) => new VF.StaveConnector(T, B).setType(VF.StaveConnector.type[kind]).setContext(ctx).draw();
         if (!i && !one) { ctx.setFillStyle(RX_CLEF); ctx.setStrokeStyle(RX_CLEF); join("BRACE"); join("SINGLE_LEFT"); ctx.setFillStyle(RX_INK); ctx.setStrokeStyle(RX_INK); }
-        ctx.setFillStyle(RX_LINE); ctx.setStrokeStyle(RX_LINE); join(b.bi === last ? "BOLD_DOUBLE_RIGHT" : "SINGLE_RIGHT"); ctx.setFillStyle(RX_INK); ctx.setStrokeStyle(RX_INK);
+        ctx.setFillStyle(RX_CLEF); ctx.setStrokeStyle(RX_CLEF); join(b.bi === last ? "BOLD_DOUBLE_RIGHT" : "SINGLE_RIGHT"); ctx.setFillStyle(RX_INK); ctx.setStrokeStyle(RX_INK);
         const from = Math.max(...staves.map(([, v]) => v.getNoteStartX())) + (i ? 4 : 0); staves.forEach(([, v]) => v.setNoteStartX(from));
         b.fmt.format(b.vs, Math.max(20, x + w - from - 20));
         b.vs.forEach((v, j) => v.draw(ctx, staves[j][1]));
@@ -13525,7 +13546,13 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
         at.push({ bi: b.bi, x: i ? x : L, w });
         x += w;
       });
+      open.forEach(o => {
+        if (o.done) return;
+        const on = o.p && open.find(z => z.q && z.i === o.i + 1 && z.h === o.h); if (on) on.done = true;
+        rxDrawTie(VF, ctx, o.p, on ? on.q : o.q);
+      });
       const svg = div.querySelector("svg"), ns = "http://www.w3.org/2000/svg";
+      svg.querySelectorAll("rect").forEach(r => { if (Number(r.getAttribute("width")) <= 2 && Number(r.getAttribute("height")) > 38) r.setAttribute("fill", RX_CLEF); });   // every barline in one colour, the clef's
       let top = piece.line ? 58 : 20, bot = 26 + (one ? 84 : gap + 84);   // the staff begins at 66; a page of a piece leaves more room between its lines
       try { svg.querySelectorAll("path,rect,text").forEach(el => { const q = el.getBBox(); if (q.width || q.height) { top = Math.min(top, q.y); bot = Math.max(bot, q.y + q.height); } }); } catch (_) {}
       // the names of the chords stand on one level, over everything in the line
@@ -13614,7 +13641,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     big.textContent = done ? "Done for today" : n(going ? left : plan.mins, "minute");
     big.classList.toggle("is-words", done);
     const parts = [plan.due ? `<span class="c-blue">${plan.due} to review</span>` : "", plan.news ? `<span class="c-new">${plan.news} new</span>` : ""].filter(Boolean).join(", ");
-    rxEl("tdWork").innerHTML = done ? [played ? n(played, "minute") : "", next && next < Infinity ? `${played ? "next" : "Next"} review ${rxWhen(next)}` : ""].filter(Boolean).join(", ") : going ? "left in today’s lesson" : plan.ex ? `Today: the ${rxExamName(plan.ex)}` : parts || "Nothing due. Notes and chords in a row.";
+    rxEl("tdWork").innerHTML = done ? [played ? n(played, "minute") : "", next && next < Infinity ? `${played ? "next" : "Next"} review ${rxWhen(next)}` : ""].filter(Boolean).join(", ") : going ? "left in today’s lesson" : plan.ex ? `Today: the ${rxExamName(plan.ex)}` : parts || (rxReadReady() ? "Nothing due. Rows of chords, then music to read." : "Nothing due. Notes and chords in a row.");
     rxEl("tdGo").textContent = going ? "Continue" : done ? "Practice more" : "Start";
     rxEl("tdIcon").setAttribute("href", done ? "#i-check" : "#i-play");
     go.classList.toggle("is-done", done); go.classList.toggle("is-part", going);
@@ -15071,14 +15098,16 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   const rxAndList = (l) => l.length > 1 ? `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}` : l[0] || "";
   // how it went, in a sentence or two; the notes on the page show the rest in colour
   function rxReadSay(result) {
-    const p = rxTake.piece, ev = rxTake.events, flats = (KEY_SIGS[p.ks] || KEY_SIGS.C).type === "flat", bpm = Math.round(result.bpm / (p.six ? 1.5 : 1)), nice = (m) => rxNice(formatMidiNoteName(m, flats).replace(/-?\d+$/, ""));
+    const p = rxTake.piece, ev = rxTake.events, flats = (KEY_SIGS[p.ks] || KEY_SIGS.C).type === "flat", bpm = Math.round(result.bpm / (p.six ? 1.5 : 1)), name1 = (m, f) => rxNice(formatMidiNoteName(m, f).replace(/-?\d+$/, "")), steps = (a, b) => { const d = rxMod(LETTERS.indexOf(a[0]) - LETTERS.indexOf(b[0]), 7); return Math.min(d, 7 - d); };
+    // a wrong key is named as the key signature would, unless the other name is the neighbour of what was asked: B♭ for C, not A♯
+    const nice = (m, asked) => { const a = name1(m, flats), b = name1(m, !flats); return steps(a, asked) > 1 && steps(b, asked) < steps(a, asked) ? b : a; };
     let last = result.res.length - 1; while (last > 0 && !result.res[last].found) last--;
     const short = result.res.length - 1 - last >= 2, stops = result.res.slice(0, last + 1).filter(r => r.pause).length, at = (r) => `bar ${Math.max(1, r.bar - (p.up ? 1 : 0))}`, speed = `at about ${bpm} beats a minute`;
     const wrong = [], lost = [];
-    result.res.slice(0, last + 1).forEach((r, i) => r.notes.forEach((n, j) => { if (n.ok) return; const name = ev[i].notes[j].name; if (n.wrong != null && !/n/.test(name)) wrong.push(`${nice(n.wrong)} for ${name} in ${at(r)}`); else lost.push([at(r), name, n.hand]); }));
+    result.res.slice(0, last + 1).forEach((r, i) => r.notes.forEach((n, j) => { if (n.ok) return; const name = ev[i].notes[j].name; if (n.wrong != null && !/n/.test(name)) wrong.push(`${nice(n.wrong, name)} for ${name} in ${at(r)}`); else lost.push([at(r), name, n.hand]); }));
     const one = result.right === result.total ? `<b>All ${result.total} notes</b>, ${stops ? "" : "without stopping, "}${speed}.` : `<b>${result.right} of ${result.total} notes</b>${last >= 3 ? `, ${speed}` : ""}.`;
     const more = []; if (short) more.push(`You got as far as ${at(result.res[last])}.`);
-    if (wrong.length) more.push(`You played ${rxAndList(wrong.slice(0, 3))}.`);
+    if (wrong.length) more.push(`You played ${rxAndList([...new Set(wrong)].slice(0, 3))}.`);
     if (lost.length) {   // by the bar: “C and E in bar 1”; the same note in both hands is “either C”
       const bars = [...new Set(lost.map(l => l[0]))].map(b => { const own = lost.filter(l => l[0] === b); return `${rxAndList([...new Set(own.map(l => l[1]))].map(x => new Set(own.filter(l => l[1] === x).map(l => l[2])).size > 1 ? `either ${x}` : x))} in ${b}`; });
       more.push(`Reflex didn’t hear ${lost.length > 4 ? `${lost.length} of them, marked in red` : rxAndList(bars)}.`);

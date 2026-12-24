@@ -2151,13 +2151,26 @@
         const e = events[i], at = r.found ? hits.map((h, j) => j).filter(j => j === r.j || (!used.has(j) && Math.abs(hits[j].t - r.t) < 0.16)) : [];
         const near = [i - 1, i + 1].flatMap(j => res[j] && res[j].found && r.found && Math.abs(res[j].t - r.t) < 0.19 ? events[j].notes.map(n => n.midi) : []);
         const ring = [...new Set(res.slice(Math.max(0, i - 12), i).flatMap((q, j) => q.found && r.t - q.t < 3 ? events[Math.max(0, i - 12) + j].notes.map(n => n.midi) : []))];
-        e.notes.forEach(n => {
-          const others = e.notes.filter(q => q !== n).map(q => q.midi), nt = { midi: n.midi, hand: n.hand, ok: false, at: r.t, v: 0, masked: false }; r.notes.push(nt);
-          if (!r.found) return;
-          let k = null; at.forEach(j => { const q = tell(hits[j].pk, n.midi, others, tune, was[i], e.notes.length > 1 ? 4 : 12, near, ring); if (!k || (k.best && !q.best) || (!!k.best === !!q.best && q.v > k.v)) { k = q; nt.at = hits[j].t; } });
-          nt.v = k.v; nt.masked = k.hid;
-          if (k.best && (!k.hid || k.best.b >= 0.5)) nt.wrong = k.best.k;
-          else if (k.v >= 0.2) nt.ok = true;
+        e.notes.forEach(n => r.notes.push({ midi: n.midi, hand: n.hand, ok: false, at: r.t, v: 0, masked: false }));
+        if (!r.found) return;
+        /* One wrong key can make the right ones beside it look wrong, since its overtones fall where theirs would. So when several look wrong, the
+           one whose key explains the most of what is new, and that is least there itself, is taken first, and the rest are judged again with that key sounding. */
+        const sounds = e.notes.map(n => n.midi), told = e.notes.map(() => null), far = e.notes.length > 1 ? 4 : 12;
+        const gain = (x) => { const h = hits[told[x].j].pk, up = parts(h, told[x].best.k, tune, false, true), rest = sounds.filter((m, y) => y !== x).flatMap(m => parts(h, m, tune, false, false, 16)); return up.reduce((a, p) => a + (rest.some(q => Math.abs(q.f - p.f) < Math.max(p.f * 0.02, 3)) ? 0 : p.got * p.w), 0) * (1 - Math.min(0.9, told[x].v)); };
+        for (let pass = 0; pass <= e.notes.length; pass++) {
+          const out = [];
+          e.notes.forEach((n, x) => {
+            const nt = r.notes[x]; if (nt.wrong != null) return;
+            let k = null; at.forEach(j => { const q = tell(hits[j].pk, n.midi, sounds.filter((m, y) => y !== x), tune, was[i], far, near, ring); q.j = j; if (!k || (k.best && !q.best) || (!!k.best === !!q.best && q.v > k.v)) k = q; });
+            told[x] = k; if (k.best && (!k.hid || k.best.b >= 0.5)) out.push(x);
+          });
+          if (!out.length) break;
+          const x = out.length > 1 ? out.map(y => [y, gain(y)]).reduce((a, b) => b[1] > a[1] ? b : a)[0] : out[0];
+          r.notes[x].wrong = sounds[x] = told[x].best.k;
+        }
+        r.notes.forEach((nt, x) => {
+          const k = told[x]; nt.at = hits[k.j].t; nt.v = k.v; nt.masked = k.hid; if (nt.wrong != null) return;
+          if (k.v >= 0.2) nt.ok = true;
           else if (k.hid) { nt.ok = true; nt.unsure = true; }        // most of what it would sound like belongs to another note of the moment as well
         });
       });
@@ -3487,15 +3500,19 @@
   function rxPartBars(rs) {
     rs.segs.forEach((seg, k) => { if (!k) return; const moved = new Set(); seg.all.forEach(sn => { try { moved.add(sn.getTickContext()); } catch (_) {} }); moved.forEach(tc => tc.setX(tc.getX() + k * RX_BAR_GAP)); });
   }
+  // a note held on: one curve from head to head, for every note of a chord that is held, in the note's own colour. Without a or b it runs off the line.
+  function rxDrawTie(VF, ctx, a, b) {
+    try {
+      const own = a || b, ka = a ? a.getKeys() : [], kb = b ? b.getKeys() : [], st = own.getStyle && own.getStyle(), c = st && st.fillStyle || RX_INK, pairs = a && b ? ka.map((k, i) => [i, kb.indexOf(k)]).filter(([, j]) => j >= 0) : own.getKeys().map((_, i) => [i, i]);
+      if (!pairs.length) pairs.push([0, 0]);
+      ctx.save(); ctx.setStrokeStyle(c); ctx.setFillStyle(c);
+      new VF.StaveTie({ first_note: a, last_note: b, first_indices: pairs.map(p => p[0]), last_indices: pairs.map(p => p[1]) }).setContext(ctx).draw();
+      ctx.restore();
+    } catch (_) {}
+  }
   function rxDrawStaffExtras(VF, ctx, rs, trebleStave, bassStave, tint) {
     rs.beams.forEach(b => { try { const c = tint ? tint(b.cols) : RX_INK; b.beam.setStyle({ fillStyle: c, strokeStyle: c }); b.beam.setContext(ctx).draw(); } catch (_) {} });
-    rs.ties.forEach(([a, b]) => {
-      try {
-        ctx.save(); ctx.setStrokeStyle(RX_INK); ctx.setFillStyle(RX_INK);
-        new VF.StaveTie({ first_note: a, last_note: b, first_indices: [0], last_indices: [0] }).setContext(ctx).draw();
-        ctx.restore();
-      } catch (_) {}
-    });
+    rs.ties.forEach(([a, b]) => rxDrawTie(VF, ctx, a, b));
     rxDrawTuplets(ctx, rs.tups);
     // a barline before each later bar on screen (the two-bar view)
     const edge = [trebleStave.getNoteStartX()];
@@ -3853,7 +3870,7 @@
     $("#rxTakeSub").textContent = line ? rxReadSub(line) : rxTake.sub || `${rxPieceName(rxTake.pieceId)}, ${first === last ? `bar ${first}` : `bars ${first} to ${last}`}. Keep going at a speed you can hold.`;
     ["#rxTakeReport", "#rxTakeAgain", "#rxTakeNext", "#rxTakeHear"].forEach(id => $(id).classList.add("hidden"));
     $("#rxTakeSwap").classList.toggle("hidden", !line || !!line.marked);
-    const go = $("#rxTakeGo"); go.textContent = "Start"; go.classList.remove("hidden"); go.disabled = false; rxReadStay();
+    const go = $("#rxTakeGo"); go.textContent = "Start"; go.classList.remove("hidden", "is-quiet"); go.disabled = false; rxReadStay();
     const skip = $("#rxTakeSkip"); skip.textContent = line ? rxTake.lesson ? "Finish" : "Close" : rxTake.lesson ? "Skip" : "Close"; skip.classList.remove("hidden");
     $("#rxTakeStatus").textContent = "";
     m.classList.remove("hidden");
@@ -3958,7 +3975,7 @@
       rec.room = rec.room == null ? min : Math.min(rec.room + 0.03, min);   // how quiet it gets here: a note still ringing when the page opened dies away and lets it down
       const loud = top > Math.max(-50, rec.room + 8);
       if (loud || (rec.on.length && now - rec.on[rec.on.length - 1] < 200)) rec.lastLoud = now;
-      if (!rec.heard) { if (rec.on.length) rec.heard = true; else { rec.t0 = now; while (rec.chunks.length > 12) rec.chunks.shift(); return; } }
+      if (!rec.heard) { if (rec.on.length) { rec.heard = true; m.querySelector("#rxTakeSwap").classList.add("hidden"); go.classList.remove("hidden"); } else { rec.t0 = now; while (rec.chunks.length > 12) rec.chunks.shift(); return; } }
       const c = rec.on.length, since = now - rec.on[c - 1], q = rec.seen;
       if (!rec.asking && !(q && q.c === c) && (since > 2500 || (since > 1000 && c >= N * 0.5) || (q && now - q.at > 6000 && since > 300))) ask();
       let done = since > 16000;
@@ -3972,7 +3989,7 @@
     };
     micSourceNode.connect(sp); sp.connect(micZeroGainNode || audioCtx.destination);
     own.rec = rec;
-    go.textContent = "Stop";
+    go.textContent = "Stop"; go.classList.add("is-quiet", "hidden");   // while it waits there is nothing to press; this comes with the first note, where Another was
     stat.textContent = "Play when you’re ready. It stops when you do.";
     m.querySelector("#rxTakeReport").classList.add("hidden");
   }
@@ -3988,7 +4005,8 @@
     if (silent) return;
     const m = rxTakeModal(), stat = m.querySelector("#rxTakeStatus"), go = m.querySelector("#rxTakeGo");
     if (!rec.heard) {
-      if (own.line) { go.textContent = "Start"; stat.textContent = "Reflex did not hear any playing."; return; }
+      go.classList.remove("is-quiet");
+      if (own.line) { go.textContent = "Start"; go.classList.remove("hidden"); stat.textContent = "Reflex did not hear any playing."; return; }
       go.classList.add("hidden"); stat.textContent = "Reflex did not hear any playing."; m.querySelector("#rxTakeAgain").classList.remove("hidden"); return;
     }
     go.classList.add("hidden"); m.querySelector("#rxTakeSwap").classList.add("hidden");
@@ -4039,7 +4057,7 @@
     if (line) {
       // the name was kept back so that it was read and not remembered
       const L = rxRead, end = !L || (L.n && L.i >= L.n), go = $("#rxTakeGo"); rxTake.over = true;
-      $("#rxTakeSwap").classList.add("hidden"); go.classList.remove("hidden"); go.textContent = end ? "Finish" : "Next"; $("#rxTakeSkip").classList.toggle("hidden", !!end && rxTake.lesson);
+      $("#rxTakeSwap").classList.add("hidden"); go.classList.remove("hidden", "is-quiet"); go.textContent = end ? "Finish" : "Next"; $("#rxTakeSkip").classList.toggle("hidden", !!end && rxTake.lesson);
       if (bad) { stat.textContent = (result && result.error) || "Reflex could not check this take."; return; }
       stat.textContent = ""; rxTake.result = result;
       const [name, sub] = rxReadName(line); $("#rxTakeTitle").textContent = name; $("#rxTakeSub").textContent = sub;

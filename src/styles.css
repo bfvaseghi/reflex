@@ -288,13 +288,14 @@ kbd{font:600 14px var(--font);background:var(--seg);border-radius:7px;padding:2p
 .take-in > .rx-take-bars{margin:auto 0}
 .take-foot{display:flex;flex-direction:column;gap:10px;text-align:center}
 .rx-take-status{color:var(--mute);min-height:24px}
-.take-btns{display:flex;gap:10px}
-.take-btns > *{flex:1}
+.take-btns{display:flex;gap:10px;min-height:54px}   /* the same room with a button or without, so the music never moves as you begin */
+.take-btns > *{flex:1;min-height:54px;border-radius:27px}
 .rx-take-report{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:16px 0}
 .rx-take-report .rx-take-head{font-size:19px} .rx-take-report .rx-take-head b{font-size:32px;font-weight:650}
 .rx-take-report ul{margin:8px 0 0;padding-left:20px} .rx-take-report p{margin-top:6px}
 .rx-take-key{color:var(--mute);font-size:15px} .rx-k{display:inline-block;white-space:nowrap;margin-right:7px}
 /* the next line comes by itself: the button fills while it waits */
+.take-btns .btn-main.is-quiet{background:var(--seg);color:var(--blue);font-size:16px}
 .btn-main.is-next{position:relative;overflow:hidden}
 .btn-main.is-next::after{content:"";position:absolute;inset:0;background:var(--on);opacity:.22;transform-origin:left;transform:scaleX(calc(1 - var(--left,1)));transition:transform .1s linear;pointer-events:none}
 

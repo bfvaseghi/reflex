@@ -181,7 +181,10 @@ kbd{font:600 14px var(--font);background:var(--seg);border-radius:7px;padding:2p
 .ask b.is-long{font-size:clamp(84px,29vw,126px)}
 .ask b sup,.ask b sub{font-size:.52em;letter-spacing:-.02em;line-height:0;vertical-align:baseline;position:relative;top:-.62em;margin-left:.06em}
 .ask b sup.ac{font-size:.5em;top:-.66em;margin-left:.1em}
-.ask b sub{top:0;font-size:.64em;margin-left:.05em}
+.ask b sub{top:0;font-size:.64em;margin-left:.05em} .ask b sub.w{font-size:.46em;margin-left:.08em} .ask b sub.w + sup{font-size:.4em;top:-.62em}
+.ask b.is-new{color:var(--new)}
+/* chords in a row: a lead sheet, edge to edge */
+.ask:has(.lead){position:absolute;inset:0} .lead{width:100%;height:100%}
 .ask b i{font-style:normal;font-weight:300;color:var(--staff2);margin:0 .02em}
 .ask span{display:block;margin-top:16px;font-size:23px;font-weight:500;color:var(--mute)}
 
@@ -320,11 +323,11 @@ kbd{font:600 14px var(--font);background:var(--seg);border-radius:7px;padding:2p
 /* ---- a topic: its line, its map, and what to do with it ---- */
 .tp-head{display:flex;align-items:center;gap:4px;padding:6px var(--gut) 0 calc(var(--gut) - 12px)} .tp-head h1{font-size:30px;flex:1} .tp-head p{color:var(--mute);font-size:19px;white-space:nowrap} .tp-head p b{color:var(--ink);font-weight:650}
 .tp-line{margin-top:2px} .tp-line svg{width:100%;height:auto}
-.tp-go{display:flex;gap:10px;padding:14px var(--gut) 0} .tp-go > *{flex:1 1 0;padding:0 12px} .tp-go > .btn-main:not(:last-child){flex:1.32 1 0}
+.tp-go{display:flex;gap:10px;padding:14px var(--gut) 0} .tp-go > *{flex:1 1 0;padding:0 12px} .tp-go > .btn-main:not(:last-child){flex:1.32 1 0} .tp-go.is-3{gap:8px} .tp-go.is-3 > *{font-size:clamp(15.5px,4.5vw,19px);padding:0 6px}
 .tp-say{padding:12px var(--gut) 0;color:var(--mute);font-size:17px;line-height:1.35;text-wrap:pretty} .tp-say b{color:var(--ink);font-weight:550}
 .tp-map{padding:0 var(--gut)}
 .tp-sub{font-size:20px;margin:26px 0 11px}
-.grid-ch{display:grid;grid-template-columns:repeat(6,1fr);gap:7px}
+.grid-ch{display:grid;grid-template-columns:repeat(6,1fr);gap:7px} .grid-ch + .tags{margin-top:9px}
 .sq{height:48px;border-radius:16px;display:grid;place-items:center;font-weight:650;font-size:clamp(16px,4.8vw,19px);letter-spacing:-.01em}
 button.sq,button.tag{cursor:pointer}
 button.sq.is-pick,button.tag.is-pick{box-shadow:none;outline:3px solid var(--blue);outline-offset:1.5px}

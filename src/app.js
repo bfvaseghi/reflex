@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const APP_BUILD_VERSION = "9.0";
+  const APP_BUILD_VERSION = "10.0";
   const MY_BOOT_GEN = (window.__REFLEX_GEN__ = (window.__REFLEX_GEN__ || 0) + 1);
 
   /* =====================================================================
@@ -1387,7 +1387,7 @@
     return `${preferFlats ? FLAT_PCS[pc] : SHARP_PCS[pc]}${oct}`;
   }
 
-  function spellMidiForStaff(midi, ksId, preferredClef) {
+  function spellMidiForStaff(midi, ksId, preferredClef, preferFlats) {
     const ks = KEY_SIGS[ksId] || KEY_SIGS.C;
     const pc = ((midi % 12) + 12) % 12;
 
@@ -1416,7 +1416,7 @@
       return { clef, d, key: `${L.toLowerCase()}/${octave}`, explicitAcc: "n" };
     }
 
-    const useFlats = ks.type === "flat";
+    const useFlats = ks.type === "flat" || (ks.type !== "sharp" && !!preferFlats);
     const refNatMidi = useFlats ? midi + 1 : midi - 1;
     const refPc = ((refNatMidi % 12) + 12) % 12;
     const lIdx = LETTERS.findIndex(L => LETTER_SEMI[L] === refPc);
@@ -1500,7 +1500,7 @@
      ===================================================================== */
   // build.py --trial makes a copy to try beside the live page. It keeps its own record, begins it from whatever progress
   // this browser already has, and never writes to the live one.
-  const RX_TRIAL = false, RX_LIVE_KEY = "reflex_vexflow_urtext_v1", RX_TRIAL_KEY = "reflex_trial_v9";
+  const RX_TRIAL = false, RX_LIVE_KEY = "reflex_vexflow_urtext_v1", RX_TRIAL_KEY = "reflex_trial_v10";
   const STORAGE_KEY = RX_TRIAL ? RX_TRIAL_KEY : RX_LIVE_KEY;
 
   // Published 19-parameter FSRS-5 default weights (open-spaced-repetition/ts-fsrs, MIT License)
@@ -1778,7 +1778,7 @@
   loadState();
   // once this version is the live one, whatever was practised in the trial copy joins it, and the copy's record goes
   if (!RX_TRIAL) try {
-    ["reflex_trial_v1", RX_TRIAL_KEY].forEach(key => {
+    ["reflex_trial_v1", "reflex_trial_v9", RX_TRIAL_KEY].forEach(key => {
       const t = JSON.parse(localStorage.getItem(key) || "null");
       if (t && !t.sample) { rxMergeInto(state, t); saveState(); loadState(); }
       if (t) localStorage.removeItem(key);
@@ -3623,6 +3623,7 @@
   function rxStepSec(c) {
     const code = String(c.duration || "q").replace(/r$/, "");
     if (c.rxLen != null) return c.rxLen * 0.6;
+    if (c.rxRow) return c.notes.length > 1 ? 1.25 : 0.6;   // a row is heard about as fast as it is played
     let sec = c.pieceBarLabel !== undefined ? (RX_DUR_BEATS[code] || 1) * 0.6 : colDurationToSeconds(code, true);
     if (c.rxTup) sec *= c.rxTup[1] / c.rxTup[0];
     return sec;
@@ -4068,9 +4069,9 @@
 
      Every item climbs four stages, and only a test after a real gap moves it up:
        1 learning      introduced, not yet recalled on a later day
-       2 next day      right and fast after at least 14 hours without practice
+       2 next day      right and fast after a night without it, or known before it was taught
        3 one week      right and fast after at least 6 days; what builds on it can open
-       4 memorized     right and fast after four weeks without being asked
+       4 memorized     right and fast, asked on its own, four weeks after the last time
      A miss, or a right answer that is too slow, sends the item back to stage 1.
 
      Three later days, widely spaced, are what Rawson and Dunlosky (2011) advise after the day something is learned, and a month
@@ -4081,9 +4082,11 @@
      low, middle and high notes and for chords, so the microphone and the reach to the key are not held
      against you, while counting from a landmark (most of a second extra) still shows.
 
-     Lessons run as short sets in a fixed order (delayed tests, next-day checks, drill, new, rhythm, a reading
-     run) and stay on the frontier: new items come only from the current notes group and one other track,
-     and only when what came before has passed its next-day check.
+     A lesson has three parts, reading, playing and rhythm, and ends with a line to read in time. Each part asks what is due, then
+     goes over what slipped, then brings in something new, and gives the time that is left to rows of what is known (rows.js). A new
+     thing is asked before it is shown whenever it can be worked out from one already met; the ones you turn out to know cost
+     nothing, so the six or eight new things a day are things you really have to learn. They come once what they build on has passed
+     its next-day check.
      ===================================================================== */
   const rxMemOn = true;
   let rxMemKs = "C", rxMemRhythm = false;
@@ -4118,11 +4121,23 @@
     const p = diatonicToPitch(ks.tonicD - 2), a = ks.alter[p.letter] || 0;
     RX_MINOR_OF[p.letter + (a === 1 ? "#" : a === -1 ? "b" : "") + "m"] = k;
   });
-  // every major and minor triad and dominant seventh, spelled by letter, built up from the root
+  /* The kinds of chord: the name, the notes as [letter, half steps] above the root, and how it is built. The third is what lets you
+     work out any other chord of its kind, so it is told once, with the first. */
+  const RX_KIND = {
+    "": ["major", [[3, 4], [5, 7]], "Major is up 4 half steps, then 3."],
+    m: ["minor", [[3, 3], [5, 7]], "Minor is up 3 half steps, then 4."],
+    "7": ["dominant seventh", [[3, 4], [5, 7], [7, 10]], "The major chord, then up 3 half steps."],
+    m7: ["minor seventh", [[3, 3], [5, 7], [7, 10]], "The minor chord, then up 3 half steps."],
+    maj7: ["major seventh", [[3, 4], [5, 7], [7, 11]], "The major chord, then up 4 half steps."],
+    dim: ["diminished", [[3, 3], [5, 6]], "Diminished is up 3 half steps, then 3 more."],
+    dim7: ["diminished seventh", [[3, 3], [5, 6], [7, 9]], "Each note is 3 half steps above the last."]
+  };
+  function rxChordKind(k) { return String(k).replace(/^[A-G][#b]?/, ""); }
+  // every chord Reflex teaches, spelled by letter, built up from the root
   const RX_CHORD = {};
   (function buildChords() {
     const roots = { C: ["C", 0], "C#": ["C", 1], Db: ["D", -1], D: ["D", 0], Eb: ["E", -1], E: ["E", 0], F: ["F", 0], "F#": ["F", 1], G: ["G", 0], "G#": ["G", 1], Ab: ["A", -1], A: ["A", 0], Bb: ["B", -1], B: ["B", 0] };
-    const kinds = { "": ["major", [[3, 4], [5, 7]]], m: ["minor", [[3, 3], [5, 7]]], "7": ["dominant seventh", [[3, 4], [5, 7], [7, 10]]] };
+    const kinds = RX_KIND;
     const nice = (x) => x.replace("b", "♭").replace("#", "♯");
     Object.keys(roots).forEach(r => Object.keys(kinds).forEach(q => {
       const [L, a] = roots[r];
@@ -4167,22 +4182,40 @@
     add("intervals", "I7", "Hearing a fourth, sixth, minor third and half step", ["ear:+5", "ear:+9", "ear:+3", "ear:+1"]);
     add("intervals", "I8", "Hearing the sevenths, minor sixth and tritone", ["ear:+8", "ear:+10", "ear:+11", "ear:+6"]);
     add("intervals", "I9", "Hearing intervals going down", ["ear:-2", "ear:-4", "ear:-5", "ear:-7"]);
-    const pair = (id, title, chords, needs) => { add("chords", id + "r", `Reading ${title} on the staff`, chords.map(c => "chs:" + c), needs); add("chords", id + "s", `Playing ${title} from the symbol`, chords.map(c => "chy:" + c)); };
-    pair("C1", "C, F and G", ["C", "F", "G"]);
-    pair("C2", "A minor, D minor and E minor", ["Am", "Dm", "Em"]);
-    add("chords", "C2e", "Hearing major and minor chords", ["ear:maj", "ear:min"], [["C2s", 2]]);
-    add("chords", "C2i", "Inversions of C, F and G", ["inv:C|1", "inv:F|1", "inv:G|1", "inv:C|2", "inv:F|2", "inv:G|2"]);
-    pair("C3", "D, A and E major", ["D", "A", "E"], [["A1", 3]]);
-    pair("C4", "B minor, F♯ minor and C♯ minor", ["Bm", "F#m", "C#m"]);
-    pair("C5", "B♭, E♭ and A♭ major", ["Bb", "Eb", "Ab"], [["A2", 3]]);
-    pair("C6", "G minor, C minor and F minor", ["Gm", "Cm", "Fm"]);
-    pair("C7", "B, F♯ and D♭ major", ["B", "F#", "Db"]);
-    pair("C8", "G♯ minor, E♭ minor and B♭ minor", ["G#m", "Ebm", "Bbm"]);
-    add("chords", "C8i", "Inversions of A minor, D minor and E minor", ["inv:Am|1", "inv:Dm|1", "inv:Em|1", "inv:Am|2", "inv:Dm|2", "inv:Em|2"]);
-    pair("C9", "G7, C7, D7 and A7", ["G7", "C7", "D7", "A7"]);
-    pair("C10", "E7, B7, F7 and B♭7", ["E7", "B7", "F7", "Bb7"]);
-    pair("C11", "E♭7, A♭7, D♭7 and F♯7", ["Eb7", "Ab7", "Db7", "F#7"]);
-    add("chords", "C11i", "Inversions of D, A, E, B♭, E♭ and A♭", ["inv:D|1", "inv:A|1", "inv:E|1", "inv:Bb|1", "inv:Eb|1", "inv:Ab|1"]);
+    /* Chords come in the order they are met in music, songs and piano pieces counted alike. The counts are every chord in 890 hit
+       songs (the McGill Billboard set, in the keys they were recorded in and moved to the easy ones) and in 607 piano pieces from Bach
+       to Debussy (the DCML scores, all of them and those with at most one sharp or flat): the average of the four. Groups of three
+       keep near that order without breaking up what belongs together. Read on the staff, the ones on white keys come first, since
+       the sharps and flats have to be known before a chord written with them can be. */
+    const title = (l) => { const n = l.map(k => RX_CHORD[k].symbol); return `${n.slice(0, -1).join(", ")} and ${n[n.length - 1]}`; };
+    const named = (k, l) => { const c = l.split(" "); add("chords", "CS" + k, `Playing ${title(c)} from the symbol`, c.map(x => "chy:" + x)); };
+    const read = (k, l) => {
+      const c = l.split(" "), mark = (a) => c.some(x => RX_CHORD[x].tones.some(t => t[2] === a));
+      add("chords", "CR" + k, `Reading ${title(c)} on the staff`, c.map(x => "chs:" + x), [].concat(mark(1) ? [["A1", 3]] : [], mark(-1) ? [["A2", 3]] : []));
+    };
+    const turned = (id, l, n, needs) => { const c = l.split(" "); add("chords", id, `${n === "12" ? "Inversions" : n === "1" ? "First inversions" : "Second inversions"} of ${title(c)}`, n.split("").flatMap(i => c.map(x => `inv:${x}|${i}`)), needs); };
+    named(1, "C F G"); read(1, "C F G");
+    named(2, "Am Dm Em"); read(2, "Am Dm Em");
+    add("chords", "C2e", "Hearing major and minor chords", ["ear:maj", "ear:min"], [["CS2", 2]]);
+    turned("C2i", "C F G", "12");
+    named(3, "D A E"); read(3, "G7 Bdim Dm7");
+    named(4, "Bb G7 D7"); read(4, "D A E");
+    named(5, "C7 A7 E7"); read(5, "Bb D7 C7");
+    named(6, "Gm Bm B"); read(6, "Gm A7 E7");
+    turned("C8i", "Am Dm Em", "12");
+    named(7, "Eb Ab Cm"); read(7, "Eb Ab Cm");
+    named(8, "B7 F7 F#"); read(8, "Bm B B7");
+    turned("C11i", "D A E Bb Eb Ab", "1");
+    named(9, "Am7 Em7 Dm7"); read(9, "F7 Fm F#");
+    named(10, "Db F#m Fm"); read(10, "Am7 Em7 Gm7");
+    turned("C11j", "D A E Bb Eb Ab", "2");
+    named(11, "Bdim F#dim C#m"); read(11, "Db F#m C#m");
+    named(12, "Bdim7 F#dim7 C#dim7"); read(12, "F#dim C#dim G#dim Edim");
+    named(13, "Bb7 Gm7 Bm7"); read(13, "Bdim7 F#dim7 C#dim7");
+    named(14, "Edim C#dim G#dim"); read(14, "Bb7 Bm7 F#7");
+    named(15, "F#7 Eb7 Ab7"); read(15, "Eb7 Ab7 Db7");
+    named(16, "Cmaj7 Fmaj7 Gmaj7"); read(16, "Cmaj7 Fmaj7 Gmaj7");
+    named(17, "Bbm Ebm G#m Db7"); read(17, "Bbm Ebm G#m");
     // written sharps and flats: the black keys as they appear on the page
     const accs = [
       ["A1", "Sharps in the treble staff", ["F4:#", "C5:#", "G4:#", "D5:#", "A4:#"]],
@@ -4259,7 +4292,13 @@
   /* Your baseline for a band is the typical speed of your quicker items: each item contributes the median of its
      recent right answers, once, so drilling a slow note many times cannot drag the baseline down to its pace. */
   function rxItemMid(id) { const p = rxFacet(id) === "note" ? POS_BY_ID[rxKey(id)] : null; return p ? p.naturalMidi : 64; }
+  let rxFloors = { at: "" };   // worked out once for each answer, not once for each thing that is looked at
   function rxFloor(band) {
+    const at = [rxMem.s ? rxMem.s.log.length : -1, rxMem.s ? rxMem.s.startedAt : 0, Math.floor(Date.now() / 4000)].join();
+    if (rxFloors.at !== at) rxFloors = { at };
+    return rxFloors[band] || (rxFloors[band] = rxFloorOf(band));
+  }
+  function rxFloorOf(band) {
     const m = rxM(), meds = [];
     Object.keys(m.items).forEach(id => {
       const st = m.items[id], f = rxFacet(id);
@@ -4447,8 +4486,9 @@
     rxAllowance(); // starts a new day's count when the date has changed
     const m = rxM(), by = (m.daily && m.daily.byBlock) || {};
     if (rxNewToday() >= rxDayCap() || (by[block] || 0) >= rxBlockCap(block)) return null;
-    const s = rxMem.s, perTrack = {};
-    ((s && s.introduced) || []).forEach(id => { const g = RX_GROUP_OF[id]; if (g) perTrack[g.track] = (perTrack[g.track] || 0) + 1; });
+    const s = rxMem.s, perTrack = {}, on = rxRunOn(s, (id) => rxBlockOf(id) === block);
+    if (on) return on;
+    ((s && s.introduced) || []).concat((s && s.knew) || []).forEach(id => { const g = RX_GROUP_OF[id]; if (g) perTrack[g.track] = (perTrack[g.track] || 0) + 1; });
     const cands = [];
     rxFocusGroups().forEach((g, order) => {
       const ids = g.items.filter(x => !rxSt(x) && rxBlockOf(x) === block);
@@ -4461,6 +4501,55 @@
     cands.sort((a, b) => (perTrack[a.g.track] || 0) - (perTrack[b.g.track] || 0) || a.order - b.order);
     return cands[0].id;
   }
+  /* ---------- asked before it is shown ----------
+     If you can play C, G and A major you can work out the other nine, because every major chord is built the same way. So only the
+     first of a family is shown first. The rest are asked cold. Right and quick means you knew it: it counts as held, uses up none of
+     the day's new things, and is asked again in a week or so. Right but slow is practised until it is quick. Anything else is shown
+     and learned like any new thing, and having tried it first is no loss (Richland, Kornell and Kao 2009). Two of a family known in a
+     row, and the rest of that family is asked there and then. */
+  function rxFamily(id) {
+    const f = rxFacet(id), key = rxKey(id);
+    if (f === "note") return "note " + (POS_BY_ID[key] || {}).clef;
+    if (f === "acc") return "acc " + key.split(":")[1];
+    if (f === "chy") return "chy " + rxChordKind(key);
+    if (f === "inv") return "inv " + key.split("|")[1];
+    if (f === "inm") return "inm " + RX_INT[key][1];   // a minor third once you have the major one
+    if (f === "ear") return "ear " + (/^[+-]/.test(key) ? key[0] : key);
+    if (f === "ks" || f === "ksm") return `${f} ${(KEY_SIGS[f === "ksm" ? RX_MINOR_OF[key] : key] || {}).type}`;
+    if (f === "sc") { const p = rxScaleParts(key), fg = (l) => l.slice(0, 8).join(""); return `sc ${p.h}${/_harm$/.test(p.k) ? " minor" : ""} ${p.h === "l" ? "" : fg(p.sp.rhF)} ${p.h === "r" ? "" : fg(p.sp.lhF)}`; }   // the scales that share their fingers
+    if (f === "rh") return "rh " + parseInt(key, 10);
+    return f;
+  }
+  function rxKin(id) { const fam = rxFamily(id); return Object.keys(rxM().items).filter(x => x !== id && RX_GROUP_OF[x] && rxFamily(x) === fam); }
+  function rxCanTry(id) {
+    const s = rxMem.s, g = RX_GROUP_OF[id];
+    return rxKin(id).length >= (rxFacet(id) === "note" ? 2 : 1) || !!(s && s.sure && g && s.sure[g.track] >= 3);   // or everything new in this topic has been known so far
+  }
+  function rxNewPick(id) { return { id, kind: rxCanTry(id) ? "try" : "study" }; }
+  // the next of a family that is going well, whatever group it is in, as long as what it is built from is there
+  const RX_KNEW_CAP = 40;
+  function rxRunOn(s, fits) {
+    const m = rxM(), hot = Object.keys((s && s.hot) || {}).filter(k => s.hot[k] >= 2);
+    if (!hot.length || (m.daily.knew || 0) >= RX_KNEW_CAP) return null;
+    for (const g of RX_GROUPS) {
+      if (!rxTrackOpen(g.track)) continue;
+      const id = g.items.find(x => !rxSt(x) && hot.includes(rxFamily(x)) && fits(x) && g.needs.concat(rxItemNeeds(x)).every(([n, k]) => rxNeedMet(n, k)));
+      if (id) return id;
+    }
+    return null;
+  }
+  const RX_TRY_TOLD = { note: "Now you play it.", acc: "Now you play it.", chs: "Now you play it.", inv: "Now you play it." };
+  // the line under "New chord" when it is asked first
+  function rxTryCue(id) {
+    const f = rxFacet(id), key = rxKey(id);
+    if (rxAns) return f === "chy" ? RX_KIND[rxChordKind(key)][2] : f === "ks" || f === "ksm" || f === "ksr" ? "" : RX_TRY_TOLD[f] || "";   // it wasn't known, so now it is told
+    const best = rxKin(id).sort((a, b) => rxStage(b) - rxStage(a) || (rxSt(a).intro || 0) - (rxSt(b).intro || 0))[0];
+    if (f === "chy") return best ? `Built like ${RX_CHORD[rxKey(best)].symbol}. Do you know it?` : "Do you know it?";
+    if (f === "sc") return best ? `The same fingers as ${rxNice(rxScaleParts(rxKey(best)).k.replace(/_harm$/, ""))}. Do you know it?` : "Do you know it?";
+    return { note: "Do you know it?", acc: "Do you know it?", rd: "Both notes together", chs: "Do you know it?", inv: "Do you know it?", ks: "Which major key is it?", ksm: "Which minor key is it?", ksr: "The signature changes some notes.",
+      inm: `Play ${rxAn((RX_INT[key] || [])[2])} above this note`, ear: "Play the note you hear next", rh: "Play it on G, with the beat" }[f] || "";
+  }
+
   // the note on the same line or space in the other clef, the classic mix-up
   function rxPartner(id) {
     if (rxFacet(id) !== "note") return null;
@@ -4474,6 +4563,7 @@
   function rxLabel(id) {
     const f = rxFacet(id), key = rxKey(id);
     if (f === "pair") { const [a, b] = key.split("+"); return `${rxLabel("note:" + a)} with ${rxLabel("note:" + b)}`; }
+    if (f === "row") return "a row";
     if (f === "note") {
       if (key === "C4_RH") return "middle C, treble staff";
       if (key === "C4_LH") return "middle C, bass staff";
@@ -4540,8 +4630,9 @@
     if (!c) return "";
     if (c.kind === "warm") return "Play middle C to begin";
     const f = rxFacet(c.id), key = rxKey(c.id), study = c.kind === "study";
-    if (study) return ({ note: "New note", acc: "New note", rd: "New interval", inm: "New interval", ear: "New sound", chs: "New chord on the staff", chy: `New chord: ${(RX_CHORD[key] || {}).symbol || key}`, inv: `New inversion: ${rxShortLabel(c.id)}`, ks: "New key signature", ksm: "New key signature", ksr: "New key", rh: `New rhythm: ${((RX_RHYTHM_LEVELS[parseInt(key, 10) - 1] || {}).title || "").toLowerCase()}`, sc: `New scale: ${rxLabel(c.id).replace(" scale", "")}` })[f] || "New";
+    if (study || c.kind === "try") return ({ note: "New note", acc: "New note", rd: "New interval", inm: "New interval", ear: "New sound", chs: "New chord on the staff", chy: study ? `New chord: ${(RX_CHORD[key] || {}).symbol || key}` : "New chord", inv: study ? `New inversion: ${rxShortLabel(c.id)}` : "New inversion", ks: "New key signature", ksm: "New key signature", ksr: "New key", rh: `New rhythm: ${((RX_RHYTHM_LEVELS[parseInt(key, 10) - 1] || {}).title || "").toLowerCase()}`, sc: `New scale: ${rxLabel(c.id).replace(" scale", "")}` })[f] || "New";
     if (f === "chy" || f === "inv") return "";   // the chord's name fills the page
+    if (f === "row") return key[0] === "c" ? rxUp(RX_HAND[c.pick.hand || "r"]) : key[0] === "s" ? "Play these chords" : "";
     return ({ ks: "Which major key is this?", ksm: "Which minor key is this?", inm: `Play ${rxAn((RX_INT[key] || [])[2])} above this note`,
       sc: f === "sc" ? `${rxScaleParts(key).name}, ${RX_HAND[rxScaleParts(key).h]}` : "", ear: key === "maj" || key === "min" ? "Play the chord you hear" : "Play the note you hear next",
       pair: "Both hands together", rd: "Both notes together", chs: "Play this chord", rh: "Play it on G, with the beat" })[f] || "";
@@ -4550,6 +4641,7 @@
   function rxNoteName(n, oct) { const p = n.pos; return p ? p.letter + rxAccName(n.midi - p.naturalMidi) + (oct ? p.octave : "") : formatMidiNoteName(n.midi, false); }
   /* What the panel says when it shows an answer: the answer first, then the one fact worth keeping. */
   function rxAnswerText(id, cols, colIdx, pick) {
+    if (rxFacet(id) === "row") return rxAnswerText(rxRowIds(id)[colIdx].slice(-1)[0], [cols[colIdx]], 0, pick);   // in a key, by its name there
     const f = rxFacet(id), key = rxKey(id), col = cols[colIdx] || cols[0], names = col.notes.map(n => rxNoteName(n));
     if (f === "note") { const p = POS_BY_ID[key]; return [/^C4_/.test(key) ? "Middle C" : `${p.letter}${p.octave}`, rxPosWhere(p)]; }
     if (f === "acc") { const p = POS_BY_ID[key.split(":")[0]], up = key.endsWith("#"); return [rxLabel(id), `one key ${up ? "above" : "below"} ${p.letter}`]; }
@@ -4624,6 +4716,7 @@
     const finger = (notes, fg) => { notes.forEach((n, i) => { n.fg = fg[i] || null; }); return notes; };
     // no key signature and no rhythm unless this question brings one: the last question's must not stay on the page
     rxMemKs = "C"; rxMemRhythm = false;
+    if (f === "row") return rxRowCols(id, pk);
     if (f === "pair") {
       const [a, b] = key.split("+"), tp = POS_BY_ID[a], bp = POS_BY_ID[b];
       return [{ clef: "both", duration: "w", slurFromPrev: false, guidedSubCue: "", notes: [buildSingleNoteItem(bp, "C", false, null), buildSingleNoteItem(tp, "C", false, null)] }];
@@ -4680,7 +4773,7 @@
         return [{ clef: pk.clef, duration: "w", guidedSubCue: "", notes: pk.clef === "bass" ? lh() : rh() }];
       }
       // a new chord is learned in both hands, right and then left; after that the hands take turns
-      if (study) return [{ clef: "treble", duration: "h", rxAnyOctave: true, guidedSubCue: "", notes: rh() }, { clef: "bass", duration: "h", rxAnyOctave: true, guidedSubCue: "", notes: lh() }];
+      if (study) return [{ clef: "treble", duration: "h", rxAnyOctave: true, guidedSubCue: rxKin(id).length ? "" : RX_KIND[rxChordKind(key)][2], notes: rh() }, { clef: "bass", duration: "h", rxAnyOctave: true, guidedSubCue: "", notes: lh() }];
       return [{ clef: pk.hand === "l" ? "bass" : "treble", duration: "w", rxHide: true, rxAnyOctave: true, guidedSubCue: "", notes: pk.hand === "l" ? lh() : rh() }];
     }
     if (f === "inv") {
@@ -4752,6 +4845,7 @@
     };
     rxMem.s = {
       phase: "warm", n: 0, cur: null, log: [], steps: [], drill: [], introduced: [], block: "", blockSec: 0, blockBudget: 0,
+      knew: [], hot: {}, sure: {}, rows: {}, rowSeen: {}, halt: {}, slips: {},   // known before they were taught, families and topics going well, rows so far, what was stumbled over, and slips in rows
       tests: order(due.filter(id => !isRh(id) && (m.items[id].stage || 1) >= 2)),
       checks: order(due.filter(id => !isRh(id) && (m.items[id].stage || 1) === 1)),
       rhythm: due.filter(isRh).sort((a, b) => (m.items[b].stage || 1) - (m.items[a].stage || 1)),
@@ -4828,50 +4922,51 @@
     const st = rxSt(id), d = st && !st.lasted && RX_REST_D[st.stage || 1];
     return !!(d && st.due && st.due - Date.now() < d * 86400000);
   }
-  /* Once a part's tests and new items are through, the time it has left goes to speed: things you know, the slowest
-     most often, a handful of times each. */
-  const RX_SPEED_MIN = { read: 5, play: 3, rhythm: 3 }, RX_SPEED_CAP = { read: 6, play: 5, rhythm: 4 };
+  /* Once a part's tests and new things are through, the time it has left goes to rows of what you know, and to the single things that are
+     still slow, two goes each at most and none for what was new today, which has had its returns. Asking a few things over and over in one sitting adds little that lasts: by the next
+     sessions the extra goes make no difference (Rawson and Dunlosky's "relearning override", in Vaughn, Dunlosky and Rawson 2016). */
+  const RX_SPEED_CAP = { read: 2, play: 2, rhythm: 1 };
   function rxSpeedPool(b) {
     const m = rxM(), now = Date.now();
-    return Object.keys(m.items).filter(id => RX_GROUP_OF[id] && rxBlockOf(id) === b && !rxResting(id) && !rxIsDue(m.items[id], now));
+    return Object.keys(m.items).filter(id => RX_GROUP_OF[id] && rxBlockOf(id) === b && !rxResting(id) && !rxIsDue(m.items[id], now) && (b === "rhythm" || (m.items[id].introDay !== rxMemToday() && rxShaky(id))));
   }
   function rxSpeedPick(s) {
-    const b = s.block, pool = rxSpeedPool(b), m = rxM();
-    if (pool.length < RX_SPEED_MIN[b]) return null;
+    const b = s.block, m = rxM(), row = Math.random() < 0.72 ? rxRowPick(s, b) : null;
+    if (row) return row;
     s.speed = s.speed || {};
-    const open = pool.filter(id => (s.speed[id] || 0) < RX_SPEED_CAP[b] + 3 * (s.extra || 0));
-    if (!open.length) return null;
+    const open = rxSpeedPool(b).filter(id => (s.speed[id] || 0) < RX_SPEED_CAP[b]), age = (id) => (s.recent || []).lastIndexOf(id);
     let use = open.filter(rxNoteOk);
-    if (!use.length) {
-      // a small pool: the one asked longest ago, never the one just asked
-      const age = (id) => (s.recent || []).lastIndexOf(id);
-      use = open.filter(id => id !== s.lastId).sort((x, y) => age(x) - age(y)).slice(0, 1);
-      if (!use.length) return null;
-    }
+    if (!use.length && !(use = open.filter(id => id !== s.lastId && age(id) < (s.recent || []).length - 2).sort((x, y) => age(x) - age(y)).slice(0, 1)).length) return rxRowPick(s, b);
     const weight = (id) => {
-      const st = m.items[id], med = st.rts && st.rts.length ? rxPct(st.rts, 0.5) : null, p = rxFacet(id) === "note" ? POS_BY_ID[rxKey(id)] : null;
-      const lim = rxFastLimit(id, p ? [p.naturalMidi] : [64]);
+      const st = m.items[id], med = st.rts && st.rts.length ? rxPct(st.rts, 0.5) : null, lim = rxFastLimit(id, [rxItemMid(id)]);
       const slow = med && isFinite(lim) ? Math.max(0.35, Math.min(2.2, med / lim)) : 1;
-      return Math.pow(slow, 1.6) * (1 + 0.5 * Math.min(3, st.fails || 0)) / (1 + 0.6 * (s.speed[id] || 0));
+      return Math.pow(slow, 1.6) * (1 + 0.5 * Math.min(3, st.fails || 0)) * (s.halt[id] ? 1.5 : 1) / (1 + 0.6 * (s.speed[id] || 0));
     };
-    const ws = use.map(weight); let r = Math.random() * ws.reduce((x, y) => x + y, 0), i = 0;
-    while (i < use.length - 1 && (r -= ws[i]) > 0) i++;
-    return { id: use[i], kind: "speed" };
+    return { id: rxDraw(use.map(id => ({ id, w: weight(id) }))).id, kind: "speed" };
   }
+  // the seconds of rows and slow things a part has to offer, over and above its tests and what is new
+  function rxFill(b, more) {
+    const pool = rxSpeedPool(b).length + (more || 0);
+    return Math.ceil(rxRowMax(b)) * rxRowSec(b) + pool * RX_SPEED_CAP[b] * rxPace()[b];
+  }
+  function rxRowSec(b) { return (rxTeacher().rowPace || {})[b] || { read: 8, play: 11 }[b] || 0; }
   function rxMemBudgetSec() { return Math.max(6, rxLessonMins() - 2) * 60; }
   function rxNoteOk(id) {
     // the note just asked never comes straight back; the last few, and close neighbours on the same staff, only rarely,
     // so the next note can neither be counted from the last one nor ruled out by a fixed rule
     const s = rxMem.s;
     if (id === s.lastId) return false;
-    if (s.recent && s.recent.includes(id) && Math.random() > 0.1) return false;
+    if (s.recent && s.recent.slice(rxFacet(id) === "rh" ? -2 : -5).includes(id) && Math.random() > 0.1) return false;   // a bar of rhythm is long, and two others are enough between
     if (rxFacet(id) !== "note" || !s.lastNote) return true;
     const p = POS_BY_ID[rxKey(id)];
     return !(p && p.clef === s.lastNote.clef && Math.abs(p.d - s.lastNote.d) <= 2 && Math.random() > 0.3);
   }
-  // an earlier note, picked at random, asked between returns so the next one can't be guessed from the last
+  // between returns, a row, or an earlier thing picked at random, so the next one can't be guessed from the last
   function rxMemSpacer() {
-    const m = rxM(), s = rxMem.s;
+    const m = rxM(), s = rxMem.s, log = s.log, same = (k) => log.length >= k && log.slice(-k).every(x => x.kind === "row" || x.fill);
+    if (same(s.block === "rhythm" ? 1 : 6)) return null;   // enough in between; now the ones that are wanted
+    const row = s.block && s.block !== "rhythm" && Math.random() < 0.6 ? rxRowPick(s, s.block) : null;
+    if (row) return row;
     const busy = new Set([].concat(s.tests || [], s.checks || [], (s.exam && s.exam.queue) || [], (s.steps || []).map(x => x.id)));
     const ids = Object.keys(m.items).filter(id => (rxFacet(id) !== "rh" || s.block === "rhythm") && (s.block ? rxBlockOf(id) === s.block : rxFacet(id) === rxFacet(s.lastId || "note:")) && !busy.has(id) && rxNoteOk(id));
     if (!ids.length) return null;
@@ -4901,12 +4996,12 @@
       if (s.block === "rhythm") rxRhythmBeat(false);
       const next = s.extra ? -1 : rxMemFirstBlock(s, RX_BLOCKS.indexOf(s.block) + 1);
       if (next < 0) {
-        // time the parts left unused goes round again, reading and then playing, with a few more goes at each item
-        const go = rxMemBudgetSec() - rxMemSessionSec() >= 60 ? ["read", "play", "read"].slice(s.extra).find(b => rxSpeedPool(b).length >= RX_SPEED_MIN[b]) : null;
-        if (go && s.extra < 3) {
-          s.extra = go === "play" ? 2 : s.extra ? 3 : 1;
+        // time the parts left unused goes to more rows, of notes and then of chords
+        const go = rxMemBudgetSec() - rxMemSessionSec() >= 60 ? ["read", "play"].slice(s.extra).find(b => rxRowMax(b) >= 5) : null;
+        if (go && s.extra < 2) {
+          s.extra = go === "play" ? 2 : 1;
           rxMemStartBlock(s, RX_BLOCKS.indexOf(go)); s.phase = "speed";
-          s.blockBudget = Math.max(60, Math.round((rxMemBudgetSec() - rxMemSessionSec()) * (s.extra === 3 ? 1 : 0.5)));
+          s.blockBudget = Math.max(60, Math.round((rxMemBudgetSec() - rxMemSessionSec()) * (s.extra === 2 ? 1 : 0.5)));
           s.blockNote = go === "read" ? "Reading again" : "Chords and scales again";
           continue;
         }
@@ -4921,13 +5016,13 @@
   /* The lesson runs in three parts, each with the time it needs: reading notes, then playing (chords from
      their symbols, scales, intervals, keys), then rhythm. A part ends when its work is done or its time is up;
      time a part leaves unused goes to the parts after it. A part with nothing to do today is skipped. */
-  function rxBlockOf(id) { const f = rxFacet(id); return f === "rh" ? "rhythm" : (f === "note" || f === "acc" || f === "rd" || f === "ksr" || f === "pair") ? "read" : "play"; }
+  function rxBlockOf(id) { const f = rxFacet(id); return f === "row" ? (rxKey(id)[0] === "n" ? "read" : "play") : f === "rh" ? "rhythm" : (f === "note" || f === "acc" || f === "rd" || f === "ksr" || f === "pair") ? "read" : "play"; }
   function rxBlockHasWork(s, b) {
     const inB = (id) => rxBlockOf(id) === b;
     if (s) {
       if (s.tests.some(inB) || s.checks.some(inB) || s.drill.some(x => inB(x.id)) || s.steps.some(x => inB(x.id))) return true;
       if (b === "rhythm" && s.rhythm.length) return true;
-      if (rxSpeedPool(b).length >= RX_SPEED_MIN[b]) return true;
+      if (rxRowMax(b) || rxSpeedPool(b).length >= 3) return true;
       if (s.practice) return false;
     } else {
       const now = Date.now();
@@ -4945,7 +5040,7 @@
   function rxBlockMust(s, b) {
     const inB = (id) => rxBlockOf(id) === b, by = (rxM().daily.byBlock || {})[b] || 0, fresh = s.practice ? 0 : new Set(rxFocusGroups().flatMap(g => g.items).filter(id => !rxSt(id) && inB(id))).size;
     const tests = s.tests.filter(inB).length + s.checks.filter(inB).length + (b === "rhythm" ? s.rhythm.length : 0), again = s.drill.filter(x => inB(x.id)).length * 3 + s.steps.filter(x => inB(x.id)).length;
-    return (tests * 1.4 + again + 6 * Math.max(0, Math.min(fresh, rxBlockCap(b) - by, rxDayCap() - rxNewToday()))) * rxPace()[b];
+    return (tests * 1.4 + again + 6 * Math.max(0, Math.min(fresh, rxBlockCap(b) - by, rxDayCap() - rxNewToday()))) * rxPace()[b] + (s.practice ? 0 : 0.35 * rxRowMax(b) * rxRowSec(b));
   }
   function rxMemStartBlock(s, k) {
     const b = RX_BLOCKS[Math.max(0, k)];
@@ -4971,6 +5066,7 @@
   }
   function rxMemPickInBlock(s) {
     const b = s.block, inB = (id) => rxBlockOf(id) === b;
+    if (s.teach) { const id = s.teach; s.teach = ""; if (!rxSt(id)) return { id, kind: "study" }; }   // tried and not known: now it is shown
     const timeUp = (s.blockSec || 0) >= (s.blockBudget || 0);
     // learning steps left when a part's time runs out come back in the next lesson
     if (timeUp) s.steps = s.steps.filter(x => !inB(x.id));
@@ -4982,7 +5078,7 @@
       if (ready.length) { const x = ready[Math.floor(Math.random() * ready.length)]; return { id: x.id, kind: "step", step: x }; }
       const d = s.drill.filter(x => inB(x.id) && rxNoteOk(x.id));
       if (d.length && !timeUp) { const x = d[Math.floor(Math.random() * d.length)]; return { id: x.id, kind: "drill", drill: x }; }
-      if (!timeUp && !s.practice && new Set(pending.map(x => x.id)).size < 3) { const nw = rxNextNewIn("rhythm"); if (nw) return { id: nw, kind: "study" }; }
+      if (!timeUp && !s.practice && new Set(pending.map(x => x.id)).size < 3) { const nw = rxNextNewIn("rhythm"); if (nw) return rxNewPick(nw); }
       if (!timeUp && (pending.length || s.drill.some(x => inB(x.id)))) { const sp = rxMemSpacer(); if (sp) return sp; }
       if (s.drill.some(x => inB(x.id)) && !timeUp) { const x = s.drill.find(y => inB(y.id) && y.id !== s.lastId) || s.drill.find(y => inB(y.id)); return { id: x.id, kind: "drill", drill: x }; }
       if (pending.length) {
@@ -4993,7 +5089,7 @@
       return timeUp ? null : rxSpeedPick(s);
     }
     // now and then, two known notes at once, one in each hand, read as a pair on the grand staff
-    if (b === "read" && !timeUp && !s.practice && s.n - (s.lastPairN == null ? -99 : s.lastPairN) >= 4 && Math.random() < 0.3 && rxBlockHasWork(s, "read")) {
+    if (b === "read" && !timeUp && !s.practice && s.phase !== "tests" && s.n - (s.lastPairN == null ? -99 : s.lastPairN) >= 10 && Math.random() < 0.25) {
       const pid = rxPairPick(s); if (pid) { s.lastPairN = s.n; return { id: pid, kind: "pair" }; }
     }
     const stepDue = s.steps.filter(x => inB(x.id) && x.at <= s.n && rxNoteOk(x.id));
@@ -5012,7 +5108,7 @@
     }
     if (s.phase === "new") {
       const pending = s.steps.filter(x => inB(x.id));
-      if (!timeUp && !s.practice && new Set(pending.map(x => x.id)).size < 3) { const nw = rxNextNewIn(b); if (nw) return { id: nw, kind: "study" }; }
+      if (!timeUp && !s.practice && new Set(pending.map(x => x.id)).size < 3) { const nw = rxNextNewIn(b); if (nw) return rxNewPick(nw); }
       if (pending.length) {
         pending.sort((a, c) => a.at - c.at);
         const ready = pending.filter(y => y.at <= s.n + 1 && rxNoteOk(y.id));
@@ -5056,6 +5152,7 @@
     if (f === "chy" && !study && !pk.hand) { const st = rxSt(pk.id); pk.hand = st && st.h === "r" ? "l" : "r"; }
     const cols = rxBuild(pk.id, study, pk);
     s.cur = { pick: pk, id: pk.id, kind: pk.kind, phase: s.phase, t0: 0, dealt: performance.now(), wrong: [], done: false, midis: (cols[cols.length - 1].notes || []).map(n => n.midi) };
+    if (pk.kind === "row") { s.lastRow = pk.id; s.rowSeen[rxKey(pk.id).replace(/\|.*\|/, "|")] = 1; if (rxKey(pk.id)[0] === "c") s.rowHand = pk.hand; }
     s.lastId = pk.id;
     s.recent = (s.recent || []).concat([pk.id]).slice(-5);
     if (f === "note") s.lastNote = POS_BY_ID[rxKey(pk.id)];
@@ -5074,7 +5171,7 @@
     }
     return cols;
   }
-  function rxMemWrong(midi, said) { const c = rxMem.s && rxMem.s.cur; if (c && c.wrong.length < 6) { c.wrong.push(midi); if (said && !c.said) c.said = said; } }
+  function rxMemWrong(midi, said) { const c = rxMem.s && rxMem.s.cur; if (!c) return; if (c.kind === "row" && c.slip == null) c.slip = midi; if (c.wrong.length < 6) { c.wrong.push(midi); if (said && !c.said) c.said = said; } }
 
   /* ---------- every cold test goes on the item's own record ----------
      The day, whether it was right, how long it took, and how many days it had had to last. The Progress page is worked out
@@ -5113,24 +5210,37 @@
     const f = rxFacet(c.id);
     let ok = rxPromptClean() && c.wrong.length === 0, gradeMsg = "";
     if (f === "rh") { const g = rxGradeRhythm(rxCurRhythm.pattern, measureStepTimes.slice()); ok = ok && g.ok; gradeMsg = g.msg; if (rxCurRhythm) rxCurRhythm.done = true; }
-    const limit = c.kind === "exam" ? rxFastLimit(c.id, c.midis) : rxTestLimit(c.id, c.midis, m.items[c.id] ? m.items[c.id].stage || 1 : 1);
+    // something asked cold gets a moment more, to take in that it is new
+    const limit = c.kind === "row" ? Infinity : c.kind === "exam" ? rxFastLimit(c.id, c.midis) : rxTestLimit(c.id, c.midis, m.items[c.id] ? m.items[c.id].stage || 1 : 1) + (c.kind === "try" ? 500 : 0);
     const fast = ok && rt <= limit;
     // what this answer is about to change, kept so a misheard answer can be thrown out (rxMemUndo)
-    const snap = ["test", "exam", "step", "drill", "speed", "own"].includes(c.kind) ? {
-      id: c.id, kind: c.kind, at: Date.now(), item: m.items[c.id] ? JSON.parse(JSON.stringify(m.items[c.id])) : null,
+    const copy = (x) => JSON.parse(JSON.stringify(x)), snap = ["test", "exam", "step", "drill", "speed", "own", "try", "row"].includes(c.kind) ? {
+      id: c.id, kind: c.kind, at: Date.now(), item: m.items[c.id] ? copy(m.items[c.id]) : null, halt: copy(s.halt || {}),
+      row: c.kind === "row" ? rxRowIds(c.id).flat().filter(id => m.items[id]).map(id => [id, copy(m.items[id])]) : null, rows: copy(s.rows || {}), slips: copy(s.slips), speed: copy(s.speed || {}), mix: copy(m.mix || {}),
+      first: c.kind === "try" ? { daily: copy(m.daily), intro: s.introduced.length, knew: s.knew.length, hot: copy(s.hot), sure: copy(s.sure), teach: s.teach || "", only: s.only ? { fresh: (s.only.fresh || []).length, knew: (s.only.knew || []).length } : null } : null,
       n: s.n, gss: guidedStageStep, logLen: s.log.length,
       res: { pass: s.results.pass.length, fail: s.results.fail.length, slow: s.results.slow.length },
       steps: s.steps.slice(), drill: s.drill.slice(), only: s.only ? { got: s.only.got.slice(), slow: s.only.slow.slice(), miss: s.only.miss.slice() } : null,
       drillObj: c.kind === "drill" ? { x: c.pick.drill, run: c.pick.drill.run, reps: c.pick.drill.reps } : null,
       exam: c.kind === "exam" ? { done: s.exam.done, fast: s.exam.fast, miss: s.exam.miss.slice(), rec: JSON.parse(JSON.stringify(rxExam(s.exam.track))), grad: m.grad || null } : null
     } : null;
-    s.n++; guidedStageStep++;
-    s.log.push({ id: c.id, kind: c.kind, phase: c.phase, ok, fast, rt: Math.round(rt) });
+    s.n += c.kind === "row" ? 2 : 1; guidedStageStep++;
+    s.log.push({ id: c.id, kind: c.kind, phase: c.phase, ok, fast, rt: Math.round(rt), fill: !!(c.pick.drill && c.pick.drill.spacer), sec: Math.min(90, (now - (s.askedAt || c.dealt || now)) / 1000) });
+    s.askedAt = now;
     let st = m.items[c.id];
     const tenth = (ms, up) => ((up ? Math.ceil : Math.floor)(Math.max(100, ms) / 100) / 10).toFixed(1) + " s";
     const sec = tenth(rt - RX_RT_PAD, !fast), aim = isFinite(limit) ? tenth(limit - RX_RT_PAD) : "";
     let more = f === "rh" ? gradeMsg : fast ? sec : ok ? `${sec}. Aim for ${aim}.` : "It comes back in a moment.";
-    const soon = (gap) => { if (!s.steps.some(x => x.id === c.id)) s.steps.push({ id: c.id, at: s.n + gap + Math.floor(Math.random() * 3), again: true, misses: 0 }); };
+    const soonFor = (id, gap) => { if (!s.steps.some(x => x.id === id)) s.steps.push({ id, at: s.n + gap + Math.floor(Math.random() * 3), again: true, misses: 0 }); }, soon = (gap) => soonFor(c.id, gap);
+    // three returns, each after a longer gap; two for something you got right but slowly. In a session on what you picked the gaps are
+    // shorter, so most of what you play is what you came for; a bar of rhythm is a long answer, so there they are shorter still
+    const comeBack = (two) => {
+      const [gaps, loose] = f === "rh" || (s.only && f === "sc") ? [[2, 4, 8], 2] : !s.only ? [[3, 8, 15], 6] : [[2, 5, 10], 3], l = two ? gaps.slice(1) : gaps;
+      l.forEach((gap, k) => s.steps.push({ id: c.id, at: s.n + gap + Math.floor(Math.random() * loose), last: k === l.length - 1, misses: 0 }));
+    };
+    const meet = (stage, h) => { st = m.items[c.id] = { stage, at: Date.now(), intro: Date.now(), introDay: today, lastSeen: Date.now(), fails: 0, due: Date.now() + h * 3600000 }; };
+    const countNew = () => { m.daily.newCount++; const bb = rxBlockOf(c.id); m.daily.byBlock = m.daily.byBlock || {}; m.daily.byBlock[bb] = (m.daily.byBlock[bb] || 0) + 1; s.introduced.push(c.id); if (s.only) s.only.fresh.push(c.id); };
+    let rowMiss = [];
     const backToLearning = () => {
       rxFailed(st);
       if (s.only) { soon(3); return; }
@@ -5141,30 +5251,41 @@
     if (c.kind === "warm") {
       more = "";
     } else if (c.kind === "study") {
-      st = m.items[c.id] = { stage: 1, at: Date.now(), intro: Date.now(), introDay: today, lastSeen: Date.now(), fails: 0, due: Date.now() + RX_NEXT_DUE_H[1] * 3600000 };
-      m.daily.newCount++;
-      { const bb = rxBlockOf(c.id); m.daily.byBlock = m.daily.byBlock || {}; m.daily.byBlock[bb] = (m.daily.byBlock[bb] || 0) + 1; }
-      s.introduced.push(c.id);
-      // three returns, each after a longer gap. In a session on what you picked the gaps are shorter, so most of what you play
-      // is what you came for; a scale or a bar of rhythm is a long answer, so there they are shorter still
-      const [gaps, loose] = !s.only ? [[3, 8, 15], 6] : f === "sc" || f === "rh" ? [[2, 4, 8], 2] : [[2, 5, 10], 3];
-      gaps.forEach((gap, k) => s.steps.push({ id: c.id, at: s.n + gap + Math.floor(Math.random() * loose), last: k === 2, misses: 0 }));
+      meet(1, RX_NEXT_DUE_H[1]); countNew(); comeBack();
       more = "Soon you’ll be asked without the answer.";
+    } else if (c.kind === "try") {
+      const fam = rxFamily(c.id), tr = (RX_GROUP_OF[c.id] || {}).track;
+      s.hot[fam] = fast ? (s.hot[fam] || 0) + 1 : 0; s.sure[tr] = fast ? (s.sure[tr] || 0) + 1 : 0;
+      if (fast) {
+        // known before it was taught: it counts as held, and is asked again in a week to ten days, not all of them on one day
+        meet(2, RX_NEXT_DUE_H[2] + 24 * Math.floor(Math.random() * 4)); st.peak = 2; st.knew = 1;
+        m.daily.knew = (m.daily.knew || 0) + 1; s.knew.push(c.id); if (s.only) s.only.knew.push(c.id);
+        more = f === "rh" ? "You knew it." : `${sec}. You knew it.`;
+      } else if (!ok && (f === "sc" || f === "rh")) {
+        s.teach = c.id; more = "Here’s how it goes.";   // the fingers, or the count, have to be seen
+      } else {
+        meet(1, RX_NEXT_DUE_H[1]); countNew(); comeBack(ok);
+        if (ok) more = `${sec}. Right. Now to make it quick.`;
+      }
+    } else if (c.kind === "row") {
+      s.rows[rxBlockOf(c.id)] = (s.rows[rxBlockOf(c.id)] || 0) + 1; if (s.only) s.only.rowsDone = (s.only.rowsDone || 0) + 1;
+      rowMiss = rxRowDone(s, c, soonFor);
     } else if (c.kind === "step") {
       const x = c.pick.step; const k = s.steps.indexOf(x); if (k >= 0) s.steps.splice(k, 1);
       st.lastSeen = Date.now();
-      if (!fast && (x.misses || 0) < 2) s.steps.push({ id: c.id, at: s.n + 3 + Math.floor(Math.random() * 3), last: x.last, again: x.again, misses: (x.misses || 0) + 1 });
-      else if (!fast) { st.fails = (st.fails || 0) + 1; more = "Enough for today. It comes back tomorrow."; }
+      // three right answers on the day are what it takes, quick or not: speed comes with the days, and going over it again now adds little
+      if (!ok && (x.misses || 0) < 2) s.steps.push({ id: c.id, at: s.n + 3 + Math.floor(Math.random() * 3), last: x.last, again: x.again, misses: (x.misses || 0) + 1 });
+      else if (!ok) { st.fails = (st.fails || 0) + 1; more = "Enough for today. It comes back tomorrow."; }
       else if (x.last) { st.due = Date.now() + RX_NEXT_DUE_H[1] * 3600000; more = `${sec}. Checked again tomorrow.`; }
     } else if (c.kind === "drill") {
       const x = c.pick.drill;
       st.lastSeen = Date.now();
-      x.reps++; x.run = fast ? x.run + 1 : 0;
-      if (x.spacer && !fast && !s.drill.some(y => y.id === c.id)) s.drill.push({ id: c.id, run: 0, reps: 0 });
+      x.reps++; x.run = ok ? x.run + 1 : 0;
+      if (x.spacer && !ok && !s.drill.some(y => y.id === c.id)) s.drill.push({ id: c.id, run: 0, reps: 0 });
       if ((st.stage || 1) === 1) st.due = Math.max(st.due || 0, Date.now() + RX_NEXT_DUE_H[1] * 3600000);
       else rxAskedEarly(st);
       const di = s.drill.indexOf(x);
-      if ((x.run >= 2 || x.reps >= 6) && di >= 0) s.drill.splice(di, 1);
+      if ((x.run >= 2 || x.reps >= 4) && di >= 0) s.drill.splice(di, 1);
     } else if (c.kind === "speed") {
       st.lastSeen = Date.now();
       s.speed[c.id] = (s.speed[c.id] || 0) + 1;
@@ -5218,17 +5339,19 @@
     }
     if (st && c.pick.hand) st.h = c.pick.hand;
     if (s.only && (c.kind === "own" || c.kind === "test")) s.only[fast ? "got" : ok ? "slow" : "miss"].push(c.id);
-    if (!ok && c.wrong.length && c.kind !== "warm" && c.kind !== "study" && !["rh", "sc", "pair", "ear"].includes(f)) rxLogMix(c.id, c.said || c.wrong[0]);
-    if (c.kind !== "warm" && ok) rxMemRecordRt(c.id, c.midis, rt);
+    if (!ok && c.wrong.length && !["warm", "study", "try", "row"].includes(c.kind) && !["rh", "sc", "pair", "ear"].includes(f)) rxLogMix(c.id, c.said || c.wrong[0]);
+    if (c.kind !== "warm" && c.kind !== "row" && ok) rxMemRecordRt(c.id, c.midis, rt);
     saveState();
     s.undo = snap;
-    const say = c.kind === "warm" ? "" : f === "rh" ? (ok ? "In time" : "Not quite in time") : f === "sc" ? (fast ? "Clean" : ok ? "Clean, but slow" : "Slips in there") : rxAnswerText(c.id, currentCols, currentCols.length - 1, c.pick)[0];
-    const tone = c.kind === "warm" ? "hit" : ok && !fast && c.kind !== "study" ? "slow" :   // right, so not in a warning’s colour; the line under it says what to aim for
+    const inRow = c.kind === "row" ? rxRowSay(c, rowMiss) : null; if (inRow) more = inRow[1];
+    const say = c.kind === "warm" ? "" : inRow ? inRow[0] : f === "rh" ? (ok ? "In time" : "Not quite in time") : f === "sc" ? (fast ? "Clean" : ok ? "Clean, but slow" : "Slips in there") : rxAnswerText(c.id, currentCols, currentCols.length - 1, c.pick)[0];
+    const tone = c.kind === "warm" ? "hit" : (ok && !fast && c.kind !== "study") || (inRow && !ok) ? "slow" :   // right, so not in a warning’s colour; the line under it says what to aim for
        ok || f !== "rh" ? "hit" : "miss";
     rxAns = { kind: c.kind === "warm" ? "warm" : fast ? "right" : ok ? "slow" : "missed", all: true, rhythm: f === "rh" ? rxRhythmStrip(rxCurRhythm.pattern, measureStepTimes.slice(), ok) : "" };
     setVerdict(tone, say, null, more);
     rxUndoSync();
     if (c.kind === "warm") return 380;
+    if (inRow) return ok ? 1000 : 2100;
     if (f === "rh") return 1900;
     if (c.kind === "study") return 900;
     return fast ? (more === sec ? 640 : more.length > 40 ? 2600 : 1150) : ok ? 1250 : 1050;
@@ -5261,11 +5384,13 @@
     s.undos = (s.undos || 0) + 1; c.done = true;
     if (c.kind === "exam") s.exam.queue.push(c.id);
     else if (s.only && (c.kind === "own" || c.kind === "test")) s.only.queue.push(c.id);
+    else if (s.only && c.kind === "try") s.only.learn.unshift(c.id);
     else if (c.kind === "step") { const k = s.steps.indexOf(c.pick.step); if (k >= 0) s.steps[k].at = s.n + 5; }
     dealPrompt();
-    setVerdict("neutral", c.kind === "exam" || s.only && c.kind !== "step" ? "Dropped. It comes back at the end." : c.kind === "test" ? "Dropped. It stays due for your next lesson." : "Dropped.", null, "");
+    setVerdict("neutral", rxDropped(s, c.kind), null, "");
     rxUndoSync();
   }
+  function rxDropped(s, kind) { return kind === "exam" || (s.only && (kind === "own" || kind === "test")) ? "Dropped. It comes back at the end." : kind === "test" ? "Dropped. It stays due for your next lesson." : kind === "try" ? "Dropped. You’ll be asked again." : "Dropped."; }
   function rxMemUndo() {
     const s = rxMem.s, u = s && s.undo;
     if (!s || s.ending || rxUndoLeft() <= 0) { rxUndoSync(); return; }
@@ -5273,23 +5398,27 @@
     if (!u || Date.now() - u.at > RX_UNDO_MS) { rxUndoSync(); return; }
     const held = !!(s.cur && s.cur.done);   // its answer is still on view, so the next question hasn't come yet
     const m = rxM();
-    if (u.item) m.items[u.id] = u.item; else delete m.items[u.id];
+    if (u.row) u.row.forEach(([id, was]) => { m.items[id] = was; }); else if (u.item) m.items[u.id] = u.item; else delete m.items[u.id];
+    s.halt = u.halt; s.rows = u.rows; s.slips = u.slips; s.speed = u.speed; m.mix = u.mix;   // a note it only thought it heard is not a mix-up either
+    if (u.first) {
+      m.daily = u.first.daily; s.introduced.length = u.first.intro; s.knew.length = u.first.knew; s.hot = u.first.hot; s.sure = u.first.sure; s.teach = u.first.teach;
+      if (u.first.only && s.only) { s.only.fresh.length = u.first.only.fresh; s.only.knew.length = u.first.only.knew; s.only.learn.unshift(u.id); }
+    }
+    if (u.row && s.only) s.only.rowsDone = Math.max(0, (s.only.rowsDone || 0) - 1);
     s.n = u.n; guidedStageStep = u.gss;
     s.log.length = Math.min(s.log.length, u.logLen);
     ["pass", "fail", "slow"].forEach(k => { s.results[k].length = Math.min(s.results[k].length, u.res[k]); });
     s.steps = u.steps; s.drill = u.drill;
     if (u.only && s.only) { Object.assign(s.only, u.only); if (u.kind === "own" || u.kind === "test") s.only.queue.push(u.id); }
     if (u.drillObj) { u.drillObj.x.run = u.drillObj.run; u.drillObj.x.reps = u.drillObj.reps; }
-    let msg = "Dropped.";
+    const msg = rxDropped(s, u.kind);
     if (u.exam && s.exam) {
       const ex = s.exam;
       ex.done = u.exam.done; ex.fast = u.exam.fast; ex.miss = u.exam.miss;
       if (ex.closed) { ex.closed = false; delete ex.pct; delete ex.pass; m.exams[ex.track] = u.exam.rec; m.grad = u.exam.grad || undefined; }
       ex.queue.push(u.id);
       if (s.phase !== "exam") s.phase = "exam";
-      msg = "Dropped. It comes back at the end.";
-    } else if (s.only && u.kind !== "step") msg = "Dropped. It comes back at the end.";
-    else if (u.kind === "test") msg = "Dropped. It stays due for your next lesson.";
+    }
     s.undos = (s.undos || 0) + 1; s.undo = null;
     saveState();
     if (held) rxMemNext(); else updateHudAndStrips();
@@ -5550,7 +5679,14 @@
     if (state.guidedHistory.length > RX_HISTORY_KEEP) state.guidedHistory = state.guidedHistory.slice(-RX_HISTORY_KEEP);
     saveState();
     // how long a question really takes, so tomorrow's page can say how long the lesson will be
-    { const t = rxTeacher(); t.pace = t.pace || {}; RX_BLOCKS.forEach(b => { const n = log.filter(x => x.kind !== "exam" && rxBlockOf(x.id) === b).length, sec = (s.time || {})[b] || 0; if (n >= 8 && sec) t.pace[b] = Math.round(10 * (t.pace[b] ? 0.6 * t.pace[b] + 0.4 * sec / n : sec / n)) / 10; }); }
+    {
+      const t = rxTeacher(), ease = (was, is) => Math.round(10 * (was ? 0.6 * was + 0.4 * is : is)) / 10, mean = (l) => l.reduce((a, x) => a + (x.sec || 0), 0) / l.length; t.pace = t.pace || {}; t.rowPace = t.rowPace || {};
+      RX_BLOCKS.forEach(b => {
+        const own = log.filter(x => x.kind !== "exam" && rxBlockOf(x.id) === b), one = own.filter(x => x.kind !== "row"), rows = own.filter(x => x.kind === "row");
+        if (one.length >= 8) t.pace[b] = ease(t.pace[b], mean(one));
+        if (rows.length >= 4) t.rowPace[b] = ease(t.rowPace[b], mean(rows));
+      });
+    }
     saveState();
     const m = rxM(), ex = s.exam;
     const tests = log.filter(x => x.kind === "test"), held = tests.filter(x => x.fast).length;
@@ -5567,6 +5703,7 @@
     if (week.length) lists.push(["Held a week", week, "t3"]);
     if (night.length) lists.push(["Held overnight", night, "t2"]);
     if (s.introduced.length) lists.push(["New today", s.introduced, "t1"]);
+    if (s.knew.length) lists.push(["You knew already", s.knew, "t2"]);
     if (back.length) lists.push(["Coming back tomorrow", back, "is-no"]);
     if (s.runMiss && s.runMiss.length) lists.push(["Missed in the reading run", uniq(s.runMiss), "is-no"]);
     let kicker = "", title = s.practice ? "Good practice" : "Done for today", sub = "";
@@ -5582,7 +5719,7 @@
     if (m.grad === rxMemToday() && ex && ex.track === "final" && ex.pass) { kicker = "Reflex"; title = "Program complete"; sub = "Every track certified, and the final exam passed twice, a week apart."; }
     showStageOverlay(kicker, title, sub, () => rxCloseStage(), "Practice more", () => rxMemPractice(), stats, rxTagLists(lists));
     document.getElementById("ovPrimaryBtn").textContent = "Done";
-    rxFinishLine(uniq(mem.concat(week, night, s.introduced)).map(id => ({ id, c: MU_K[rxStage(id)] })), true);
+    rxFinishLine(uniq(mem.concat(week, night, s.introduced, s.knew)).map(id => ({ id, c: MU_K[rxStage(id)] })), true);
     rxDayOver = true;
   }
   function rxMemPractice() {
@@ -6574,6 +6711,20 @@
     cols.forEach(c => c.notes.forEach(n => { if (!n.pos || n.pos.id === "rx_rest") return; const y = rxNoteY(n.pos); top = Math.min(top, y - 13); bottom = Math.max(bottom, y + 13); }));
     return [top, bottom];
   }
+  // the room a row takes: every head, the sharps and flats in front of it in as many columns as keep them apart, and air between
+  function rxRowRoomNeeded(cols) {
+    return 36 + (cols.length - 1) * (cols.some(c => c.notes.length > 1) ? 11 : 15) + cols.reduce((sum, c) => {
+      const at = []; c.notes.slice().sort((p, q) => q.pos.d - p.pos.d).forEach(n => { if (!n.explicitAcc) return; let k = 0; while (at[k] != null && at[k] - n.pos.d < 6) k++; at[k] = n.pos.d; });
+      return sum + (c.duration === "w" ? 18 : 13) + (at.length ? 3 + 13.1 * at.length : 0);
+    }, 0);
+  }
+  // and it is spread evenly over the room it gets. Returns how far each column reaches to the left and right of where its head begins
+  function rxSpreadRow(notes, room) {
+    const m = notes.map(n => { const t = n.getTickContext().getMetrics(); return [t.totalLeftPx || 0, Math.max(12, t.notePx || 0)]; });
+    const gap = Math.max(4, Math.min(34, (room - m.reduce((a, [l, w]) => a + l + w, 0)) / (notes.length - 0.6))), pad = Math.max(3, Math.min(10, gap / 2 - 1)); let x = 0;
+    notes.forEach((n, i) => { n.getTickContext().setX(x + m[i][0]); x += m[i][0] + m[i][1] + gap; });
+    return m.map(([l, w]) => [l + pad, w + pad]);
+  }
   // opts.closed: a whole bar or a piece, shown between its barlines. Everything else is a close-up of a page: its staff
   // runs on past the edge of the screen, and the note asked for sits in the middle.
   function rxComputeStageLayout(container, colCount, ksId, opts) {
@@ -6589,7 +6740,7 @@
 
     const ks = KEY_SIGS[ksId] || KEY_SIGS.C, narrow = boxW < 560;
     const sharps = (ks.trebleD && ks.trebleD.length) || 0, lead = (opts.closed && !opts.beats ? 14 : 2) + 46 + sharps * 11 + (sharps ? 6 : 0) + (opts.ts ? (opts.beats ? 11 : 18) : 0);
-    const body = rxLayoutCols === 1 ? (narrow ? 154 : 190) : rxLayoutCols * (narrow ? 28 : 50) + (narrow ? 16 : 36);
+    const body = opts.row ? opts.row : rxLayoutCols === 1 ? (narrow ? 154 : 190) : rxLayoutCols * (narrow ? 28 : 50) + (narrow ? 16 : 36);
     const need = opts.beats ? lead + 22 + opts.beats * opts.beatW + 53 : lead + body + (opts.closed ? 14 : 0);
     const [top, bottom] = opts.span;
     const scale = Math.min(RX_MAX_SCALE, boxW / need, boxH / (bottom - top));
@@ -6768,8 +6919,9 @@
       const lens = oneStaff ? rxCurRhythm.pattern.map(d => Math.pow(RX_BEATS[d] || 1, 0.7)) : [], beats = lens.reduce((a, b) => a + b, 0), shortest = Math.min(1, ...lens);
       if (oneStaff) { span[0] = 44; span[1] = 132; }
       const pieceTs = rxStaffMode && currentCols[0].rxFirst && currentCols[0].rxMeter ? currentCols[0].rxMeter.ts : null;   // printed once, at the start
+      const isRow = !!currentCols[0].rxRow; let reach = null;
       const closed = rxStaffMode || !!rxTs || currentCols.some(c => c.pieceBarLabel !== undefined || c.barBreakAfter);
-      const layout = rxComputeStageLayout(container, rxStaffMode ? rxStaffCount(currentCols) : currentCols.length, ksId, { closed, ts: !!(rxTs || pieceTs), span, beats, beatW: Math.max(37, 17 / shortest) }), runs = !closed || oneStaff;   // runs: the staff lines go off both edges of the screen
+      const layout = rxComputeStageLayout(container, rxStaffMode ? rxStaffCount(currentCols) : currentCols.length, ksId, { closed, ts: !!(rxTs || pieceTs), span, beats, beatW: Math.max(37, 17 / shortest), row: isRow ? rxRowRoomNeeded(currentCols) : 0 }), runs = !closed || oneStaff;   // runs: the staff lines go off both edges of the screen
       const width = layout.width;
       const renderer = new VF.Renderer(container, VF.Renderer.Backends.SVG);
       renderer.resize(width, height);
@@ -6799,7 +6951,7 @@
         }
       }
       if (runs) container.querySelectorAll(".vf-stave path").forEach(q => q.setAttribute("d", q.getAttribute("d").replace(/^M[-\d.]+ /, "M-900 ")));
-      const rxAsk = rxAns && rxAns.kind === "study" ? RX_NEW : RX_BLUE;
+      const rxAsk = (rxAns && rxAns.kind === "study") || rxTrying() ? RX_NEW : RX_BLUE;
       ctx.setFillStyle(RX_LINE); ctx.setStrokeStyle(RX_LINE);
       if (closed && !oneStaff) new VF.StaveConnector(trebleStave, bassStave).setType(rxStaffMode && currentCols[currentCols.length - 1].rxLast ? VF.StaveConnector.type.BOLD_DOUBLE_RIGHT : VF.StaveConnector.type.SINGLE_RIGHT).setContext(ctx).draw();
 
@@ -6828,10 +6980,10 @@
         const allColSolved = sortedNotes.every(n => n.solved);
         if (allColSolved) {
           sn.setStyle({ fillStyle: RX_OK, strokeStyle: RX_OK });
-        } else if (cIdx > activeColIdx && currentCols.length > 1) {
+        } else if (cIdx > activeColIdx && currentCols.length > 1 && !col.rxRow) {
           sn.setStyle({ fillStyle: RX_WAIT, strokeStyle: RX_WAIT });
         } else {
-          const tint = rxAns && cIdx === activeColIdx && ["miss", "reveal", "study"].includes(rxAns.kind) ? rxAsk : RX_INK;
+          const tint = (rxAns && cIdx === activeColIdx && ["miss", "reveal", "study"].includes(rxAns.kind)) || rxTrying() ? rxAsk : RX_INK;   // something new is purple from the start
           sn.setStyle({ fillStyle: tint, strokeStyle: tint });
           sortedNotes.forEach((n, kIdx) => {
             if (n.solved) {
@@ -6927,6 +7079,7 @@
         bVoice.addTickables(bTickables);
 
         new VF.Formatter().joinVoices([tVoice]).joinVoices([bVoice]).format([tVoice, bVoice], formatWidth);
+        if (isRow) reach = rxSpreadRow(vexPrimaryNotes, staveX + staveW - noteStartX - 24);
         tVoice.draw(ctx, trebleStave);
         bVoice.draw(ctx, bassStave);
         rxDrawTuplets(ctx, rxTups);
@@ -6946,6 +7099,7 @@
         const rxBeams1 = rxMakeBeams(VF, currentCols, vexPrimaryNotes);
         rxTups1.forEach(t => { if (rxBeams1.some(b => t.getNotes().every(n => b.notes.includes(n)))) t.setBracketed(false); });   // the beam already shows which notes belong together
         new VF.Formatter().joinVoices([voice]).format([voice], formatWidth);
+        if (isRow) reach = rxSpreadRow(vexPrimaryNotes, staveX + staveW - noteStartX - 24);
         if (oneStaff) {
           // the last note, in the next bar, stands clear of the barline
           const over = 15, unit = (staveW - (noteStartX - staveX) - 34 - over) / beats; let at = 0;
@@ -6986,12 +7140,14 @@
       if (vexPrimaryNotes.length > 1 && vexPrimaryNotes[activeColIdx]) {
         try {
           const actX = vexPrimaryNotes[activeColIdx].getAbsoluteX() + 6;
-          const bandTop = (hasTrebleTarget ? trebleStave.getYForLine(0) : bassStave.getYForLine(0)) - 14;
-          const bandBot = (hasBassTarget ? bassStave.getYForLine(4) : trebleStave.getYForLine(4)) + 14;
+          let bandTop = (hasTrebleTarget ? trebleStave.getYForLine(0) : bassStave.getYForLine(0)) - 14;
+          let bandBot = (hasBassTarget ? bassStave.getYForLine(4) : trebleStave.getYForLine(4)) + 14;
+          if (isRow) currentCols[activeColIdx].notes.forEach(n => { bandTop = Math.min(bandTop, rxNoteY(n.pos) - 14); bandBot = Math.max(bandBot, rxNoteY(n.pos) + 14); });
           ctx.save();
           ctx.setFillStyle(rxAsk === RX_NEW ? "var(--band-new)" : "var(--band)");
           const gaps = [-1, 1].map(d => vexPrimaryNotes[activeColIdx + d] ? Math.abs(vexPrimaryNotes[activeColIdx + d].getAbsoluteX() + 6 - actX) : 99), half = Math.max(9, Math.min(16, Math.min(...gaps) - 7.5));   // it never reaches the next note
-          ctx.fillRect(actX - half, bandTop, half * 2, bandBot - bandTop);
+          if (reach) ctx.fillRect(actX - 6 - reach[activeColIdx][0], bandTop, reach[activeColIdx][0] + reach[activeColIdx][1], bandBot - bandTop);
+          else ctx.fillRect(actX - half, bandTop, half * 2, bandBot - bandTop);
           ctx.restore();
           const bandRects = container.querySelectorAll("svg rect");
           const bandRect = bandRects[bandRects.length - 1];
@@ -7123,7 +7279,8 @@
         k = Math.min(k, layout.boxH / (bottom - top));
         const w = layout.boxW / k, h = layout.boxH / k, left = staveX - (oneStaff ? 4 : closed ? 14 : 1);
         const mid = currentCols.length === 1 && !closed ? vexPrimaryNotes[0].getAbsoluteX() + 7 : closed ? (left + staveX + staveW) / 2 : (left + width) / 2;
-        const x = Math.min(left - (layout.narrow ? 6 : 20), mid - w / 2), y = (top + bottom - h) / 2;
+        const lead = layout.narrow ? 6 : Math.max(6, Math.min(20, w - (staveX + staveW - left) - 4));   // air before the clef, as long as the last note still fits
+        const x = Math.min(left - lead, mid - w / 2), y = (top + bottom - h) / 2;
         svg.setAttribute("viewBox", [x, y, w, h].map(v => v.toFixed(2)).join(" "));
         svg.removeAttribute("width");
         svg.removeAttribute("height");
@@ -7419,11 +7576,12 @@
     rxPanel();
   }
 
-  function completeSimultaneousChordFromMic() {
+  function completeSimultaneousChordFromMic(keys) {
     const now = performance.now();
     if (advancingTimer || overlayState || !currentCols[activeColIdx]) return;
     markGuidedActivity();
     const col = currentCols[activeColIdx];
+    if (col.rxRow && keys && keys.length) col.notes.forEach(n => { const k = keys.find(m => ((m - n.midi) % 12 + 12) % 12 === 0); if (k != null) n.at = k; });
     const ksId = getCurrentKeySigId();
     const preferFlats = (KEY_SIGS[ksId] || KEY_SIGS.C).type === "flat";
     col.notes.forEach(n => { n.solved = true; });
@@ -7438,13 +7596,20 @@
   // Some keys went down together and they weren't the chord. A full chord with a wrong key in it is a wrong answer.
   // Fewer keys than that may be a finger finding its place, so Reflex just says what it heard and waits.
   let rxHeardNames = {};
+  // a wrong key is spelled as the key signature has it; with none, with flats beside flats, and in a chord unless the chord has sharps
+  function rxFlatsHere() {
+    const col = currentCols[activeColIdx], type = (KEY_SIGS[getCurrentKeySigId()] || KEY_SIGS.C).type, names = col ? col.notes.map(n => rxNoteName(n)) : [];
+    return type === "flat" || (type !== "sharp" && (names.some(n => /♭/.test(n)) || (names.length > 2 && !names.some(n => /♯/.test(n)))));
+  }
   function rxHeardChord(keys, odd) {
     const col = currentCols[activeColIdx];
     if (!col || advancingTimer || overlayState || rxTakeOn) return;
     const pc = m => ((m % 12) + 12) % 12;
     const name = m => { const n = col.notes.find(x => pc(x.midi) === pc(m)); return n ? rxNoteName(n) : rxNice(formatMidiNoteName(m, !col.notes.some(x => /♯/.test(rxNoteName(x)))).replace(/-?\d+$/, "")); };
     // a chord he knows by name is told by its name: C minor for C major is a mix-up worth seeing
-    const pcs = new Set(keys.map(pc)), known = pcs.size >= 3 && Object.values(RX_CHORD).find(c => c.tones.length === pcs.size && c.tones.every(tp => pcs.has(pc(tp[3]))) && pc(c.tones[0][3]) === pc(keys[0]));
+    // (C♯ major where C♯ minor was asked for, D♭ major anywhere else, since that is how it is taught)
+    const pcs = new Set(keys.map(pc)), same = pcs.size < 3 ? [] : Object.values(RX_CHORD).filter(c => c.tones.length === pcs.size && c.tones.every(tp => pcs.has(pc(tp[3]))) && pc(c.tones[0][3]) === pc(keys[0]));
+    const asked = col.notes.map(n => rxNoteName(n)), known = same.find(c => asked.includes(c.tones[0][0] + rxAccName(c.tones[0][2]))) || same.find(c => RX_GROUP_OF["chy:" + c.id]) || same[0];
     const said = known ? known.name : [...new Set(keys.map(name))].join(" ");
     // spelled as in the chord he played: E♭ in C minor, C♯ in A major
     rxHeardNames = {}; keys.forEach(m => { const tp = known && known.tones.find(t => pc(t[3]) === pc(m)); rxHeardNames[pc(m)] = tp ? tp[0] + rxAccName(tp[2]) : name(m); });
@@ -7569,8 +7734,7 @@
     if (advancingTimer || !currentCols[activeColIdx]) return;
 
     const col = currentCols[activeColIdx];
-    const ksId = getCurrentKeySigId();
-    const preferFlats = (KEY_SIGS[ksId] || KEY_SIGS.C).type === "flat";
+    const ksId = getCurrentKeySigId(), preferFlats = rxFlatsHere();
     const heardLabel = rxNice(formatMidiNoteName(midi, preferFlats));
 
     if (source === "midi" && col.notes.length > 1) {
@@ -7632,7 +7796,7 @@
       const dirWord = diff > 0 ? "higher" : "lower";
       const octLabel = octCount === 1 ? "an octave" : `${octCount} octaves`;
 
-      const spelled = spellMidiForStaff(midi, ksId, col.clef === "both" ? octaveMatch.pos.clef : col.clef);
+      const spelled = spellMidiForStaff(midi, ksId, col.clef === "both" ? octaveMatch.pos.clef : col.clef, preferFlats);
       ghostNote = {
         clef: spelled.clef,
         d: spelled.d,
@@ -7649,7 +7813,7 @@
     rxFirstMiss(col, primaryTarget);
 
     if (rxMemOn && getEffectiveSubmode() === "daily_guided") rxMemWrong(midi);
-    const spelledWrong = spellMidiForStaff(midi, ksId, col.clef === "both" ? primaryTarget.pos.clef : col.clef);
+    const spelledWrong = spellMidiForStaff(midi, ksId, col.clef === "both" ? primaryTarget.pos.clef : col.clef, preferFlats);
     ghostNote = {
       clef: spelledWrong.clef,
       d: spelledWrong.d,
@@ -7725,7 +7889,7 @@
       scaleRunNoteCount++;
     }
 
-    measureStepTimes.push(now);
+    measureStepTimes.push(now); rxRowMark(now, cleanFirstTry);
     sprintTotalCount++;
     if (cleanFirstTry) {
       sprintCleanCount++;
@@ -8163,6 +8327,7 @@
     const [say, more] = rxAnswerNow();
     renderVexFlowScore();
     setVerdict("show", say, null, more);
+    if (rxTrying()) updateHudAndStrips();
   }
   // the answer to whatever is being asked now, in words
   function rxAnswerNow() {
@@ -8177,7 +8342,8 @@
     rxAns = { kind: "miss", heard: midi, all: !!(rxAns && rxAns.all && rxAns.kind !== "study") };
     const [say] = rxAnswerNow();
     renderVexFlowScore();
-    setVerdict("miss", `That’s ${say}`, null, `You played ${heardLabel}. Now play the blue key${currentCols[activeColIdx].notes.length > 1 ? "s" : ""}.`);
+    setVerdict("miss", `That’s ${say}`, null, `You played ${heardLabel}. Now play the ${rxTrying() ? "purple" : "blue"} key${currentCols[activeColIdx].notes.length > 1 ? "s" : ""}.`);
+    if (rxTrying()) updateHudAndStrips();
     rxUndoSync();
   }
 
@@ -9589,7 +9755,7 @@
           if (engineTag) engineTag.textContent = "Heard " + got.keys.map(m => rxmNoteLabel(m, null)).join(" ");
           if (got.right) {
             rxmUsed = true;
-            completeSimultaneousChordFromMic();
+            completeSimultaneousChordFromMic(got.keys);
             requestAnimationFrame(pollMicrophoneLoop);
             return;
           }
@@ -10442,7 +10608,7 @@
       title = "Tell these two apart";
       pct = (duelState.step / Math.max(1, duelState.queue.length)) * 100;
     } else if (sub === "daily_guided") {
-      title = rxMemTitle(); cue = col.guidedSubCue || "";
+      title = rxMemTitle(); cue = rxTrying() ? rxTryCue(rxMem.s.cur.id) : col.guidedSubCue || "";
       rxLessonBar();
     } else if (sub === "notes") {
       const goal = customWeakPoolIds ? 15 : state.notesSprintGoal;

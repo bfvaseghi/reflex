@@ -43,10 +43,12 @@
     const G = (f) => RX_GROUPS.filter(g => g.track === tr && (!f || f(g))).flatMap(g => g.items), part = (t, body, full) => `<section${full ? ' class="is-full"' : ""}><h2 class="tp-sub">${t}</h2>${body}</section>`;
     const grid = (ids) => `<div class="grid-ch">${ids.map(id => rxChip(id, "sq")).join("")}</div>`, tags = (ids) => `<div class="tags">${ids.map(id => rxChip(id)).join("")}</div>`;
     const roots = ["C", "G", "D", "A", "E", "B", "F#", "Db", "Ab", "Eb", "Bb", "F"], minors = ["Am", "Em", "Bm", "F#m", "C#m", "G#m", "Ebm", "Bbm", "Fm", "Cm", "Gm", "Dm"], sevens = roots.map(r => r + "7");
+    const more = ["Am7", "Em7", "Dm7", "Gm7", "Bm7"], majs = ["Cmaj7", "Fmaj7", "Gmaj7"], dims = ["Bdim", "F#dim", "C#dim", "G#dim", "Edim"], dim7s = ["Bdim7", "F#dim7", "C#dim7"];
     const have = (f, l) => l.map(k => `${f}:${k}`).filter(id => RX_GROUP_OF[id]);
     if (tr === "notes") return `<div id="tpStaff" class="map-staff"></div>`;
     if (tr === "chords") return part("Major", grid(have("chy", roots))) + part("Minor", grid(have("chy", minors))) + part("Sevenths", grid(have("chy", sevens)))
-      + part("Inversions", tags(G(g => rxFacet(g.items[0]) === "inv"))) + part("Read from the staff", grid(have("chs", roots.concat(minors, sevens))), true) + part("By ear", tags(G(g => rxFacet(g.items[0]) === "ear")));
+      + part("Minor and major sevenths", tags(have("chy", more.concat(majs)))) + part("Diminished", tags(have("chy", dims.concat(dim7s))))
+      + part("Inversions", tags(G(g => rxFacet(g.items[0]) === "inv"))) + part("Read from the staff", grid(have("chs", roots.concat(minors, sevens))) + tags(have("chs", more.concat(majs, dims, dim7s))), true) + part("By ear", tags(G(g => rxFacet(g.items[0]) === "ear")));
     if (tr === "intervals") return part("Read from the staff", tags(["2", "3", "4", "5", "6", "7", "8"].map(k => "rd:" + k))) + part("Played above a note", tags(["m2", "M2", "m3", "M3", "P4", "TT", "P5", "m6", "M6", "m7", "M7", "P8"].map(k => "inm:" + k)))
       + part("By ear, going up", tags(G(g => /^ear:\+/.test(g.items[0])).sort((a, b) => Number(rxKey(a)) - Number(rxKey(b))))) + part("By ear, going down", tags(G(g => /^ear:-/.test(g.items[0]))));
     if (tr === "scales") return `<section>${rxScaleRing()}</section>` + part("Harmonic minors", tags(G(g => /_harm/.test(g.items[0]))));
@@ -67,6 +69,8 @@
   }
   /* What has held a week is left alone until its four weeks are up, because that wait is what shows it is memorized.
      "Test me" goes round those; tapping one asks for it anyway, and says what that costs. */
+  // whether there is enough here to make a row from
+  function rxTopicRows(tr) { const s = { only: { mode: "row" }, rowSeen: {}, halt: {} }; return tr === "notes" ? !!rxNoteRow(s) : tr === "chords" && !!rxChordRow(s); }
   function rxTopicTest(tr) { return rxTrackItems(tr).filter(id => rxSt(id) && !rxWaiting(id)); }
   function rxWaitSay(tr) {
     const w = rxTrackItems(tr).filter(rxWaiting); if (!w.length) return "";
@@ -75,8 +79,8 @@
   function rxRenderTopic() {
     const tr = rxTopic, ids = rxTrackItems(tr), met = ids.filter(id => rxSt(id)).length, test = rxTopicTest(tr).length, line = rxExamLine(tr), wait = rxWaitSay(tr), next = rxTopicNext(tr), names = rxNames(next), W = document.documentElement.clientWidth;
     const say = next.length ? (names ? `<b>Next:</b> ${rxEsc(names)}.` : `<b>Next:</b> ${next.length} new patterns.`) : met === ids.length ? "You’ve learned them all." : "What’s left is built on things you haven’t met yet.";
-    const go = `<div class="tp-go">${next.length ? `<button type="button" class="btn-main" data-do="learn">Learn ${next.length} new</button>` : ""}${test ? `<button type="button" class="${next.length ? "btn-white" : "btn-main"}" data-do="test">Test me</button>` : ""}</div>
-      <p class="tp-say">${say} Or tap the ones you want.</p>`, more = [line && met ? line : "", wait].filter(Boolean).join(" ");
+    const rows = rxTopicRows(tr), go = `<div class="tp-go${next.length && test && rows ? " is-3" : ""}">${next.length ? `<button type="button" class="btn-main" data-do="learn">Learn ${next.length} new</button>` : ""}${test ? `<button type="button" class="${next.length ? "btn-white" : "btn-main"}" data-do="test">Test me</button>` : ""}${rows ? `<button type="button" class="btn-white" data-do="row">In a row</button>` : ""}</div>
+      <p class="tp-say">${say} ${next.length ? "Or tap the ones you want." : "Tap any to go over it."}</p>`, more = [line && met ? line : "", wait].filter(Boolean).join(" ");
     const map = `<div class="tp-map${W >= 900 && tr !== "notes" ? " tp-wide" : ""}" id="tpMap">${rxTopicMap(tr)}</div>`, groups = RX_GROUPS.filter(g => g.track === tr);
     rxEl("topicBox").innerHTML = `<header class="tp-head"><button type="button" class="icon-btn" data-do="back" aria-label="Back to Memorize"><svg><use href="#i-prev"/></svg></button><h1>${rxEsc(RX_TRACK_NAME[tr])}</h1><p><b>${met}</b> of ${ids.length}</p></header>
       ${tr === "notes" ? map + go : `<div class="tp-line">${muTrack(tr, W, W >= 900 ? 15 : 12.5, { pad: rxGut(), up: 3.9, down: 1.9 })}</div>` + go + map}
@@ -149,16 +153,19 @@
     const tr = rxTopic, pick = [...rxPicked];
     if (act === "back") { rxGo("practice"); return; }
     if (act === "clear") { rxPicked.clear(); rxRenderTopic(); return; }
+    if (act === "row") { rxMem.from = "topic"; rxPicked.clear(); rxStartOnly(tr, "row", []); return; }
     const ids = act === "learn" ? (pick.length ? pick.filter(id => !rxSt(id) && rxTopicReady(id)) : rxTopicNext(tr)) : pick.length ? pick.filter(id => rxSt(id)) : rxTopicTest(tr);
-    if (ids.length) { rxMem.from = "topic"; rxPicked.clear(); rxStartOnly(tr, act, ids); }
+    if (ids.length) { rxMem.from = "topic"; rxPicked.clear(); rxStartOnly(tr, act, ids, "", act === "learn" && !pick.length); }
   }
 
   /* ---------- a session on just that ----------
-     Learn: each new thing is shown and played, then asked for three times with other things in between.
-     Test me: everything you have here, the ones most likely to have slipped first. A miss comes back a few questions later. */
-  const RX_ONLY_CAP = { scales: 12, rhythm: 10, chords: 30, notes: 50 };
+     Learn: each new thing is asked for, or shown if it is the first of its kind, then asked for again with other things in between.
+     What you turn out to know is passed over for the next one, until there are as many to learn as were offered.
+     Test me: everything you have here, the ones most likely to have slipped first. A miss comes back a few questions later.
+     In a row: ten rows of what you know. */
+  const RX_ONLY_CAP = { scales: 12, rhythm: 10, chords: 30, notes: 50 }, RX_ONLY_ROWS = 10;
   function rxSeenToday(st) { return !!st.lastSeen && formatLocalISODate(new Date(st.lastSeen)) === rxMemToday(); }
-  function rxStartOnly(tr, mode, ids, name) {
+  function rxStartOnly(tr, mode, ids, name, more) {
     const s = rxMem.s;
     // a daily lesson left half done is put aside and picked up again afterwards
     if (s && !s.only) rxMem.kept = !rxMemStale() && !s.ending && s.n > 0 ? { s, sec: guidedStageSec.slice(), step: guidedStageStep } : null;
@@ -172,7 +179,9 @@
     syncVisibleSubbar();
     guidedStage = 7; guidedStageStep = 0; guidedStageSec = [0, 0, 0, 0, 0, 0, 0, 0];
     resetSprintMetrics(); rxResetLessonRuntime(); rxAllowance();
-    rxMemReset(false, { tr, mode, name: name || "", learn: mode === "learn" ? ids.slice() : [], fresh: mode === "learn" ? ids.slice() : [], queue, rest, n: queue.length, got: [], slow: [], miss: [], total: mode === "learn" ? ids.length * 4 : queue.length });
+    const learn = mode === "learn" ? more ? ids.concat(rxTopicNext(tr, 60).filter(id => !ids.includes(id))) : ids.slice() : [], want = mode === "learn" ? ids.length : 0;
+    rxMemReset(false, { tr, mode, name: name || "", learn, want, fresh: [], knew: [], rows: mode === "row" ? RX_ONLY_ROWS : 0, rowsDone: 0, queue, rest, n: queue.length, got: [], slow: [], miss: [], total: want * 4 + queue.length + (mode === "row" ? RX_ONLY_ROWS : 0) });
+    rxMem.s.block = tr === "rhythm" ? "" : rxBlockOf(rxTrackItems(tr)[0]);
     rxOpenStage("lesson");
     markGuidedActivity();
     rxMicOn();
@@ -187,7 +196,7 @@
   }
   function rxOnlyDone(s) {
     const o = s.only; if (s.ending) return 1;
-    const c = s.cur && !s.cur.done ? s.cur.kind : "", left = o.learn.length * 4 + o.queue.length + s.steps.length + (c === "study" ? 4 : c === "own" || c === "test" ? 1 : 0);
+    const c = s.cur && !s.cur.done ? s.cur.kind : "", left = Math.min(o.learn.length, Math.max(0, o.want - o.fresh.length)) * 4 + Math.max(0, o.rows - o.rowsDone) + o.queue.length + s.steps.length + (c === "study" ? 4 : c === "own" || c === "test" ? 1 : 0);
     return Math.max(0, Math.min(0.98, 1 - left / Math.max(o.total, left, 1)));
   }
   // something you already know, to go between a new thing's returns
@@ -208,10 +217,16 @@
     if (!o.begun) { o.begun = true; if (!((rxHearing() || state.showTestStrip) && Date.now() - (rxMem.heard || 0) < 120000)) return { id: "note:C4_RH", kind: "warm" }; }
     if (o.tr === "rhythm" && s.block !== "rhythm") { s.block = "rhythm"; rxRhythmBeat(true); }
     s.drill = [];
+    if (s.teach) { const id = s.teach; s.teach = ""; if (!rxSt(id)) return { id, kind: "study" }; }
     const step = (x) => ({ id: x.id, kind: "step", step: x });
     const due = s.steps.filter(x => x.at <= s.n && x.id !== s.lastId);
     if (due.length) return step(due[Math.floor(Math.random() * due.length)]);
-    if (o.learn.length && new Set(s.steps.map(x => x.id)).size < 3) return { id: o.learn.shift(), kind: "study" };
+    if (o.learn.length && o.fresh.length < o.want && new Set(s.steps.map(x => x.id)).size < 3) {
+      // a family you turn out to know is gone through first
+      const k = Math.max(0, o.learn.findIndex(id => (s.hot[rxFamily(id)] || 0) >= 2));
+      return rxNewPick(o.learn.splice(k, 1)[0]);
+    }
+    if (o.rowsDone < o.rows) { s.rows = {}; const r = rxRowPick(s, s.block); if (r) return r; o.rows = o.rowsDone; }
     if (o.queue.length) {
       const k = o.queue.slice(0, 4).findIndex(rxNoteOk), id = o.queue.splice(Math.max(0, k), 1)[0], st = rxSt(id);
       return { id, kind: rxIsDue(st) ? "test" : "own" };
@@ -231,9 +246,15 @@
     const lists = [], uniq = (l) => [...new Set(l)], next = o.name ? [] : rxTopicNext(o.tr), stats = [];
     let title, sub = "", again = null, go = null;
     if (o.mode === "learn") {
-      title = `${o.fresh.length} learned`; sub = "They come back tomorrow, after a week, and after four.";
-      lists.push(["New", uniq(o.fresh), "t1"]);
-      if (next.length) { again = `Learn ${next.length} more`; go = () => rxStartOnly(o.tr, "learn", next); }
+      title = o.fresh.length ? `${o.fresh.length} learned` : o.knew.length === 1 ? "You knew it" : `You knew all ${o.knew.length}`;
+      sub = o.fresh.length ? "They come back tomorrow, after a week, and after four." : "Asked again in a week, to be sure.";
+      if (o.fresh.length) lists.push(["New", uniq(o.fresh), "t1"]);
+      if (o.knew.length) { if (o.fresh.length) stats.push([o.knew.length, "you knew"]); lists.push(["You knew already", uniq(o.knew), "t2"]); }
+      if (next.length) { again = `Learn ${next.length} more`; go = () => rxStartOnly(o.tr, "learn", next, "", true); }
+    } else if (o.mode === "row") {
+      const rows = log.filter(x => x.kind === "row"), clean = rows.filter(x => x.ok).length;
+      title = `${clean} of ${rows.length}`; sub = rows.length ? clean === rows.length ? "Every row right the first time." : "rows right the first time" : "";
+      again = `${RX_ONLY_ROWS} more`; go = () => rxStartOnly(o.tr, "row", []);
     } else {
       const all = o.got.length + o.slow.length + o.miss.length;
       title = `${o.got.length} of ${all}`; sub = o.got.length === all ? "Every one, straight away." : "";
@@ -241,10 +262,10 @@
       if (o.miss.length) { stats.push([o.miss.length, "missed"]); lists.push(["Missed", uniq(o.miss), "is-no"]); }
       if (o.slow.length) lists.push(["Slow", uniq(o.slow), "t1"]);
       if (o.rest.length) { again = `Test ${Math.min(o.rest.length, RX_ONLY_CAP[o.tr] || 40)} more`; go = () => rxStartOnly(o.tr, "test", o.rest); }
-      else if (next.length) { again = `Learn ${next.length} new`; go = () => rxStartOnly(o.tr, "learn", next); }
+      else if (next.length) { again = `Learn ${next.length} new`; go = () => rxStartOnly(o.tr, "learn", next, "", true); }
     }
     stats.push([mins, mins === 1 ? "minute" : "minutes"]);
     showStageOverlay(name, title, sub, () => rxCloseStage(), again, go, stats, rxTagLists(lists));
     document.getElementById("ovPrimaryBtn").textContent = "Done";
-    rxFinishLine(o.mode === "learn" ? uniq(o.fresh).map(id => ({ id, c: "new" })) : uniq(o.miss).map(id => ({ id, c: "no" })).concat(uniq(o.got.concat(o.slow)).filter(id => !o.miss.includes(id)).map(id => ({ id, c: MU_K[rxStage(id)] }))));
+    rxFinishLine(o.mode === "row" ? [] : o.mode === "learn" ? uniq(o.fresh.concat(o.knew)).map(id => ({ id, c: "new" })) : uniq(o.miss).map(id => ({ id, c: "no" })).concat(uniq(o.got.concat(o.slow)).filter(id => !o.miss.includes(id)).map(id => ({ id, c: MU_K[rxStage(id)] }))));
   }

@@ -247,12 +247,12 @@
     const lit = (n, tone) => marks.set(n.midi, { tone, name: rxNoteName(n), fg: n.fg || n.finger || null });
     const given = currentCols.find(c => c.rxGiven);
     if (given) given.notes.forEach(n => lit(n, "pale"));
-    const study = !!rxAns && rxAns.kind === "study";   // something new is purple; an answer shown is blue
+    const study = !!rxAns && (rxAns.kind === "study" || rxTrying());   // something new is purple; an answer shown is blue
     if (study && currentCols.length > 1) currentCols.forEach((c, i) => { if (i !== activeColIdx && !c.rxGiven) c.notes.forEach(n => lit(n, n.solved ? "done" : "soon")); });
     if (rxAns && rxAns.kind !== "warm") {
       if (rxAns.all && rxAns.kind === "reveal") currentCols.slice(activeColIdx + 1).forEach(c => c.notes.forEach(n => lit(n, "pale")));
       col.notes.forEach(n => lit(n, n.solved ? "ok" : study ? "new" : "blue"));
-      if (!col.notes.every(n => n.solved)) rxHeardKeys().forEach(m => { if (!col.notes.some(n => n.midi === m)) marks.set(m, { tone: "no", name: (Array.isArray(rxAns.heard) && rxHeardNames[((m % 12) + 12) % 12]) || formatMidiNoteName(m, (KEY_SIGS[getCurrentKeySigId()] || KEY_SIGS.C).type === "flat").replace(/-?\d+$/, "").replace("#", "♯").replace("b", "♭") }); });
+      if (!col.notes.every(n => n.solved)) rxHeardKeys().forEach(m => { if (!col.notes.some(n => n.midi === m)) marks.set(m, { tone: "no", name: (Array.isArray(rxAns.heard) && rxHeardNames[((m % 12) + 12) % 12]) || formatMidiNoteName(m, rxFlatsHere()).replace(/-?\d+$/, "").replace("#", "♯").replace("b", "♭") }); });
     } else if (col.notes.length > 1) col.notes.filter(n => n.solved).forEach(n => lit(n, "ok"));   // the part of a chord heard so far
     return marks;
   }
@@ -314,16 +314,17 @@
 
   /* ---------- a chord asked for by name ---------- */
   function rxAskHtml() {
-    const c = rxPlaying === "lesson" && rxMem.s && rxMem.s.cur;
+    const c = rxPlaying === "lesson" && rxMem.s && rxMem.s.cur, box = rxEl("scoreCard");
+    if (c && c.kind === "row" && currentCols[0] && currentCols[0].rxName) return rxLeadSvg(box.clientWidth || 393, box.clientHeight || 420);
     if (!c || c.kind === "study" || c.done || rxAns) return "";
-    const f = rxFacet(c.id), key = rxKey(c.id);
-    if (f === "chy") return `<b>${rxSymHtml((RX_CHORD[key] || {}).symbol || key)}</b><span>${RX_HAND[c.pick.hand || "r"]}</span>`;
-    if (f === "inv") return `<b class="is-long">${rxSymHtml(rxShortLabel(c.id))}</b><span>right hand</span>`;
+    const f = rxFacet(c.id), key = rxKey(c.id), cls = [f === "inv" || /maj|dim/.test(key) ? "is-long" : "", c.kind === "try" ? "is-new" : ""].filter(Boolean).join(" ");
+    if (f === "chy") return `<b class="${cls}">${rxSymHtml((RX_CHORD[key] || {}).symbol || key)}</b><span>${RX_HAND[c.pick.hand || "r"]}</span>`;
+    if (f === "inv") return `<b class="${cls}">${rxSymHtml(rxShortLabel(c.id))}</b><span>right hand</span>`;
     return "";
   }
-  // a chord's name set as a lead sheet sets it: the letter large, its sharp or flat and any 7 raised, the m small beside it
+  // a chord's name set as a lead sheet sets it: the letter large, its sharp or flat and any 7 raised, the m, maj or dim small beside it
   function rxSymHtml(name) {
-    return String(name).split("/").map(p => { const m = p.match(/^([A-G])([♯♭]?)(m?)(.*)$/); return m ? `${m[1]}${m[2] ? `<sup class="ac">${m[2]}</sup>` : ""}${m[3] ? "<sub>m</sub>" : ""}${m[4] ? `<sup>${rxEsc(m[4])}</sup>` : ""}` : rxEsc(p); }).join("<i>/</i>");
+    return String(name).split("/").map(p => { const m = p.match(/^([A-G])([♯♭]?)(maj|dim|m)?(.*)$/); return m ? `${m[1]}${m[2] ? `<sup class="ac">${m[2]}</sup>` : ""}${m[3] ? `<sub${m[3] === "m" ? "" : ' class="w"'}>${m[3]}</sub>` : ""}${m[4] ? `<sup>${rxEsc(m[4])}</sup>` : ""}` : rxEsc(p); }).join("<i>/</i>");
   }
 
   /* ---------- how far through ---------- */
@@ -435,10 +436,12 @@
     const each = rxPace(), budget = rxLessonMins() * 60, need = {};
     let again = 0;
     RX_BLOCKS.forEach(b => {
-      // whatever is held overnight today joins the speed work as well as what is free already
-      const d = due.filter(id => rxBlockOf(id) === b), pool = rxSpeedPool(b).length + d.filter(id => rxStage(id) === 1).length + fresh[b];
-      need[b] = d.length * each[b] * 1.4 + fresh[b] * each[b] * 6 + (pool >= RX_SPEED_MIN[b] ? pool * RX_SPEED_CAP[b] * each[b] * 0.8 : 0);
-      if (b !== "rhythm" && pool >= RX_SPEED_MIN[b]) again += pool * 4 * each[b];
+      // whatever is held overnight today joins the practice as well as what is free already
+      const d = due.filter(id => rxBlockOf(id) === b), more = b === "rhythm" ? d.length : 0.4 * d.filter(id => rxStage(id) === 1).length;
+      // new things come back three times with others in between, so even one takes a while
+      const news = !fresh[b] ? 0 : b === "rhythm" ? 7 * fresh[b] : (b === "read" ? 12 : 8) + 4.5 * fresh[b];
+      need[b] = d.length * each[b] * 1.7 + news * each[b] + rxFill(b, more);
+      if (rxRowMax(b) >= 5) again += (RX_ROW_MORE - 1) * rxRowMax(b) * rxRowSec(b);
     });
     const run = rxKnownPositions(2).length >= 8 ? 90 : 0, exam = ex ? (ex === "final" ? RX_FINAL_N : rxTrackItems(ex).length) * (ex === "rhythm" || ex === "scales" ? 9 : 4) : 0;
     const live = RX_BLOCKS.filter(b => need[b] > 0), tot = live.reduce((a, b) => a + RX_BLOCK_SHARE[b], 0) || 1;
@@ -618,8 +621,8 @@
   function rxTrialNote() {
     const el = rxEl("tdTrial"); el.classList.remove("hidden");
     el.innerHTML = state.sample ? `Sample progress, to look around with. <button type="button" class="link" data-trial="clear">Clear it</button>`
-      : rxHasProgress() ? "The new look, to try. Your Reflex hasn’t changed."
-      : `The new look, to try. <button type="button" class="link" data-trial="sample">Fill it with sample progress</button>`;
+      : rxHasProgress() ? "A new version to try. Your Reflex hasn’t changed."
+      : `A new version to try. <button type="button" class="link" data-trial="sample">Fill it with sample progress</button>`;
     el.onclick = e => { const b = e.target.closest("[data-trial]"); if (b) rxSample(b.dataset.trial === "sample"); };
   }
   // sample progress is eight weeks of lessons with some days missed, moved in time so that the last of them was yesterday
@@ -780,7 +783,7 @@
     const st = rxSt(id), rt = st && rxFacet(id) !== "sc" && st.rts && st.rts.length ? Math.max(0.1, (rxPct(st.rts, 0.5) - RX_RT_PAD) / 1000).toFixed(1) : null;
     const next = st ? `Next review ${st.due > Date.now() && !rxIsDue(st) ? rxWhen(st.due) : "in your next lesson"}.` : "";
     if (st && st.lasted) return `held four weeks. It’s memorized once it usually takes ${(rxSightAim(id) / 1000).toFixed(1)} s; now it takes about ${rt}. ${next}`;
-    return st ? `${RX_STAGE_NAME[st.stage || 1]}${rt ? `, about ${rt} s` : ""}. ${next}` : "";
+    return st ? `${st.knew && st.stage === 2 ? "you knew it already" : RX_STAGE_NAME[st.stage || 1]}${rt ? `, about ${rt} s` : ""}. ${next}` : "";
   }
   /* ---------- carrying progress between the phone and the Mac ----------
      The copy is the whole record, packed small. Bringing one in never erases anything: item by item the one played

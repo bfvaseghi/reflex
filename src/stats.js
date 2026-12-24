@@ -9,11 +9,12 @@
   function rxModel() { if (!rxFsModel && window.FSRS) { try { rxFsModel = window.FSRS.fsrs(window.FSRS.generatorParameters({ enable_fuzz: false })); } catch (_) {} } return rxFsModel; }
   function rxDayNo(d) { return Math.round(Date.parse(d + "T12:00:00") / RX_DAY); }
   const rxGrade = (t) => !t.ok ? 1 : t.slow ? 2 : 3;
+  const rxFirstGrade = (st) => st.knew ? 4 : 3;   // known before it was taught, or learned that day
   // the oldest test on a long record, folded into the memory it leaves behind
   function rxFoldTest(st) {
     const t = st.tests.shift(), F = rxModel(); if (!F) return;
     try {
-      const a = st.base || { d: st.introDay || t.d, v: F.next_state(null, 0, 3) }, v = F.next_state(a.v, Math.max(0, rxDayNo(t.d) - rxDayNo(a.d)), rxGrade(t));
+      const a = st.base || { d: st.introDay || t.d, v: F.next_state(null, 0, rxFirstGrade(st)) }, v = F.next_state(a.v, Math.max(0, rxDayNo(t.d) - rxDayNo(a.d)), rxGrade(t));
       st.base = { d: t.d, v: { difficulty: Math.round(v.difficulty * 1000) / 1000, stability: Math.round(v.stability * 1000) / 1000 } };
     } catch (_) {}
   }
@@ -25,7 +26,7 @@
     let mem = null, last = 0;
     try {
       const base = st.base && (!upto || st.base.d <= upto) ? st.base : null;
-      mem = base ? base.v : F.next_state(null, 0, 3); last = rxDayNo(base ? base.d : first);
+      mem = base ? base.v : F.next_state(null, 0, rxFirstGrade(st)); last = rxDayNo(base ? base.d : first);
       (st.tests || []).forEach(t => { if (upto && t.d > upto) return; const d = rxDayNo(t.d); mem = F.next_state(mem, Math.max(0, d - last), rxGrade(t)); last = d; });
     } catch (_) {}
     return mem ? mem.stability : 2.3;
@@ -44,7 +45,7 @@
     Object.keys(m.items).forEach(id => {
       const st = m.items[id]; if (!RX_GROUP_OF[id]) return;
       let mem = st.base ? st.base.v : null, last = st.base ? st.base.d : st.introDay || (st.tests && st.tests[0] && st.tests[0].d);
-      try { if (F && !mem) mem = F.next_state(null, 0, 3); } catch (_) {}
+      try { if (F && !mem) mem = F.next_state(null, 0, rxFirstGrade(st)); } catch (_) {}
       (st.tests || []).forEach(t => {
         const days = Math.max(0, rxDayNo(t.d) - rxDayNo(last)), gap = t.g != null ? t.g : days;
         let guess = null; try { if (F && mem) { guess = F.forgetting_curve(days, mem.stability); mem = F.next_state(mem, days, rxGrade(t)); } } catch (_) {}
@@ -172,8 +173,13 @@
     return muSvg(W, H, muLines(y, g, 0, W, "staff", 1.4) + rxG(p.clef === "treble" ? "gClef" : "fClef", 22 * k, p.clef === "treble" ? y - g : y - 3 * g, g / 10, muV("clef")) + note(x1, step, "blue", a, asked) + note(x2, s2, "no", sign, nice(name)) + muText(W - 20 * k, y - 2 * g + 7, times, 17, { a: "end", w: 550, c: "mute", halo: 1 }), ` role="img" aria-label="${rxEsc(`${asked} played as ${nice(name)}, ${times}`)}"`);
   }
   const rxTimes = (n) => n === 1 ? "once" : n === 2 ? "twice" : `${n} times`;
+  // a key played by mistake is named with flats where what was asked for has them: E♭, not D♯, in place of the E of C major
+  function rxFlatSide(id) {
+    const f = rxFacet(id), key = rxKey(id), c = RX_CHORD[key.split("|")[0]];
+    return f === "acc" ? /:b$/.test(id) : /^(chy|chs|inv)$/.test(f) ? !!c && !c.tones.some(t => t[2] > 0) : /^ks/.test(f) && (KEY_SIGS[f === "ksm" ? RX_MINOR_OF[key] : key] || {}).type === "flat";
+  }
   function rxMixRow(W, x) {
-    const midi = Number(x.heard), num = x.heard !== "" && !isNaN(midi), f = rxFacet(x.id), pic = num && (f === "note" || f === "acc") ? rxMixPic(W, x.id, midi, rxTimes(x.n)) : "", flat = f === "acc" && /:b$/.test(x.id);
+    const midi = Number(x.heard), num = x.heard !== "" && !isNaN(midi), f = rxFacet(x.id), pic = num && (f === "note" || f === "acc") ? rxMixPic(W, x.id, midi, rxTimes(x.n)) : "", flat = rxFlatSide(x.id);
     if (pic) return `<li class="mix-row">${pic}</li>`;
     const as = num ? formatMidiNoteName(midi, flat).replace("#", "♯").replace(/([A-G])b/, "$1♭") : x.heard, name = f === "note" ? rxPosName(x.id) : f === "chy" || f === "chs" ? (RX_CHORD[rxKey(x.id)] || {}).name : rxShortLabel(x.id);
     return `<li class="mix-row no-pic"><span><b>${rxEsc(rxUp(name || ""))}</b> played as ${rxEsc(as)}</span><em>${rxTimes(x.n)}</em></li>`;
@@ -195,7 +201,7 @@
       mem: () => {
         const wait = s.mem === s.all ? "Every one of them." : `${s.wait ? `${s.wait}${s.mem ? " more" : ""} ${s.wait === 1 ? "is" : "are"} waiting for ${s.wait === 1 ? "its" : "their"} four-week test. ` : ""}${s.first ? `The ${s.mem ? "next" : "first"} can count ${s.first <= today ? "today" : `on ${rxDate(s.first, full)}`}.` : "A new one can count five weeks after you learn it."}`;
         return sg("mem", s.mem ? `You’ve memorized ${s.mem} of ${s.all}` : `You’ve learned ${s.learned} of ${s.all}`, rxTopicKeys(W, Math.round(Math.min(300, Math.max(210, W * 0.64)) * (wide ? k * 1.02 : 1))), figs([fig("ok-b", s.mem, "memorized"), fig("way", s.learned - s.mem, "on the way"), fig("edge", s.all - s.learned, "to come")])
-          + study(`It counts once it’s right and fast after four weeks without it. ${wait}`, `In studies, ${rxStudy("month")} lasted best over eight years, and ${rxStudy("three")} were enough.`));
+          + study(`It counts once it’s right and fast, asked on its own, four weeks after the last time. ${wait}`, `In studies, ${rxStudy("month")} lasted best over eight years, and ${rxStudy("three")} were enough.`));
       },
       stay: () => {
         const NAME = ["a night", "a week", "four weeks", "eight weeks"], kept = s.keep.map((k, i) => Object.assign({ i, pct: k.n ? Math.round(100 * k.ok / k.n) : 0, on: k.n >= 4 }, k)), best = kept.filter(k => k.on).pop(), show = kept.filter(k => k.on || k.i < 3), [dn, du] = rxSpanText(s.weeks.length ? s.weeks[s.weeks.length - 1].days : 0), right = Math.round(s.right);

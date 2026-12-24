@@ -423,7 +423,7 @@
     });
     return out;
   }
-  /* What today holds, and about how long it takes: what is due, what is new, and the speed work that fills the rest.
+  /* What today holds, and about how long it takes: what is due, what is new, and the rows and speed work that fill the rest.
      Early on there may be too little to fill the time, and the page says so rather than promising more. */
   function rxPlanToday() {
     const m = rxM(), now = Date.now(), today = rxMemToday(), ex = rxExamToday();
@@ -603,7 +603,7 @@
     big.textContent = done ? "Done for today" : n(going ? left : plan.mins, "minute");
     big.classList.toggle("is-words", done);
     const parts = [plan.due ? `<span class="c-blue">${plan.due} to review</span>` : "", plan.news ? `<span class="c-new">${plan.news} new</span>` : ""].filter(Boolean).join(", ");
-    rxEl("tdWork").innerHTML = done ? [played ? n(played, "minute") : "", next && next < Infinity ? `${played ? "next" : "Next"} review ${rxWhen(next)}` : ""].filter(Boolean).join(", ") : going ? "left in today’s lesson" : plan.ex ? `Today: the ${rxExamName(plan.ex)}` : parts || "Nothing due. Speed work only.";
+    rxEl("tdWork").innerHTML = done ? [played ? n(played, "minute") : "", next && next < Infinity ? `${played ? "next" : "Next"} review ${rxWhen(next)}` : ""].filter(Boolean).join(", ") : going ? "left in today’s lesson" : plan.ex ? `Today: the ${rxExamName(plan.ex)}` : parts || "Nothing due. Notes and chords in a row.";
     rxEl("tdGo").textContent = going ? "Continue" : done ? "Practice more" : "Start";
     rxEl("tdIcon").setAttribute("href", done ? "#i-check" : "#i-play");
     go.classList.toggle("is-done", done); go.classList.toggle("is-part", going);

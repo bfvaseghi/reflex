@@ -12,9 +12,9 @@ Live at https://bfvaseghi.github.io/reflex/
 
 | | |
 |---|---|
-| `index.html`, `sw.js`, `manifest.webmanifest`, fonts, icons, libraries, `piano.bin` | the live page, version 8 since December 23, 2026 |
-| `new/` | version 9, a new look, to try at https://bfvaseghi.github.io/reflex/new/ |
-| `src/`, `build.py` | what version 9 is built from (version 8’s is at commit 7fd9fe2) |
+| `index.html`, `sw.js`, `manifest.webmanifest`, fonts, icons, libraries, `piano.bin` | the live page, version 9 since the evening of December 23, 2026 |
+| `new/` | where a version is tried before it goes live; when nothing is on trial it leads to the live page |
+| `src/`, `build.py` | what it is built from (version 8’s is at commit 7fd9fe2) |
 | `licenses/` | the licenses of the type, the icons and the piano |
 
 ## How it looks

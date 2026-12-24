@@ -633,7 +633,9 @@
     // the line: what the lesson holds, or, once it is over, what you played today in the colour it has now
     const due = rxDueIds(now).filter(id => RX_GROUP_OF[id]), ahead = rxNewAhead(new Set(due)).slice(0, Math.max(plan.news, done ? 0 : 3));
     const seen = Object.keys(m.items).filter(id => RX_GROUP_OF[id] && m.items[id].lastSeen && formatLocalISODate(new Date(m.items[id].lastSeen)) === today);
-    rxTodayLine(done ? rxTodayList(seen, []).map(x => ({ id: x.id, c: MU_K[rxStage(x.id)] })) : rxTodayList(due, ahead));
+    // on a day with nothing due the line holds some of the chords and notes the lesson will put in rows
+    const rows = done || due.length || plan.news ? [] : Object.keys(m.items).filter(id => RX_GROUP_OF[id] && /^(chy|chs|note):/.test(id)).sort((a, b) => (m.items[a].lastSeen || 0) - (m.items[b].lastSeen || 0)).slice(0, 24);
+    rxTodayLine(done || rows.length ? rxTodayList(done ? seen : rows, []).map(x => ({ id: x.id, c: MU_K[rxStage(x.id)] })) : rxTodayList(due, ahead));
     const ios = /iPhone|iPad/.test(navigator.userAgent), alone = !!navigator.standalone || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
     rxEl("tdNote").textContent = ios && !alone && !RX_TRIAL && !rxHasProgress() ? "Do you use Reflex from your Home Screen? Your progress is in there. This page keeps its own, and Settings can copy it across." : "";
     rxWeekKeys(rxEl("tdWeek"), rxEl("tdWeekSum"), d, done && rxDayOver); rxDayOver = false;

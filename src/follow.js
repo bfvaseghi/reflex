@@ -79,6 +79,26 @@
     }
     if (f.closing && f.all) rxRowEnd();
   }
+  /* Tapped keys, or keys from a cable, are followed in the same way: all of them against the whole row. A wrong key costs less than a note left
+     out, so one key alone never makes it jump ahead. True: the row went on, and this key has been dealt with. */
+  function rxRowTap(midi, source) {
+    const f = rxRow, cols = f.cols, at = activeColIdx, fits = (i, k) => cols[i].notes[0].midi === k || (cols[i].rxAnyOctave && rxMod(cols[i].notes[0].midi - k, 12) === 0);
+    if (cols.some(c => c.notes.length !== 1)) return false;
+    (f.taps = f.taps || []).push(midi); if (fits(at, midi)) return false;
+    const T = f.taps, H = T.length, rows = []; let last = null;
+    for (let i = 0; i < cols.length; i++) {
+      const back = i ? rows[i - 1] : [{ b: -1, s: 0, from: null }], r = []; let skip = null;
+      back.forEach(p => { if (!skip || p.s - 1.4 > skip.s) skip = { i, b: p.b, s: p.s - 1.4, from: i ? p : null, out: true }; });
+      for (let b = 0; b < H; b++) { let top = null; back.forEach(p => { if (p.b >= b) return; const v = p.s - 0.6 * (b - p.b - 1) + (fits(i, T[b]) ? 1 : -0.35); if (!top || v > top.s) top = { i, b, s: v, from: i ? p : null }; }); if (top) { r.push(top); const v = top.s - 0.6 * (H - 1 - b); if (!last || v > last.v) last = { q: top, v }; } }
+      r.push(skip); rows.push(r);
+    }
+    const to = last ? last.q : null; if (!to || to.i <= at || to.b !== H - 1 || !fits(to.i, midi)) return false;
+    const path = []; for (let q = to; q; q = q.from) path[q.i] = q;
+    for (let i = at; i < to.i && rxRow === f && !f.closing; i++) { const q = path[i], k = q.out ? null : T[q.b], ok = k != null && fits(i, k), tried = q.out ? null : T.slice((q.from ? q.from.b : -1) + 1, q.b).find(m => !fits(i, m)); f.slip[i] = ok ? (tried == null ? null : { got: tried }) : { got: k }; rxRowStep(i, ok ? [k] : null); }
+    const was = to.from ? T.slice(to.from.b + 1, to.b).find(m => !fits(to.i, m)) : null;
+    if (rxRow === f && !f.closing && activeColIdx === to.i) { if (was != null) f.slip[to.i] = { got: was }; f.taps.pop(); handleDetectedPitch(midi, source); }
+    return true;
+  }
   // a column is behind you: right, or passed without being right
   function rxRowStep(i, keys) {
     const col = currentCols[i], now = performance.now();

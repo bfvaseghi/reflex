@@ -4071,7 +4071,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
 
   /* ---------- stay current: a restored window can hold an old copy of the page, so ask the site which build is live ---------- */
   (function rxWatchBuild() {
-    const mine = "20261224-153335";
+    const mine = "20261224-155042";
     const check = () => {
       try {
         fetch("sw.js", { cache: "no-store" }).then(r => (r.ok ? r.text() : "")).then(txt => {
@@ -8908,6 +8908,8 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
       return;
     }
 
+    // the page takes a moment to step to the next note of a row, and a key tapped in that moment is meant for it
+    if (advancingTimer && source !== "mic" && source !== "row" && rxRowOn() && !rxRow.closing && activeColIdx < currentCols.length - 1 && currentCols[activeColIdx].notes.every(n => n.solved)) { clearTimeout(advancingTimer); advancingTimer = null; rxNextCol(); }
     if (advancingTimer || !currentCols[activeColIdx]) return;
 
     const col = currentCols[activeColIdx];
@@ -8926,6 +8928,8 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
         return;
       }
     }
+
+    if (source !== "mic" && source !== "row" && rxRowOn() && rxRowTap(midi, source)) return;   // tapped, or from a cable: every key is certain, and so is where they lead
 
     const exactTarget = col.notes.find(n => !n.solved && (n.midi === midi || (col.rxAnyOctave && ((n.midi - midi) % 12 + 12) % 12 === 0)));
     if (exactTarget) {
@@ -8961,10 +8965,6 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     }
     if (source !== "row" && rxMemOn && activeColIdx > 0 && now - lastSolvedTs < 1500 && currentCols[activeColIdx - 1] && currentCols[activeColIdx - 1].notes.some(n => n.solved && n.midi === midi)) {
       return;
-    }
-    if (source !== "mic" && source !== "row" && rxRowOn() && hadMissOnCol && col.notes.length === 1) {   // tapped, or from a cable
-      const next = currentCols[activeColIdx + 1];
-      if (next && next.notes.length === 1 && next.notes[0].midi === midi) { rxRowStep(activeColIdx, null); if (rxRowOn() && !rxRow.closing) handleDetectedPitch(midi, source); return; }
     }
     if (source === "mic" && rxRowOn()) {
       // after a slip, the next note heard clearly means you have played on. Anything else is told once the whole row has been listened to again
@@ -14796,6 +14796,26 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
       }
     }
     if (f.closing && f.all) rxRowEnd();
+  }
+  /* Tapped keys, or keys from a cable, are followed in the same way: all of them against the whole row. A wrong key costs less than a note left
+     out, so one key alone never makes it jump ahead. True: the row went on, and this key has been dealt with. */
+  function rxRowTap(midi, source) {
+    const f = rxRow, cols = f.cols, at = activeColIdx, fits = (i, k) => cols[i].notes[0].midi === k || (cols[i].rxAnyOctave && rxMod(cols[i].notes[0].midi - k, 12) === 0);
+    if (cols.some(c => c.notes.length !== 1)) return false;
+    (f.taps = f.taps || []).push(midi); if (fits(at, midi)) return false;
+    const T = f.taps, H = T.length, rows = []; let last = null;
+    for (let i = 0; i < cols.length; i++) {
+      const back = i ? rows[i - 1] : [{ b: -1, s: 0, from: null }], r = []; let skip = null;
+      back.forEach(p => { if (!skip || p.s - 1.4 > skip.s) skip = { i, b: p.b, s: p.s - 1.4, from: i ? p : null, out: true }; });
+      for (let b = 0; b < H; b++) { let top = null; back.forEach(p => { if (p.b >= b) return; const v = p.s - 0.6 * (b - p.b - 1) + (fits(i, T[b]) ? 1 : -0.35); if (!top || v > top.s) top = { i, b, s: v, from: i ? p : null }; }); if (top) { r.push(top); const v = top.s - 0.6 * (H - 1 - b); if (!last || v > last.v) last = { q: top, v }; } }
+      r.push(skip); rows.push(r);
+    }
+    const to = last ? last.q : null; if (!to || to.i <= at || to.b !== H - 1 || !fits(to.i, midi)) return false;
+    const path = []; for (let q = to; q; q = q.from) path[q.i] = q;
+    for (let i = at; i < to.i && rxRow === f && !f.closing; i++) { const q = path[i], k = q.out ? null : T[q.b], ok = k != null && fits(i, k), tried = q.out ? null : T.slice((q.from ? q.from.b : -1) + 1, q.b).find(m => !fits(i, m)); f.slip[i] = ok ? (tried == null ? null : { got: tried }) : { got: k }; rxRowStep(i, ok ? [k] : null); }
+    const was = to.from ? T.slice(to.from.b + 1, to.b).find(m => !fits(to.i, m)) : null;
+    if (rxRow === f && !f.closing && activeColIdx === to.i) { if (was != null) f.slip[to.i] = { got: was }; f.taps.pop(); handleDetectedPitch(midi, source); }
+    return true;
   }
   // a column is behind you: right, or passed without being right
   function rxRowStep(i, keys) {

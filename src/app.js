@@ -8040,6 +8040,8 @@
       return;
     }
 
+    // the page takes a moment to step to the next note of a row, and a key tapped in that moment is meant for it
+    if (advancingTimer && source !== "mic" && source !== "row" && rxRowOn() && !rxRow.closing && activeColIdx < currentCols.length - 1 && currentCols[activeColIdx].notes.every(n => n.solved)) { clearTimeout(advancingTimer); advancingTimer = null; rxNextCol(); }
     if (advancingTimer || !currentCols[activeColIdx]) return;
 
     const col = currentCols[activeColIdx];
@@ -8058,6 +8060,8 @@
         return;
       }
     }
+
+    if (source !== "mic" && source !== "row" && rxRowOn() && rxRowTap(midi, source)) return;   // tapped, or from a cable: every key is certain, and so is where they lead
 
     const exactTarget = col.notes.find(n => !n.solved && (n.midi === midi || (col.rxAnyOctave && ((n.midi - midi) % 12 + 12) % 12 === 0)));
     if (exactTarget) {
@@ -8093,10 +8097,6 @@
     }
     if (source !== "row" && rxMemOn && activeColIdx > 0 && now - lastSolvedTs < 1500 && currentCols[activeColIdx - 1] && currentCols[activeColIdx - 1].notes.some(n => n.solved && n.midi === midi)) {
       return;
-    }
-    if (source !== "mic" && source !== "row" && rxRowOn() && hadMissOnCol && col.notes.length === 1) {   // tapped, or from a cable
-      const next = currentCols[activeColIdx + 1];
-      if (next && next.notes.length === 1 && next.notes[0].midi === midi) { rxRowStep(activeColIdx, null); if (rxRowOn() && !rxRow.closing) handleDetectedPitch(midi, source); return; }
     }
     if (source === "mic" && rxRowOn()) {
       // after a slip, the next note heard clearly means you have played on. Anything else is told once the whole row has been listened to again

@@ -2185,6 +2185,8 @@
           off.sort((a, b) => a - b); const by = off.length > 5 ? off[off.length >> 1] : 0; if (Math.abs(by) < 5) break; retune(Math.max(-52, Math.min(52, tune + by)));
         }
       }
+      // the same key sounding again: a string swelling, or a key that bounced. Leaving it out costs little, and taking it for a slip costs more
+      const echoes = hits.map((h, j) => j > 0 && h.t - hits[j - 1].t < 2.5 && before[j].join() === before[j - 1].join());
       const ringOf = (j) => { const l = []; for (let k = j - 1; k >= 0 && hits[j].t - hits[k].t < 3; k--) if (hits[j].t - hits[k].t > 0.12) l.push(...before[k]); return [...new Set(l)]; };
       // at an attack that brought part of a chord: which of its keys, and any other key, surely struck, that is none of them
       const strays = new Map(), stray = (j, keys, any) => {
@@ -2224,10 +2226,10 @@
           if (odds > -1.5) w.keys.forEach((m, x) => { const q = doubt(hits[w.at[x]], m, w.keys.filter((r, y) => y !== x && w.at[y] === w.at[x]), tune, was, ring, skip); if (-q.z < odds) odds = -q.z; });
         } else { w.at = w.keys.map(() => a); w.miss = w.keys.length; if (a !== b) odds = -9; }
         // another chord altogether costs more than one wrong key
-        c = { i, a, b, w, odds, s: odds === -9 ? -9 : 0.15 + 0.55 * clip(odds / 2, -1, 1) - 0.06 * (b - a) - 0.35 * Math.max(0, w.miss - 1) }; cells.set(id, c); return c;
+        c = { i, a, b, w, odds, s: odds === -9 ? -9 : 0.15 + 0.55 * clip(odds / 2, -1, 1) - 0.06 * (b - a) - 0.35 * Math.max(0, w.miss - 1) - (echoes[a] && odds < 0 ? 0.3 : 0) }; cells.set(id, c); return c;
       };
       // the way through
-      const PASS = -1.2, LEFT = -0.5, rows = [], over = (a, b) => { let s = 0; for (let j = a; j < b; j++) if (!(j > 0 && hits[j].t - hits[j - 1].t < 0.12) && !(hits[j + 1] && j + 1 === b && hits[b] && hits[b].t - hits[j].t < 0.12)) s += LEFT * loud[j]; return s; };
+      const PASS = -1.2, LEFT = -0.5, rows = [], over = (a, b) => { let s = 0; for (let j = a; j < b; j++) if (!(j > 0 && hits[j].t - hits[j - 1].t < 0.12) && !(hits[j + 1] && j + 1 === b && hits[b] && hits[b].t - hits[j].t < 0.12)) s += LEFT * loud[j] * (echoes[j] ? 0.3 : 1); return s; };
       for (let i = 0; i < N; i++) {
         const r = [], back = i ? rows[i - 1] : [{ b: -1, s: 0, from: null }], many = cols[i].notes.length > 1; let skip = null;
         back.forEach(p => { const s = p.s + PASS; if (!skip || s > skip.s) skip = { b: p.b, s, from: i ? p : null, cell: null, i }; });

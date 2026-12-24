@@ -43,6 +43,7 @@
     else if (view === "topic") rxRenderTopic();
     else if (view === "progress") rxRenderProgress();
     else if (view === "settings") rxRenderSettings();
+    rxKeepGo();
   }
   function rxSheetOpen() { return ["optSheet", "landmarksGuideModal", "fullSheetModal"].some(id => !rxEl(id).classList.contains("hidden")); }
   function rxEscape() {
@@ -73,6 +74,7 @@
     rxUndoSync();   // nothing has been heard yet, so nothing can have been misheard
   }
   function rxCloseStage() {
+    rxRowShut();
     if (rxTake) { rxTake.onClose = () => {}; rxRead = null; rxCloseTake(); }
     if (advancingTimer) { clearTimeout(advancingTimer); advancingTimer = null; }
     rxRhythmBeat(false);
@@ -93,7 +95,7 @@
   function rxStartLesson() {
     if (rxMem.s && rxMem.s.only) rxOnlyLeave();
     // once the day's lesson is over, whether or not the page has been closed since, this is extra practice
-    if (rxMem.s ? rxMem.s.ending && rxMem.s.date === rxMemToday() : rxLessonOver()) { activeMode = "daily"; syncVisibleSubbar(); rxMemPractice(); rxMicOn(); return; }
+    if (rxMem.s ? rxLessonShut(rxMem.s) && rxMem.s.date === rxMemToday() : rxLessonOver()) { activeMode = "daily"; syncVisibleSubbar(); rxMemPractice(); rxMicOn(); return; }
     activeMode = "daily"; customWeakPoolIds = null; duelState = null;
     syncVisibleSubbar();
     if (!rxMem.s || rxMemStale()) {
@@ -141,7 +143,7 @@
 
   function rxBindScreens() {
     rxEl("tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) rxGo(b.dataset.tab); });
-    rxEl("tdStart").addEventListener("click", () => rxStartLesson());
+    ["tdStart", "keepGo"].forEach(id => rxEl(id).addEventListener("click", () => rxStartLesson()));
     rxEl("stTabs").addEventListener("click", e => { const b = e.target.closest("[data-st]"); if (b) { rxStTab = b.dataset.st; rxRenderStats(); } });
     rxEl("lookSelect").addEventListener("change", e => { try { if (e.target.value) localStorage.setItem("reflex_look", e.target.value); else localStorage.removeItem("reflex_look"); } catch (_) {} window.rxLook(); rxRenderSettings(); });
     rxEl("stClose").addEventListener("click", () => rxCloseStage());
@@ -162,7 +164,14 @@
     // a click leaves a button focused, and the space bar would then press it again instead of showing the answer
     rxEl("stage").addEventListener("click", e => { const b = e.target.closest("button"); if (b && e.detail > 0) b.blur(); });
     window.addEventListener("resize", () => { if (rxPlaying) rxPanel(); else rxRenderPage(rxView); });
-    document.addEventListener("visibilitychange", () => { if (!document.hidden && !rxPlaying) rxRenderPage(rxView); });
+    // back after a while, it opens where the day's button is; a lesson from another day that was still on the screen is put away
+    let gone = 0;
+    document.addEventListener("visibilitychange", () => {
+      if (document.hidden) { gone = Date.now(); return; }
+      if (rxPlaying === "lesson" && rxMem.s && rxMemStale()) rxCloseStage();
+      else if (!rxPlaying && rxView !== "today" && gone && Date.now() - gone > 20 * 60000) rxGo("today");
+      else if (!rxPlaying) rxRenderPage(rxView);
+    });
   }
 
   /* ---------- the panel under the staff ---------- */
@@ -409,7 +418,9 @@
 
   /* ---------- Today ---------- */
   // a lesson begun before midnight is finished as the same lesson
-  function rxMemStale() { const s = rxMem.s; return !s || (s.date !== rxMemToday() && (s.ending || !s.startedAt || Date.now() - s.startedAt > 2 * 3600000)); }
+  // over: its questions are done, and there is nothing left to read in it
+  const rxLessonShut = (s) => !!s.ending && !(s.reading && !s.reading.over);
+  function rxMemStale() { const s = rxMem.s; return !s || (s.date !== rxMemToday() && rxLessonShut(s)) || rxLessonOld(s); }
   // what could be new today: the groups open now, and the ones that open once today's reviews are passed
   function rxNewAhead(due) {
     const out = [], will = (id) => rxPeak(id) >= 2 || (rxSt(id) && due.has(id));
@@ -613,15 +624,24 @@
     while (a.length || n.length) { out.push(...a.splice(0, 2)); if (n.length) out.push(n.shift()); }
     return out;
   }
-  function rxRenderToday() {
-    const d = new Date(), s = rxMem.s, now = Date.now(), today = rxMemToday(), m = rxM();
-    const going = !!(s && !rxMemStale() && !s.ending && s.n > 0 && !s.practice);
-    const done = !going && rxLessonOver();
-    const plan = rxPlanToday(), big = rxEl("tdBig"), go = rxEl("tdStart"), n = (k, w) => `${k} ${w}${k === 1 ? "" : "s"}`, played = Math.round(((rxTeacher().practiceLog || {})[today] || 0) / 60);
-    const next = Object.keys(m.items).filter(id => RX_GROUP_OF[id]).map(id => m.items[id].due || Infinity).filter(t => t > now).sort((a, b) => a - b)[0];
+  // the day's lesson: under way, over, or still to come, and the minutes left of one that is under way
+  function rxLessonNow() {
+    const s = rxMem.s, going = !!(s && !s.only && !rxMemStale() && !rxLessonShut(s) && s.n > 0 && !s.practice), done = !going && rxLessonOver();
     // what is left of a lesson left partway: the rest of its questions, then the lines still to read
     const ask = going ? s.planSec || rxMemBudgetSec() : 0, gone = going ? Math.min(ask, rxMemSessionSec()) : 0, lines = !going ? 0 : s.reading ? (s.reading.n - s.reading.i) * rxReadSec() : rxReadMins() * 60;
-    const left = going ? Math.max(1, Math.round(((s.runDone ? 0 : ask - gone) + lines) / 60)) : 0, part = going ? 1 - left / Math.max(left, s.planMins || rxLessonMins()) : 0;
+    const left = going ? Math.max(1, Math.round(((s.runDone ? 0 : ask - gone) + lines) / 60)) : 0;
+    return { going, done, left, part: going ? 1 - left / Math.max(left, s.planMins || rxLessonMins()) : 0 };
+  }
+  // its button is on every page until it is over, so there is never a page to find first
+  function rxKeepGo() {
+    const b = rxEl("keepGo"), on = rxView !== "today" && !rxPlaying && rxEl("pickBar").classList.contains("hidden"), l = on ? rxLessonNow() : null, show = !!l && !l.done;
+    b.classList.toggle("hidden", !show); document.body.classList.toggle("has-keep", show);
+    if (show) b.lastElementChild.innerHTML = l.going ? `Continue<span>${l.left} min left</span>` : "Today’s lesson";
+  }
+  function rxRenderToday() {
+    const d = new Date(), now = Date.now(), today = rxMemToday(), m = rxM(), { going, done, left, part } = rxLessonNow();
+    const plan = rxPlanToday(), big = rxEl("tdBig"), go = rxEl("tdStart"), n = (k, w) => `${k} ${w}${k === 1 ? "" : "s"}`, played = Math.round(((rxTeacher().practiceLog || {})[today] || 0) / 60);
+    const next = Object.keys(m.items).filter(id => RX_GROUP_OF[id]).map(id => m.items[id].due || Infinity).filter(t => t > now).sort((a, b) => a - b)[0];
     big.textContent = done ? "Done for today" : n(going ? left : plan.mins, "minute");
     big.classList.toggle("is-words", done);
     const parts = [plan.due ? `<span class="c-blue">${plan.due} to review</span>` : "", plan.news ? `<span class="c-new">${plan.news} new</span>` : ""].filter(Boolean).join(", ");

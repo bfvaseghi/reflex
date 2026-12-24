@@ -1,0 +1,126 @@
+  /* =====================================================================
+     FOLLOWING YOU THROUGH A ROW
+     The quick listener turns a right note green the moment it is sure, but it only knows the note it is waiting for. After a wrong key that you
+     play on from, every right note after it would be the wrong one. So while a row or a scale is on the page it is recorded, and after every key
+     the whole of it is listened to again, against the whole row. That settles where you are, what was right, what slipped, what was put right
+     and what was left out, and the page is brought in line with it. The marks at the end rest on one last look at all of it.
+     ===================================================================== */
+  let rxRow = null, rxRowTune = null;   // how far the piano stands from 440, as the last rows found it
+  const RX_SETTLE = 430;   // a key has to sound this long, in milliseconds, before it is judged with the rest
+  function rxRowOpen() {
+    rxRowShut();
+    if (rxPlaying !== "lesson" || currentCols.length < 3 || rxMemRhythm || currentCols.some(c => c.rxRest || c.rxTie || !c.notes.length)) return;
+    const c = rxMem.s && rxMem.s.cur; if (!c || c.kind === "warm") return;
+    rxRow = { c, cols: currentCols, spec: currentCols.map(q => ({ notes: q.notes.map(n => n.midi), any: !!q.rxAnyOctave, bass: !!q.rxBass })),
+      chunks: [], when: [], n: 0, sr: 0, on: [], db: [], room: null, lastOn: 0, live: [], slip: [], keys: [], shown: new Set(), seen: 0, asking: false, asked: 0, last: null, told: -9, closing: false, took: [], sp: null };
+    if (micActive && !micWorkletNode && micSourceNode && audioCtx) {   // no worklet here: a plain recorder does it
+      const f = rxRow, sp = f.sp = audioCtx.createScriptProcessor(1024, 1, 1);
+      sp.onaudioprocess = (e) => { if (rxRow === f) rxRowFeed(new Float32Array(e.inputBuffer.getChannelData(0))); };
+      micSourceNode.connect(sp); sp.connect(micZeroGainNode || audioCtx.destination);
+    }
+  }
+  function rxRowShut() {
+    const f = rxRow; rxRow = null; if (!f || !f.sp) return;
+    f.sp.onaudioprocess = null; try { micSourceNode.disconnect(f.sp); } catch (_) {} try { f.sp.disconnect(); } catch (_) {}
+  }
+  const rxRowOn = () => !!rxRow && rxRow.cols === currentCols && rxPlaying === "lesson" && !!rxMem.s && rxMem.s.cur === rxRow.c;
+  // two hands may play a scale an octave from where it is written. Once the first step has been heard there, that is where all of it is
+  function rxRowMove(lo, hi) { const f = rxRow; if (rxRowOn() && (lo || hi) && f.spec.every(c => c.notes.length === 2)) f.spec = f.spec.map(c => Object.assign({}, c, { notes: [c.notes[0] + lo, c.notes[1] + hi] })); }
+  // the sound as it comes in. A long think between two notes is cut down to a moment, so that there is never much to listen to again
+  function rxRowFeed(x) {
+    const f = rxRow; if (!rxRowOn()) return;
+    const now = performance.now(); if (now < ignoreMicUntilTs) { f.db = []; return; }
+    if (f.sr !== audioCtx.sampleRate) { f.sr = audioCtx.sampleRate; f.chunks = []; f.when = []; f.n = 0; } const slice = 512, dt = slice / f.sr * 1000, n = Math.max(1, Math.floor(x.length / slice)); let top = -120;
+    for (let k = 0; k < n; k++) {
+      let s = 0; const a = k * slice, b = Math.min(x.length, a + slice); for (let i = a; i < b; i += 2) s += x[i] * x[i];
+      const v = 10 * Math.log10(s / ((b - a) / 2) + 1e-12), past = f.db.slice(-5), t = now - (n - 1 - k) * dt; f.db.push(v); if (f.db.length > 8) f.db.shift(); top = Math.max(top, v);
+      f.room = f.room == null ? v : v < f.room ? f.room * 0.7 + v * 0.3 : f.room + 0.0004 * dt;
+      if (past.length === 5 && v - Math.min(...past) > 5 && v > Math.max(f.room + 9, -56) && t - f.lastOn > 75) { f.on.push(t); f.lastOn = t; }
+    }
+    if (rxmOnsetTs > f.lastOn + 75) { f.on.push(rxmOnsetTs); f.lastOn = rxmOnsetTs; }   // a key pressed while the last still rang, which the level alone doesn't show
+    f.chunks.push(new Float32Array(x)); f.when.push(now); f.n += x.length;
+    const quiet = top < Math.max(-58, f.room + 7), since = now - Math.max(f.lastOn, f.lastCut || 0);
+    if (quiet && since > 1600) {   // nothing sounding: keep the last half second of it, and go on from there
+      const keep = Math.ceil(0.5 * f.sr / x.length); let k = f.chunks.length - 1 - keep; const from = f.chunks.lastIndexOf(f.mark || null) + 1;
+      if (k > from + keep) { const gone = f.chunks.splice(from + keep, k - from - keep), len = gone.reduce((a, c) => a + c.length, 0); f.when.splice(from + keep, k - from - keep); f.n -= len; f.mark = f.chunks[from + keep - 1]; }
+      f.lastCut = now;
+    }
+    if (!f.chunks.length) return;
+    const fresh = f.on.length > f.seen, wait = now - f.lastOn, since1 = fresh ? now - f.on[f.seen] : 0;
+    if (!f.asking && !f.done && ((fresh && (wait > RX_SETTLE || since1 > 900)) || (f.closing && !f.all && wait > RX_SETTLE))) rxRowAsk();
+  }
+  function rxRowAsk() {
+    const f = rxRow, x = rxTakeSound(f), count = f.on.length, t0 = performance.now(); f.asking = true; f.seen = count;
+    const all = performance.now() - f.lastOn > RX_SETTLE;   // nothing struck since that hasn't had time to sound
+    // from a place in the recording to the time it was
+    const ends = [], when = f.when.slice(), sr = f.sr; let sum = 0; f.chunks.forEach(c => { sum += c.length; ends.push(sum); });
+    const clock = (sec) => { const at = sec * sr; let k = 0, b = ends.length - 1; while (k < b) { const m = (k + b) >> 1; if (ends[m] < at) k = m + 1; else b = m; } return when[k] - (ends[k] - at) / sr * 1000; };
+    rxlRow(x, f.sr, f.spec, { count, tune: rxmTuneKnown() }).then(r => { f.asking = false; f.took.push(Math.round(performance.now() - t0)); if (r && r.cols) { r.cols.forEach(q => { if (q.t != null) q.at = clock(q.t); }); if (r.hits > 2 && r.cols.filter(q => q.st === "ok" && q.low > 1).length > 2) rxRowTune = r.tune; } f.all = all && count >= f.on.length; if (rxRow === f && rxRowOn()) rxRowTake(r, f); });
+  }
+  // how far this piano is from 440, once the quick listener has learned it from clear single notes, or a row before this one has shown it
+  function rxmTuneKnown() { return rxmTuneHist.length >= 5 ? rxmTuneCents + 1200 * Math.log2(tuningA4Hz / 440) : rxRowTune; }
+
+  /* What was heard, brought to the page. to: the last column that was certainly right. Everything before it has been played or passed. */
+  function rxRowTake(r, f) {
+    if (r && r.cols) {
+      f.last = r; let to = -1; r.cols.forEach((q, i) => { if (q.st === "ok" && q.low > 0) to = i; });
+      if (!f.closing) {
+        while (rxRow === f && !f.closing && activeColIdx <= to && !f.done) {
+          const i = activeColIdx, q = r.cols[i]; rxRowStep(i, q && q.st === "ok" ? q.keys : null);
+        }
+        const i = activeColIdx, q = r.cols[i];
+        if (!f.closing && q && Math.abs(q.till - f.told) > 0.1) {
+          if (q.st === "wrong" && q.low < -1.5) { f.told = q.till; f.slip[i] = { t: q.t, got: q.bad[0], keys: q.keys }; rxRowMiss(q.keys, q.bad); }
+          else if (q.st === "part" && q.keys.length && !f.slip[i]) { f.told = q.till; rxHeardChord(q.keys, [], true); }   // part of a chord: the rest can follow
+        }
+      }
+    }
+    if (f.closing && f.all) rxRowEnd();
+  }
+  // a column is behind you: right, or passed without being right
+  function rxRowStep(i, keys) {
+    const col = currentCols[i], now = performance.now();
+    if (advancingTimer) { clearTimeout(advancingTimer); advancingTimer = null; if (activeColIdx === i && col.notes.every(n => n.solved)) { rxNextCol(); return; } }
+    if (!keys) { col.rxMiss = true; hadMissOnCol = true; }
+    else if (col.rxRow && col.rxAnyOctave) col.notes.forEach(n => { const k = keys.find(m => rxMod(m - n.midi, 12) === 0); if (k != null) n.at = k; });
+    col.notes.forEach(n => { n.solved = true; });
+    ghostNote = null; lastSolvedTs = now; lastSolvedMidi = col.notes[col.notes.length - 1].midi; minRmsSinceSolve = 1.0; rxmUsed = true;
+    completeCurrentColumn(now, lastSolvedMidi, false);
+    if (rxRow && !rxRow.closing && advancingTimer) { clearTimeout(advancingTimer); advancingTimer = null; rxNextCol(); }
+  }
+  function rxRowMiss(keys, odd) {
+    const col = currentCols[activeColIdx]; if (!col || advancingTimer) return;
+    if (col.notes.length === 1) { handleDetectedPitch(odd[0], "row"); return; }
+    if (col.rxHands) { handleDetectedPitch(odd[0], "row"); return; }
+    rxHeardChord(keys, odd, true);
+  }
+  // the last column is green. One more look at the whole of it decides the marks
+  function rxRowClose() {
+    const f = rxRow; if (f.closing) return; f.closing = true; f.shut = performance.now(); f.all = f.all && f.seen >= f.on.length && !f.asking;
+    updateHudAndStrips(); renderVexFlowScore(); rxRing();
+    if (advancingTimer) clearTimeout(advancingTimer);
+    advancingTimer = setTimeout(() => { advancingTimer = null; if (rxRow === f) rxRowEnd(); }, micActive && f.on.length && !f.all ? 1500 : 0);
+  }
+  function rxRowEnd() {
+    const f = rxRow; if (!f || f.done) return; f.done = true;
+    const r = f.last, n = f.cols.length, c = f.c, marks = [];
+    if (advancingTimer) { clearTimeout(advancingTimer); advancingTimer = null; }
+    for (let i = 0; i < n; i++) {
+      const q = r && r.cols && r.cols[i], sure = f.live[i], had = f.slip[i], was = (c.marks || [])[i] || { ok: true, ms: 0 }; let slip = null;
+      if (!r || !r.cols) { marks.push({ ok: was.ok && !had && !f.cols[i].rxMiss && !f.shown.has(i), ms: was.ms, got: had ? had.got : was.got == null ? null : was.got, keys: null, out: !!f.cols[i].rxMiss && !had }); continue; }   // tapped, or from a cable: every key is certain
+      if (q && q.st === "wrong" && -q.low > (sure ? 1 : 0.5)) slip = { got: q.bad[0], keys: q.keys };
+      else if (q && q.tried && q.tried.z > (sure ? 2 : 1.2)) slip = { got: q.tried.k, keys: q.tried.keys };
+      else if (had && !(q && q.st === "ok" && !q.extra && !r.again)) slip = had;                // told on the way. With nothing left over before the right key, it was a mishearing
+      else if (f.keys[i] && (!q || q.extra > 0 || (q.low < 2.5 && Math.abs(f.keys[i].at - (q.at || 0)) < 700 && !sure))) slip = { got: f.keys[i].k };   // the quick listener heard another key there, and this one is not sure
+      else if (!sure && f.cols[i].rxMiss) slip = { got: null };
+      // the right letter in another octave, and then where it is written, is no more a slip here than when a note is asked alone
+      if (slip && slip.got != null && q && q.st === "ok" && f.spec[i].notes.length === 1 && rxMod(slip.got - f.spec[i].notes[0], 12) === 0) slip = null;
+      const p = i && r && r.cols && r.cols[i - 1], ms = q && q.at && (i ? p && p.at : true) ? q.at - (i ? p.at : Math.max(c.dealt || 0, c.t0 || 0)) : was.ms, wrongAtEnd = slip && !(q && q.st === "ok") && (f.cols[i].rxMiss || (q && q.st === "wrong"));
+      f.cols[i].rxMiss = !!wrongAtEnd;
+      marks.push({ ok: !slip && !f.shown.has(i), ms: Math.max(60, ms), got: slip ? slip.got : null, keys: slip ? slip.keys : null, out: !!wrongAtEnd && slip.got == null });
+    }
+    c.marks = marks; c.wrong = marks.filter(m => !m.ok && m.got != null).map(m => m.got).slice(0, 6); c.clean = marks.every(m => m.ok);
+    const hold = Math.max(500, rxMemDone() - Math.min(450, performance.now() - (f.shut || performance.now())));
+    updateHudAndStrips(); renderVexFlowScore();
+    advancingTimer = setTimeout(() => { advancingTimer = null; rxMemNext(); }, hold);
+  }

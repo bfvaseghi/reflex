@@ -114,7 +114,7 @@
   function rxPosName(id) { const p = POS_BY_ID[rxKey(id)]; return /C4_/.test(id) ? "middle C" : `${p.letter}${p.octave}`; }
   // what is picked, and what can be done with it, in a bar over the tabs
   function rxPickBar() {
-    const bar = rxEl("pickBar"), pick = [...rxPicked]; bar.classList.toggle("hidden", !pick.length); if (!pick.length) return;
+    const bar = rxEl("pickBar"), pick = [...rxPicked]; bar.classList.toggle("hidden", !pick.length); rxKeepGo(); if (!pick.length) return;
     const go = pick.filter(id => !rxSt(id) && rxTopicReady(id)), known = pick.filter(id => rxSt(id)), one = pick.length === 1 ? pick[0] : "", st = one && rxSt(one);
     const wait = pick.filter(rxWaiting).length, over = "Testing now starts its four weeks again.";
     const more = one ? st ? rxUp(rxHowItGoes(one)) + (wait ? ` ${over}` : "") : rxTopicReady(one) ? "Not met yet." : "Something it’s built from comes first." : wait ? `${wait === pick.length ? "They are" : wait === 1 ? "One is" : `${wait} are`} waiting for a four-week test. Testing now starts it again.` : "";
@@ -168,7 +168,7 @@
   function rxStartOnly(tr, mode, ids, name, more) {
     const s = rxMem.s;
     // a daily lesson left half done is put aside and picked up again afterwards
-    if (s && !s.only) rxMem.kept = !rxMemStale() && !s.ending && s.n > 0 ? { s, sec: guidedStageSec.slice(), step: guidedStageStep } : null;
+    if (s && !s.only) rxMem.kept = !rxMemStale() && !rxLessonShut(s) && s.n > 0 ? { s, sec: guidedStageSec.slice(), step: guidedStageStep } : null;
     let queue = [], rest = [];
     if (mode === "test") {
       const now = Date.now(), risk = ids.map(id => [id, rxRecall(id, now)]).sort((a, b) => a[1] - b[1]).map(x => x[0]), cap = RX_ONLY_CAP[tr] || 40;

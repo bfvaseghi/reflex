@@ -164,12 +164,35 @@
     });
     return [...new Set(missed)];
   }
+  // what was played instead: “You played A for G and left out E.”
+  function rxRowSlips(c) {
+    const scale = c.kind !== "row", [kind, how, list] = scale ? ["scale", getCurrentKeySigId(), ""] : rxKey(c.id).split("|"), l = list.split(","), flats = (KEY_SIGS[how] || KEY_SIGS.C).type === "flat", wrong = [], out = [];
+    c.marks.forEach((m, i) => {
+      if (m.ok) return;
+      const col = currentCols[i];
+      if (scale) {   // in a scale for both hands, which hand it was
+        const n = m.got == null ? col.notes[0] : col.notes.reduce((a, b) => Math.abs(b.midi - m.got) < Math.abs(a.midi - m.got) ? b : a), name = rxNoteName(n);
+        if (m.got == null) { if (m.out) out.push(name); } else wrong.push(`${rxWrongName(m.got, name, flats)} for ${name}${col.notes.length > 1 ? ` in the ${n === col.notes[0] ? "left" : "right"} hand` : ""}`);
+        return;
+      }
+      const asked = kind === "n" ? rxNoteName(col.notes[0]) : kind === "s" ? RX_CHORD[l[i]].symbol : col.rxName;
+      if (m.out) { out.push(asked); return; }
+      if (m.got == null) return;
+      if (kind === "n") { const got = rxWrongName(m.got, asked, flats); wrong.push(got === asked ? `${asked} in another octave` : `${got} for ${asked}`); return; }
+      const said = m.keys && m.keys.length > 2 ? rxKeysSaid(col, m.keys) : null, got = said && said.known ? rxNice(said.known.symbol || said.said) : rxWrongName(m.got, rxNoteName(col.notes[0]), flats);
+      wrong.push(said && said.known ? got === asked ? "" : `${got} for ${asked}` : `${got} in ${asked}`);
+    });
+    const w = wrong.filter(Boolean); if (!w.length && !out.length) return "";
+    if (w.length + out.length > 2) return "";
+    return `You ${[w.length ? `played ${rxAndList(w)}` : "", out.length ? `left out ${rxAndList(out)}` : ""].filter(Boolean).join(" and ")}.`;
+  }
   function rxRowSay(c, missed) {
     const kind = rxKey(c.id)[0], n = c.marks.length, right = c.marks.filter(x => x.ok).length, sec = c.marks.reduce((a, x) => a + x.ms, 0) / 1000 / n, what = kind === "n" ? "a note" : "a chord";
     // the names of chords are on the page already; the names of notes aren't
     if (right === n) return kind === "n" ? [currentCols.map(q => rxNoteName(q.notes[0])).join(" "), `${sec.toFixed(1)} s ${what}`] : [`${sec.toFixed(1)} s ${what}`, ""];
-    const back = [...new Set(missed.map(id => rxFacet(id) === "ksr" ? `the key of ${rxNice(rxKey(id))}` : rxFacet(id) === "note" ? rxPosName(id) : rxShortLabel(id).replace(/ (chord|on the staff)$/, "")))], say = `${back.length > 1 ? `${back.slice(0, -1).join(", ")} and ${back[back.length - 1]} come` : `${back[0]} comes`} back in a moment.`;
-    return [`${right} of ${n}`, back.length ? say[0].toUpperCase() + say.slice(1) : `${sec.toFixed(1)} s ${what}`];
+    const names = [...new Set(missed.map(id => rxFacet(id) === "ksr" ? `the key of ${rxNice(rxKey(id))}` : rxFacet(id) === "note" ? rxPosName(id) : rxShortLabel(id).replace(/ (chord|on the staff)$/, "")))], slips = rxRowSlips(c), up = (t) => t[0].toUpperCase() + t.slice(1);
+    const back = !names.length ? "" : names.length === 1 && slips && !/ and /.test(slips) && !/^the key/.test(names[0]) ? "It comes back in a moment." : up(`${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]} come` : `${names[0]} comes`} back in a moment.`);
+    return [`${right} of ${n}`, [slips, back].filter(Boolean).join(" ") || `${sec.toFixed(1)} s ${what}`];
   }
 
   /* ---------- the lead sheet ----------
@@ -203,18 +226,18 @@
       const y = top + lh * k + lh * 0.5 + 4 * g + (lh * 0.42 - 4 * g) / 2;
       b += muLines(y, g, 0, W, "staff", 1.5) + rxG(bass ? "fClef" : "gClef", 8, y - (bass ? 3 : 1) * g, g / 10, muV("clef"));
       for (let i = 0; i < per && k * per + i < n; i++) {
-        const j = k * per + i, c = cols[j], x0 = X0 + i * bw, x = x0 + bw / 2, done = c.notes.every(q => q.solved), now = j === activeColIdx && !done, show = done || (now && rxAns && rxAns.kind !== "warm"), tone = done ? "ok" : "blue";
+        const j = k * per + i, c = cols[j], x0 = X0 + i * bw, x = x0 + bw / 2, done = c.notes.every(q => q.solved), now = j === activeColIdx && !done, show = done || (now && rxAns && rxAns.kind !== "warm"), tone = done ? c.rxMiss ? "no" : "ok" : "blue";
         if (now) b += `<rect x="${muN(x0 + 4)}" y="${muN(y - tall)}" width="${muN(bw - 8)}" height="${muN(tall + g * 2.1)}" rx="16" fill="${muV("band")}"/>`;
         if (j < n - 1 && i < per - 1) b += `<path d="M${muN(x0 + bw)} ${muN(y - 4 * g)}V${muN(y)}" stroke="${muV("staff2")}" stroke-width="1.8"/>`;
         if (j === n - 1) b += `<path d="M${muN(W - 10)} ${muN(y - 4 * g)}V${muN(y)}" stroke="${muV("staff2")}" stroke-width="1.8"/><path d="M${muN(W - 4)} ${muN(y - 4 * g)}V${muN(y)}" stroke="${muV("staff2")}" stroke-width="5"/>`;
-        b += muSym(x, y - clear, c.rxName, size, done ? "ok" : now ? "ink" : "wait");
+        b += muSym(x, y - clear, c.rxName, size, done ? tone : now ? "ink" : "wait");
         if (show) {
           // where you played it, if that can be written on this staff; otherwise where it is usually written
-          const own = c.notes.map(q => step(q, true)), heard = done && c.notes.every(q => q.at != null) && Math.min(...own) >= -3 && rise(c, own) <= clear;
+          const own = c.notes.map(q => step(q, true)), heard = done && !c.rxMiss && c.notes.every(q => q.at != null) && Math.min(...own) >= -3 && rise(c, own) <= clear;
           b += rxWhole(x, y, g, heard ? own : c.notes.map(q => step(q, false)), c.notes.map(q => q.explicitAcc), tone);
         }
       }
     }
-    const words = cols.map((c, i) => `${c.rxName}${c.notes.every(q => q.solved) ? ", played" : i === activeColIdx ? ", now" : ""}`).join("; ");
+    const words = cols.map((c, i) => `${c.rxName}${c.notes.every(q => q.solved) ? c.rxMiss ? ", missed" : ", played" : i === activeColIdx ? ", now" : ""}`).join("; ");
     return muSvg(W, H, b, ` class="lead" role="img" aria-label="${rxEsc(words)}"`);
   }

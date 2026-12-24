@@ -46,11 +46,21 @@ A lesson keeps about a fifth of its time for lines of real music that haven’t 
 
 How much someone has practised accounts for nearly half of the difference between one sight reader and another (Meinz and Hambrick 2010), which is why a lesson spends time on it. A note missed at least twice in one lesson’s reading, and at least half the times it came, is asked alone the next day. The choosing is in `src/lines.js` and the tunes are in `src/songs-data.js`, where a line looks like `"G4e A4e|B4 D5 D5 E5"`.
 
-A whole line is listened to at once by `rxLineListener` in `src/app.js`, which runs beside the page in a worker. It finds the attacks, follows the score through them at whatever speed was kept, through stops and fresh starts, and then looks at the overtones of each note against those of the keys it could be mistaken for. A note whose overtones all belong to another note of the moment is marked gray. An octave out inside a chord is the slip it is least sure of.
+## How it listens
+
+Two listeners share the work. The quick one, in the page itself, waits for the note that is asked and turns it green the moment it is sure. The other is `rxLineListener` in `src/app.js`, which runs beside the page in a worker and goes over a whole recording at once: a line that was read, or a row while it is still being played.
+
+- **Finding the way.** It works out how far the piano stands from 440, which can be nearly a quarter tone, and finds the attacks. A line is followed through them at whatever speed was kept, through stops and fresh starts. A row has no speed to keep, so it is followed by its keys alone.
+- **Judging each key.** At every attack it looks at eight overtones of the key that was asked for, and of each key within an octave that could have been struck in its place: how strong they are, how much they rose, how far they stand out, and whether they belong to another key that is sounding. Two small networks weigh that up. One says how likely another key was struck instead, the other how likely this one was struck at all. Each is the average of four, and all of them are in `src/ear.json`.
+- **Too close to call.** Between right and wrong there is a narrow band that is marked gray and counts as neither. An octave out inside a chord is still the slip it is least sure of.
+
+The networks were trained on simulated practice whose truth is known: lines, rows, chords and scales from this page, played with slips, rolled chords, held keys and pedal on recordings of ten pianos, some of them out of tune, in made-up rooms, through made-up microphones, with noise. They were measured on pianos left out of the training, and the ones in the page were then trained on all of them. The numbers that decide a verdict are `SURE`, `enough` and `lost`.
+
+`src/follow.js` is what ties a row to the page. After every key the whole row is listened to again, so a wrong key that is played on from, one that is put right, or a note left out doesn’t throw off what comes after it. A missed note is red, the ones around it stay green, and the last look at the whole of it decides the marks.
 
 ## A lesson left partway
 
-After every answer and every line the state of the lesson is written to the browser under the record’s name with `_open` added, so a page the phone has dropped goes on where it was the same day.
+After every answer and every line the state of the lesson is written to the browser under the record’s name with `_open` added, so a page the phone has dropped goes on where it was the same day. One blue button starts the lesson or goes on with it, on Today and, until the day’s lesson is over, on every other page as well. A lesson that is still open at midnight can be finished within three hours of the last answer, and counts for the day it was begun. After twenty minutes away the page opens on Today.
 
 ## The order of the chords
 
@@ -84,7 +94,8 @@ Versions 8, 9 and 10 keep the same record; an older one passes over the chords i
 | [Jost](https://github.com/indestructible-type/Jost) | the type (SIL Open Font License) |
 | [Edwin](https://github.com/MuseScoreFonts/Edwin) | figures and chord names on the staff, cut down and renamed Reflex Score (SIL Open Font License) |
 | [Phosphor](https://phosphoricons.com) | the icons (MIT) |
-| [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm | the piano that Listen plays (CC BY 3.0) |
+| [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm | the piano that Listen plays (CC BY 3.0), and one of those the listener learned from |
+| [VCSL](https://github.com/sgossner/VCSL) (a Steinway B, a Yamaha and a Knight upright), [Upright Piano KW](https://github.com/freepats/upright-piano-KW), [old piano FB](https://github.com/freepats/old-piano-FB), [Splendid Grand Piano](https://github.com/sfzinstruments/SplendidGrandPiano), and the FluidR3, MusyngKite and FatBoy pianos of [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) | the other nine the listener learned from; none of their sound is in the page |
 | [OpenEWLD](https://github.com/00sapo/OpenEWLD) | the lead sheets that most of the popular songs and carols were cut from (MIT); every song was published in 1930 or before |
 | [music21](https://github.com/cuthbertLab/music21) | the lead sheet of Alexander’s Ragtime Band, from its collection (BSD) |
 | [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) | the memory model behind the stats (MIT) |

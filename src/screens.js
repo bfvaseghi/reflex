@@ -636,7 +636,7 @@
   function rxKeepGo() {
     const b = rxEl("keepGo"), on = rxView !== "today" && !rxPlaying && rxEl("pickBar").classList.contains("hidden"), l = on ? rxLessonNow() : null, show = !!l && !l.done;
     b.classList.toggle("hidden", !show); document.body.classList.toggle("has-keep", show);
-    if (show) b.lastElementChild.innerHTML = l.going ? `Continue<span>${l.left} min left</span>` : "Today’s lesson";
+    if (show) b.lastElementChild.innerHTML = l.going ? `Continue <span>${l.left} min left</span>` : "Today’s lesson";
   }
   function rxRenderToday() {
     const d = new Date(), now = Date.now(), today = rxMemToday(), m = rxM(), { going, done, left, part } = rxLessonNow();

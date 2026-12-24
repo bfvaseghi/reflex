@@ -353,7 +353,7 @@ button.sq.is-pick,button.tag.is-pick{box-shadow:none;outline:3px solid var(--blu
 .keep{position:fixed;z-index:8;left:50%;bottom:calc(var(--bot) + 16px);transform:translateX(-50%);display:flex;align-items:center;gap:11px;height:56px;padding:0 26px 0 20px;border-radius:28px;background:var(--blue-b);color:var(--on);font-size:18.5px;white-space:nowrap;box-shadow:0 10px 24px var(--glow)}
 .keep svg{width:20px;height:20px}
 .keep b{font-weight:650;letter-spacing:-.01em}
-.keep b span{font-weight:450;margin-left:9px;opacity:.86}
+.keep b span{font-weight:450;margin-left:5px;opacity:.86}
 .keep:active{transform:translateX(-50%) scale(.98)}
 .has-keep .page{padding-bottom:calc(var(--bot) + 96px)}
 .pickbar{position:fixed;z-index:9;left:0;right:0;bottom:0;background:var(--p1);border-radius:28px 28px 0 0;box-shadow:0 -8px 30px var(--shade);padding-bottom:var(--bot)}

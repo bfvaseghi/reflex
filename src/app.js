@@ -2280,7 +2280,7 @@
           if (last && !on.length && last.n > 1 && (last.st === "part" || last.st === "wrong") && (last.bad.includes(k.q) || (last.st === "part" && last.want.some(m => !last.keys.includes(m) && Math.abs(m - k.q) <= 12)))) { if (last.st === "part") { last.st = "wrong"; last.bad = [k.q]; last.keys = last.keys.concat(k.q).sort((p, z) => p - z); } continue; }
           if (!tried) tried = { k: k.q, z: k.y, keys: on.concat(k.q).sort((p, z) => p - z), t: h2.t };
         }
-        out[i] = { told: told.map(d => [d.m, +d.y.toFixed(1), +d.z.toFixed(1), d.k]), st, t, till: hits[c.b].t, keys: played, want: keys, bad: bad.filter(b => b != null), more: more ? more.k : null, low, tried, extra, n: c.b - c.a + 1 };
+        out[i] = { told: told.map(d => [d.m, +d.y.toFixed(1), +d.z.toFixed(1), d.k]), st, t, till: hits[c.b].t, keys: played, want: keys, bad: bad.filter(b => b != null), clear: Math.min(...told.map((d, y) => bad[y] != null && d.yk != null ? d.yk : 99)), more: more ? more.k : null, low, tried, extra, n: c.b - c.a + 1 };
       });
       // the last thing heard, if it was neither the note nor any key it could name, is a noise
       // and so, until you have gone on from it, is the last key over again: a string swelling, or the same key struck twice
@@ -5456,7 +5456,7 @@
     }
     return cols;
   }
-  function rxMemWrong(midi, said) { const c = rxMem.s && rxMem.s.cur; if (!c) return; if (c.kind === "row" && c.slip == null) c.slip = midi; if (c.wrong.length < 6) { c.wrong.push(midi); if (said && !c.said) c.said = said; } }
+  function rxMemWrong(midi, said) { const c = rxMem.s && rxMem.s.cur; if (!c) return; if (rxRow) rxRow.saidAt = performance.now(); if (c.kind === "row" && c.slip == null) c.slip = midi; if (c.wrong.length < 6) { c.wrong.push(midi); if (said && !c.said) c.said = said; } }
 
   /* ---------- every cold test goes on the item's own record ----------
      The day, whether it was right, how long it took, and how many days it had had to last. The Progress page is worked out
@@ -5485,10 +5485,12 @@
     const st = rxM().items[id];
     if (st && rxFacet(id) !== "rh" && rxFacet(id) !== "pair") st.rts = (st.rts || []).concat([Math.round(rt)]).slice(-5);
   }
+  // whatever goes wrong in keeping the books, the next question still comes
+  function rxMemClose() { try { return rxMemDone(); } catch (e) { console.error(e); return 900; } }
   function rxMemDone() {
     const s = rxMem.s; if (!s || !s.cur) return 0;
     if (s.ending || s.cur.done) return 0;
-    const c = s.cur, now = performance.now(), m = rxM(), today = rxMemToday();
+    const c = s.cur, now = c.at || performance.now(), m = rxM(), today = rxMemToday();
     c.done = true;
     rxMem.heard = Date.now();
     const rt = Math.max(0, now - Math.max(c.dealt || 0, c.t0 || 0)) + RX_RT_PAD;
@@ -8022,6 +8024,7 @@
       if (rxCol && rxCol.notes.length === 2 && Math.abs(rxCol.notes[0].midi - rxCol.notes[1].midi) % 12 === 0) return;
     }
     const now = performance.now();
+    if (rxSoloOn() && source !== "mic" && source !== "row") rxRow.tapped = true;
     markGuidedActivity();
 
     if (!micActive && source !== "mic") {
@@ -8206,6 +8209,7 @@
     rxQuiet();
   }
   function completeCurrentColumn(now, lastMidi, preferFlats) {
+    if (rxSoloOn() && !rxRow.done && rxSoloClose(() => completeCurrentColumn(now, lastMidi, preferFlats))) return;
     const elapsedMs = Math.max(130, now - promptStartTs);
     const secStr = (elapsedMs / 1000).toFixed(2);
     const col = currentCols[activeColIdx];
@@ -8298,10 +8302,10 @@
     if (isLastCol && rxRowOn() && !rxRow.done) { rxRowClose(); return; }
     if (rxMemOn && sub === "daily_guided" && isLastCol) {
       // the lesson: grade it now, leave the result on view for a moment, then ask the next one
-      const hold = rxMemDone();
+      const second = rxRow && rxRow.solo && rxRow.shut ? Math.min(400, performance.now() - rxRow.shut) : 0, hold = Math.max(380, rxMemClose() - second);
       updateHudAndStrips();
       renderVexFlowScore();
-      rxRing();
+      if (!(rxRow && rxRow.rung)) rxRing();
       advancingTimer = setTimeout(() => { advancingTimer = null; rxMemNext(); }, hold);
       return;
     }
@@ -8402,7 +8406,7 @@
       const minsSplit = getGuidedStageMinsSplit(rxLessonMins());
       const targetSecs = minsSplit.map(m => m * 60);
 
-      if (rxMemOn) { rxMemDone(); return; }
+      if (rxMemOn) { rxMemClose(); return; }
       if (guidedStage === 5) { rxRhythmBarDone(); return; }
       if (guidedStage === 6) { rxEarDone(); return; }
 

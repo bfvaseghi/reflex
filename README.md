@@ -58,6 +58,8 @@ The networks were trained on simulated practice whose truth is known: lines, row
 
 `src/follow.js` is what ties a row to the page. After every key the whole row is listened to again, so a wrong key that is played on from, one that is put right, or a note left out doesn’t throw off what comes after it. A missed note is red, the ones around it stay green, and the last look at the whole of it decides the marks.
 
+A note or chord asked on its own gets the same second look. It turns green as soon as the quick listener is sure, and a quarter of a second later the other one has heard whether every key was right, before the answer counts. The time an answer took is measured to the moment it was played.
+
 ## A lesson left partway
 
 After every answer and every line the state of the lesson is written to the browser under the record’s name with `_open` added, so a page the phone has dropped goes on where it was the same day. One blue button starts the lesson or goes on with it, on Today and, until the day’s lesson is over, on every other page as well. A lesson that is still open at midnight can be finished within three hours of the last answer, and counts for the day it was begun. After twenty minutes away the page opens on Today.

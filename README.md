@@ -1,9 +1,9 @@
 # Reflex
 
-A piano trainer that listens through the microphone. It teaches the fundamentals until they are known by heart: the notes of the staff, chords, scales in both hands, sharps and flats, intervals, key signatures and rhythm. A short lesson each day brings back what is due, adds a little that is new, and gives the rest of its time to notes and chords in a row, the way music has them.
+A piano trainer that listens through the microphone. It teaches the fundamentals until they are known by heart: the notes of the staff, chords, scales in both hands, sharps and flats, intervals, key signatures and rhythm. A short lesson each day brings back what is due, adds a little that is new, puts notes and chords in rows the way music has them, and ends with a few lines of real music to read.
 
 - **Today** is the lesson. It decides what to practise.
-- **Memorize** is for choosing: pick a topic, learn the next few things in it, be tested on what you have, play notes or chords in a row, or tap exactly the ones you want. It all goes on the same record as the lesson.
+- **Memorize** is for choosing: pick a topic, learn the next few things in it, be tested on what you have, play notes or chords in a row, or tap exactly the ones you want. “Read something new” gives one line of music after another. It all goes on the same record as the lesson.
 - **Stats** answers six questions: how much is memorized, how much stays, how fast you are, what you mix up, what is coming, and how long you have played. Each has one picture and the study behind it.
 
 Live at https://bfvaseghi.github.io/reflex/
@@ -15,7 +15,7 @@ Live at https://bfvaseghi.github.io/reflex/
 | `index.html`, `sw.js`, `manifest.webmanifest`, fonts, icons, libraries, `piano.bin` | the live page, version 9 since the evening of December 23, 2026 |
 | `new/` | where a version is tried before it goes live, version 10 since that same night; when nothing is on trial it leads to the live page |
 | `src/`, `build.py` | version 10’s parts, which the trial is built from (version 9’s are at commit 8dbe3f6) |
-| `licenses/` | the licenses of the type, the icons and the piano |
+| `licenses/` | the licenses of the type, the icons, the piano and the lead sheets |
 
 ## How it looks
 
@@ -25,7 +25,7 @@ Everything is drawn as music. Today’s lesson is a line of what is due and what
 
 An item is memorized once it has been right and fast on three later days: the next day, a week after that, and after four weeks. The 24 notes on the two staves also have to come in about a second, a typical sight-reader's 0.7 s and an estimated 0.3 to reach the key. After that each item is asked every eight weeks. A miss or a slow answer sends it back to learning. New tracks open once the items they need have held a week.
 
-You can test yourself whenever you like, so the last gap is measured from the last time the item was asked: asking for it early starts its four weeks again. "Test me" therefore goes round the ones that are waiting, and a track's exam opens once everything in it is memorized. Meeting a note in a piece or in the reading run doesn't count as being asked.
+You can test yourself whenever you like, so the last gap is measured from the last time the item was asked: asking for it early starts its four weeks again. "Test me" therefore goes round the ones that are waiting, and a track's exam opens once everything in it is memorized. Meeting a note in a piece or in a line you read doesn't count as being asked.
 
 The spacing follows Rawson and Dunlosky (2011), Bahrick and Phelps (1987) and Bahrick and others (1993), and the speed Waters, Townsend and Underwood (1998). The Piano page of the Anki dashboard uses the same rule, so change both together. The numbers are `RX_NEXT_DUE_H`, `RX_REST_D`, `RX_GAP_H` and `RX_SIGHT` in `src/app.js`.
 
@@ -39,6 +39,18 @@ If you can play C, G and A major you can work out the other nine, because every 
 ## In a row
 
 Known notes come back in short rows that move the way tunes do, and known chords in the orders songs and piano pieces put them in, set as a lead sheet: C G Am F, then Dm G7 C. A row never holds anything new, and being met in one doesn’t count as being asked. A slip brings the one that was missed back on its own, and again tomorrow if it had been passed. The rows, how common each is, and the keys are in `src/rows.js`.
+
+## Reading at the end of a lesson
+
+A lesson keeps about a fifth of its time for lines of real music that haven’t been seen before: 113 tunes, four bars at a time, from folk songs and carols to Berlin and Gershwin, the 65 piano pieces, and the chords of songs with the bottom note in the left hand. A line uses only the notes, keys and rhythms that have been met. It is moved to any key and octave where that holds, and written with sharps and flats when its key hasn’t been met. Right hand, left hand and both take turns, each with a level of its own that rises when a line goes well and falls when it doesn’t. A line doesn’t come back for months, carols come around Christmas, and the name of a tune comes after it has been played, so that it is read and not remembered.
+
+How much someone has practised accounts for nearly half of the difference between one sight reader and another (Meinz and Hambrick 2010), which is why a lesson spends time on it. A note missed at least twice in one lesson’s reading, and at least half the times it came, is asked alone the next day. The choosing is in `src/lines.js` and the tunes are in `src/songs-data.js`, where a line looks like `"G4e A4e|B4 D5 D5 E5"`.
+
+A whole line is listened to at once by `rxLineListener` in `src/app.js`, which runs beside the page in a worker. It finds the attacks, follows the score through them at whatever speed was kept, through stops and fresh starts, and then looks at the overtones of each note against those of the keys it could be mistaken for. A note whose overtones all belong to another note of the moment is marked gray. An octave out inside a chord is the slip it is least sure of.
+
+## A lesson left partway
+
+After every answer and every line the state of the lesson is written to the browser under the record’s name with `_open` added, so a page the phone has dropped goes on where it was the same day.
 
 ## The order of the chords
 
@@ -73,5 +85,7 @@ Versions 8, 9 and 10 keep the same record; an older one passes over the chords i
 | [Edwin](https://github.com/MuseScoreFonts/Edwin) | figures and chord names on the staff, cut down and renamed Reflex Score (SIL Open Font License) |
 | [Phosphor](https://phosphoricons.com) | the icons (MIT) |
 | [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm | the piano that Listen plays (CC BY 3.0) |
+| [OpenEWLD](https://github.com/00sapo/OpenEWLD) | the lead sheets that most of the popular songs and carols were cut from (MIT); every song was published in 1930 or before |
+| [music21](https://github.com/cuthbertLab/music21) | the lead sheet of Alexander’s Ragtime Band, from its collection (BSD) |
 | [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) | the memory model behind the stats (MIT) |
 | [Pitchy](https://github.com/ianprime0509/pitchy), [Tonal](https://github.com/tonaljs/tonal), [@tonejs/midi](https://github.com/Tonejs/Midi) | pitch from the microphone, note names, MIDI files |

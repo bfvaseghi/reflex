@@ -107,7 +107,8 @@
   function rxRowMax(b) { return Math.round(rxRowRoom(b) * Math.max(1, Math.min(2, rxLessonMins() / 10))); }
   function rxRowRoom(b) {
     const ids = Object.keys(rxM().items), n = (re) => ids.filter(id => re.test(id)).length;
-    if (b === "read") { const k = n(/^note:/); return k < 4 ? 0 : Math.min(22, 2 + Math.round(k * 0.55)); }
+    // once a lesson ends with lines of real music, those are its notes in a row, and half as many made-up ones are enough
+    if (b === "read") { const k = n(/^note:/); return k < 4 ? 0 : (rxReadReady() ? 0.5 : 1) * Math.min(22, 2 + Math.round(k * 0.55)); }
     if (b === "play") return n(/^chy:/) < 3 ? 0 : Math.min(20, 2 + Math.round(n(/^ch[ys]:/) * 0.45));
     return 0;
   }

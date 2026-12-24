@@ -293,7 +293,10 @@ kbd{font:600 14px var(--font);background:var(--seg);border-radius:7px;padding:2p
 .rx-take-report{border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:16px 0}
 .rx-take-report .rx-take-head{font-size:19px} .rx-take-report .rx-take-head b{font-size:32px;font-weight:650}
 .rx-take-report ul{margin:8px 0 0;padding-left:20px} .rx-take-report p{margin-top:6px}
-.rx-take-key{color:var(--mute);font-size:15px}
+.rx-take-key{color:var(--mute);font-size:15px} .rx-k{display:inline-block;white-space:nowrap;margin-right:7px}
+/* the next line comes by itself: the button fills while it waits */
+.btn-main.is-next{position:relative;overflow:hidden}
+.btn-main.is-next::after{content:"";position:absolute;inset:0;background:var(--on);opacity:.22;transform-origin:left;transform:scaleX(calc(1 - var(--left,1)));transition:transform .1s linear;pointer-events:none}
 
 /* ---- stats: a page to a question, with one picture ---- */
 .st-tabs{display:grid;grid-template-columns:repeat(6,1fr);padding:6px max(6px,calc(var(--gut) - 12px)) 0;border-bottom:1px solid var(--line)}
@@ -443,6 +446,8 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   .panel-say{padding:0;text-align:center} .panel-tools{padding:0;flex-wrap:wrap;justify-content:center} .btn-tool{padding:0 14px 0 11px;font-size:16px;min-height:44px} .btn-mic{font-size:16px;min-height:46px;padding:0 18px}
   .ask b{font-size:104px} .ask span{margin-top:8px;font-size:19px}
   .result-in{padding-top:20px} .result h2{font-size:34px}
+  .take-in{gap:4px;padding:calc(var(--top) + 6px) var(--gut) calc(var(--bot) + 8px)} .take .sheet-head{margin-bottom:0}
+  .take.is-line .sheet-head h2{display:inline;font-size:21px} .take.is-line .sheet-head p{display:inline;margin-left:10px} .take.is-line .rx-take-report{padding:0;border:0} .take.is-line .rx-take-report p{display:inline;margin:0 8px 0 0} .take.is-line .rx-take-head{font-size:16px} .take.is-line .rx-take-head b{font-size:20px} .take.is-line .rx-take-key{font-size:14px}
 }
 /* today's key goes down as the lesson ends */
 .week .just .kf path{animation:keyin .5s .5s both} .week .just .kf text{animation:keysay .3s .8s both}

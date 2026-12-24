@@ -16,6 +16,8 @@ parts live in src/ and this joins them:
     src/stats.js         what the record says: how much is remembered, for how long, how fast
     src/memorize.js      a page for each topic: learn the next few, be tested, or pick
     src/rows.js          notes and chords in a row: which rows, how they count, and the lead sheet
+    src/lines.js         reading at the end of a lesson: tunes, piano pieces and the chords of songs
+    src/songs-data.js    the tunes, all out of copyright
     src/pieces-data.js   the public-domain pieces
     src/sw.js            the offline worker
     src/fonts/           Jost, and the figures and chord names cut from Edwin
@@ -45,7 +47,7 @@ def put(text, mark, body):
 
 app = read("app.js")
 app = put(app, "/*@@PIECES@@*/", read("pieces-data.js").rstrip("\n").lstrip())
-app = put(app, "/*@@SCREENS@@*/", read("draw.js").rstrip("\n") + "\n" + read("screens.js").rstrip("\n") + "\n" + read("stats.js").rstrip("\n") + "\n" + read("memorize.js").rstrip("\n") + "\n" + read("rows.js").rstrip("\n"))
+app = put(app, "/*@@SCREENS@@*/", read("draw.js").rstrip("\n") + "\n" + read("screens.js").rstrip("\n") + "\n" + read("stats.js").rstrip("\n") + "\n" + read("memorize.js").rstrip("\n") + "\n" + read("rows.js").rstrip("\n") + "\n" + read("songs-data.js").rstrip("\n") + "\n" + read("lines.js").rstrip("\n"))
 stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
 app = re.sub(r'const mine = "[^"]*";', f'const mine = "{stamp}";', app)
 version = re.search(r'const APP_BUILD_VERSION = "([^"]+)"', app).group(1)

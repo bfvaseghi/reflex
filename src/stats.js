@@ -91,7 +91,7 @@
       return !(all(since.slice(-3), 3) || all(two, 2) && two[1].g >= 5);
     }).sort((a, b) => b.n - a.n || (a.d < b.d ? 1 : -1));
     const soon = ids.map(id => rxSoonest(m.items[id])).filter(Boolean).sort((a, b) => a - b), dayOf = (ts) => formatLocalISODate(new Date(ts));
-    return { all, learned: ids.length, mem: ids.filter(id => rxStage(id) === 4).length, wait: ids.filter(rxWaiting).length, first: soon.length ? dayOf(soon[0]) : "", last: soon.length ? dayOf(soon[soon.length - 1]) : "", right, lean, weeks, keep, note: speed(["note"]), chord: speed(["chy", "chs"]), past, ahead, pace, left, done, wk, mix, tests: log.length };
+    return { all, learned: ids.length, mem: ids.filter(id => rxStage(id) === 4).length, wait: ids.filter(rxWaiting).length, first: soon.length ? dayOf(soon[0]) : "", last: soon.length ? dayOf(soon[soon.length - 1]) : "", right, lean, weeks, keep, note: speed(["note"]), chord: speed(["chy", "chs"]), read: rxReadStat(), past, ahead, pace, left, done, wk, mix, tests: log.length };
   }
 
   /* ---------- the Stats page ----------
@@ -216,7 +216,7 @@
         const weeks = Object.keys(by).sort().slice(-8).map(d => ({ d, s: rxMedian(by[d]) }));
         if (s.note == null || !weeks.length) return sg("spd", "Your speed shows after a few lessons", rxNotesPic(W, 30, [0, 1, 2, 3].map(() => ({ none: true, v: 0, foot: "" })), {}), cap("It’s the time from seeing a note to playing it."));
         return sg("spd", `You play a note in ${s.note.toFixed(1)} seconds`, rxSpeedPic(W, weeks, k), figs([fig("blue-b", `${s.note.toFixed(1)} s`, "a note"), fig("blue-b", s.chord != null ? `${s.chord.toFixed(1)} s` : "–", "a chord"), fig("ok-b", `${RX_PRO_SEC} s`, "trained musicians")])
-          + study(`A note is a week of lessons, and lower is faster. The dotted line is musicians with 12 years of training, who saw the note and ${rxStudy("names")}.`));
+          + study(`A note is a week of lessons, and lower is faster. The dotted line is musicians with 12 years of training, who saw the note and ${rxStudy("names")}.`, ...(s.read ? [`In music you hadn’t seen before, you’ve lately had ${s.read.pct}% of the notes right.`] : [])));
       },
       mix: () => {
         if (!s.mix.length) return sg("mix", "No mix-ups right now", muSvg(W, 150, muLines(100, 15, 0, W, "staff", 1.4) + rxG("gClef", 20, 85, 1.5, muV("clef"))), cap("When you play one thing for another, the pair shows here, and it leaves once you’ve had it right three times running."));

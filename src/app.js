@@ -1779,7 +1779,7 @@
   // once this version is the live one, whatever was practised in the trial copy joins it, and the copy's record goes
   if (!RX_TRIAL) try {
     ["reflex_trial_v1", "reflex_trial_v9", RX_TRIAL_KEY].forEach(key => {
-      const t = JSON.parse(localStorage.getItem(key) || "null");
+      const t = JSON.parse(localStorage.getItem(key) || "null"); localStorage.removeItem(key + "_open");
       if (t && !t.sample) { rxMergeInto(state, t); saveState(); loadState(); }
       if (t) localStorage.removeItem(key);
     });
@@ -1940,15 +1940,15 @@
 
   /* =====================================================================
      LISTENING TO A PLAY-THROUGH
-     Reflex records you playing a few bars straight through at your own speed, then checks the recording
-     against the score. Because it knows which notes should sound and in what order, it looks for each
-     expected note directly (its fundamental and overtones starting at once) instead of trying to transcribe
-     the music blind. Steps: a spectrogram; for every expected pitch, how strongly that pitch starts in each
-     10 ms frame; your tempo; the best match of each score moment to a moment in the recording (allowing
-     slow-downs, hesitations and missed notes); then the report: right, wrong and missed notes, where the
-     timing slipped against your own tempo, pauses, steadiness, and whether the hands came in together.
+     Reflex records you playing a few bars straight through at your own speed, then checks the recording against the score. It
+     knows which notes should sound and in what order, so it never has to transcribe the music blind. First it finds every attack
+     and takes the sound just after each one apart into its peaks, keeping apart the ones that were not there just before. A key is
+     as likely to have been struck as the share of its overtones that have a new peak within about a third of a half step, which
+     tells it from the keys beside it. Then it follows the score through the attacks, trying every tempo, allowing for slow-downs,
+     stops, notes left out and starting again, and keeps the reading that fits best. Then the report: right, wrong and missed notes,
+     where the timing slipped against your own tempo, stops, steadiness, and whether the hands came in together.
      ===================================================================== */
-  const RXL = (function () {
+  function rxLineListener() {
     function fft(re, im) {
       const n = re.length;
       for (let i = 1, j = 0; i < n; i++) {
@@ -1975,66 +1975,7 @@
       for (let i = 1; i < y.length; i++) y[i] = 0.25 * x[2 * i - 1] + 0.5 * x[2 * i] + 0.25 * x[2 * i + 1];
       return y;
     }
-    function spectrogram(x, sr, N, hop) {
-      const win = new Float32Array(N);
-      for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N);
-      const frames = [];
-      const re = new Float32Array(N), im = new Float32Array(N);
-      for (let s = 0; s + N <= x.length; s += hop) {
-        for (let i = 0; i < N; i++) { re[i] = x[s + i] * win[i]; im[i] = 0; }
-        fft(re, im);
-        const mag = new Float32Array(N / 2);
-        for (let k = 0; k < N / 2; k++) mag[k] = Math.sqrt(re[k] * re[k] + im[k] * im[k]);
-        frames.push(mag);
-      }
-      return frames;
-    }
-    function pct(arr, q) {
-      const a = Array.from(arr).filter(v => v > 0).sort((p, r) => p - r);
-      if (!a.length) return 0;
-      return a[Math.min(a.length - 1, Math.floor(q * a.length))];
-    }
-    // how strongly pitch m sounds in each frame: its harmonics summed, then on a log scale
-    function salience(frames, sr, N, m, floor) {
-      const f0 = 440 * Math.pow(2, (m - 69) / 12), binHz = sr / N;
-      const parts = [];
-      for (let k = 1; k <= 10; k++) {
-        const f = k * f0;
-        if (f > sr / 2 - 300) break;
-        parts.push({ b: f / binHz, w: 1 / Math.pow(k, 0.55), half: 1 + Math.floor(0.008 * f / binHz) });
-      }
-      const out = new Float32Array(frames.length);
-      for (let t = 0; t < frames.length; t++) {
-        const mag = frames[t];
-        let s = 0;
-        for (const p of parts) {
-          const c = Math.round(p.b);
-          let best = 0;
-          for (let d = -p.half; d <= p.half; d++) { const v = mag[c + d] || 0; if (v > best) best = v; }
-          s += p.w * best;
-        }
-        out[t] = Math.log(1 + s / floor);
-      }
-      return out;
-    }
-    // how much it rose: the rise over the last three frames, never below zero
-    // how much it rose: now against about 60-90 ms earlier, never below zero (the long window smears an attack over several frames)
-    function onsets(L) {
-      const O = new Float32Array(L.length);
-      for (let t = 9; t < L.length; t++) O[t] = Math.max(0, L[t] - Math.max(L[t - 6], L[t - 7], L[t - 8], L[t - 9]));
-      return O;
-    }
-    // the same on the short window, which catches a key struck again while it still rings
-    function onsetsShort(L) {
-      const O = new Float32Array(L.length);
-      for (let t = 3; t < L.length; t++) O[t] = Math.max(0, L[t] - Math.max(L[t - 1], L[t - 2], L[t - 3]));
-      return O;
-    }
-    function maxFilter(a, r) {
-      const o = new Float32Array(a.length);
-      for (let i = 0; i < a.length; i++) { let m = 0; for (let d = -r; d <= r; d++) { const v = a[i + d] || 0; if (v > m) m = v; } o[i] = m; }
-      return o;
-    }
+    function pct(arr, q) { const a = Array.from(arr).filter(v => v > 0).sort((p, r) => p - r); return a.length ? a[Math.min(a.length - 1, Math.floor(q * a.length))] : 0; }
     function fitLine(pts) {          // least squares t = a + p * beat
       const n = pts.length; if (n < 2) return null;
       let sb = 0, st = 0, sbb = 0, sbt = 0;
@@ -2043,213 +1984,187 @@
       const p = (n * sbt - sb * st) / den; return { p, a: (st - p * sb) / n };
     }
 
-    function prepare(x, sr, events) {
-      while (sr > 30000) { x = down2(x); sr /= 2; }
-      // a short window for when things start, a long one (5 Hz bins) to tell neighbouring keys apart
-      const N = 2048, NL = 4096, hop = Math.max(1, Math.round(sr * 0.01)), dt = hop / sr;
-      const frames = spectrogram(x, sr, N, hop);
-      const pad = new Float32Array(x.length + (NL - N)); pad.set(x, (NL - N) / 2);
-      const framesL = spectrogram(pad, sr, NL, hop).slice(0, frames.length);
-      const T = frames.length;
-      if (T < 20) return { error: "The recording was too short." };
-      const tAt = f => (f * hop + N / 2) / sr;
-      // a noise floor from the quietest tenth of frames
-      const energy = frames.map(m => { let s = 0; for (let k = 4; k < m.length; k++) s += m[k]; return s / m.length; });
-      const floor = Math.max(1e-6, pct(energy, 0.1) * 4);
-      // broadband onsets (spectral flux on log magnitudes) for precise timing
-      const SF = new Float32Array(T);
-      for (let t = 1; t < T; t++) {
-        let s = 0; const a = frames[t], b = frames[t - 1];
-        for (let k = 2; k < a.length; k += 2) { const d = Math.log(1 + a[k] / floor) - Math.log(1 + b[k] / floor); if (d > 0) s += d; }
-        SF[t] = s;
-      }
-      const sfScale = pct(SF, 0.98) || 1;
-      for (let t = 0; t < T; t++) SF[t] = Math.min(1.5, SF[t] / sfScale);
-      // every pitch the passage needs, plus its neighbours for telling a wrong note from a missed one
-      const expected = new Set(); events.forEach(e => e.notes.forEach(n => expected.add(n.midi)));
-      const need = new Set();
-      events.forEach(e => e.notes.forEach(n => { need.add(n.midi); need.add(n.midi - 1); need.add(n.midi + 1); need.add(n.midi - 2); need.add(n.midi + 2); }));
-      const raw = {}, L = {};
-      const floorL = floor * NL / N;
-      need.forEach(m => { L[m] = salience(framesL, sr, NL, m, floorL); raw[m] = onsets(L[m]); });
-      const rawS = {};
-      expected.forEach(m => { rawS[m] = onsetsShort(salience(frames, sr, N, m, floor)); });
-      const scales = {}; expected.forEach(m => { scales[m] = pct(raw[m], 0.985); });
-      const G = pct(Object.values(scales), 0.5) || 1;
-      const O = {};
-      // expected pitches on their own scale (never below half the typical one); neighbours on the typical scale,
-      // so the small rise every key gets from a nearby attack is not blown up into a note
-      need.forEach(m => { const s = G; const o = new Float32Array(T); for (let t = 0; t < T; t++) o[t] = Math.min(1.6, raw[m][t] / s); O[m] = o; });
-      // for the expected keys, presence is the larger of the long-window and short-window rises
-      const GS = pct(Object.values(Object.fromEntries([...expected].map(m => [m, pct(rawS[m], 0.985)]))), 0.5) || 1;
-      const P2 = {};
-      expected.forEach(m => { const o = new Float32Array(T); for (let t = 0; t < T; t++) o[t] = Math.max(O[m][t], Math.min(1.6, rawS[m][t] / GS)); P2[m] = o; });
-      const Om = {}; expected.forEach(m => { Om[m] = maxFilter(P2[m], 3); });
-      // how strongly each score moment starts in each frame
-      const C = events.map(e => {
-        const c = new Float32Array(T);
-        for (let t = 0; t < T; t++) {
-          let s = 0; e.notes.forEach(n => { s += Om[n.midi][t]; });
-          c[t] = s / e.notes.length + 0.25 * SF[t];
-        }
-        return c;
-      });
-      let start = 0; while (start < T && SF[start] < 0.25) start++;
-      if (start >= T - 5) return { error: "Reflex did not hear any playing." };
-      const frameAt = t => Math.round(t / dt - N / 2 / hop);
-      // a running count of clear attacks, so the matcher can tell a real pause (silence) from notes it skipped
-      const cum = new Int32Array(T + 1);
+    /* ---- the attacks ----
+       How much louder every band of the sound got in each hundredth of a second, on a log scale. A note's start stands out in it. */
+    function attacks(x, sr, want) {
+      const N = 2048, hop = Math.max(1, Math.round(sr * 0.01)), T = Math.floor((x.length - N) / hop) + 1; if (T < 20) return null;
+      const win = Float32Array.from({ length: N }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * i / N)), re = new Float32Array(N), im = new Float32Array(N), frames = [], energy = [];
       for (let t = 0; t < T; t++) {
-        const pk = SF[t] > 0.4 && SF[t] >= (SF[t - 1] || 0) && SF[t] >= (SF[t + 1] || 0) && SF[t] >= (SF[t - 2] || 0) && SF[t] >= (SF[t + 2] || 0);
-        cum[t + 1] = cum[t] + (pk ? 1 : 0);
+        const s = t * hop; for (let i = 0; i < N; i++) { re[i] = x[s + i] * win[i]; im[i] = 0; }
+        fft(re, im); const m = new Float32Array(N / 4); let sum = 0;
+        for (let k = 2; k < N / 2; k += 2) { const v = Math.sqrt(re[k] * re[k] + im[k] * im[k]); m[k >> 1] = v; sum += v; }
+        frames.push(m); energy.push(sum / (N / 4));
       }
-      return { T, dt, tAt, frameAt, SF, O, P2, C, L, start, cum };
+      const floor = Math.max(1e-6, pct(energy, 0.1) * 4), F = new Float32Array(T); let last = null;
+      for (let t = 0; t < T; t++) { const l = new Float32Array(N / 4); for (let k = 1; k < l.length; k++) l[k] = Math.log(1 + frames[t][k] / floor); if (last) { let s = 0; for (let k = 1; k < l.length; k++) { const d = l[k] - last[k]; if (d > 0) s += d; } F[t] = s; } last = l; }
+      // even a still room rises a little in some band at every moment, so what is usual around a moment is taken off it
+      { const raw = Float32Array.from(F), W = 45, l = Array.from(raw.subarray(0, Math.min(T, W))).sort((p, q) => p - q), at = (v) => { let a = 0, b = l.length; while (a < b) { const m = (a + b) >> 1; if (l[m] < v) a = m + 1; else b = m; } return a; };
+        for (let t = 0; t < T; t++) { if (t + W < T) l.splice(at(raw[t + W]), 0, raw[t + W]); if (t - W - 1 >= 0) l.splice(at(raw[t - W - 1]), 1); F[t] = Math.max(0, raw[t] - 1.2 * l[l.length >> 1]); } }
+      // how loud a note's start is here: the middle one of as many of the strongest rises as there are notes to hear, so that a slow line of few
+      // notes is measured like a busy one and the room's own noise never passes for playing
+      const top = []; for (let t = 1; t < T - 1; t++) if (F[t] > 0 && F[t] >= F[t - 1] && F[t] >= F[t + 1]) top.push([F[t], t]);
+      top.sort((p, q) => q[0] - p[0]); const far = []; for (const [v, t] of top) { if (far.length >= want) break; if (!far.some(q => Math.abs(q[1] - t) < 6)) far.push([v, t]); }
+      if (!far.length) return null;
+      const scale = 0.9 * far[Math.min(far.length - 1, Math.floor((want - 1) / 2))][0], hits = [];
+      for (let t = 1; t < T - 1; t++) {
+        const v = F[t] / scale; if (v < 0.2 || F[t] < F[t - 1] || F[t] < F[t + 1] || F[t] < (F[t - 2] || 0) || F[t] < (F[t + 2] || 0)) continue;
+        const h = hits[hits.length - 1], at = (t * hop + N / 2) / sr;
+        if (h && t - h.f < 5) { if (v > h.s) { h.f = t; h.s = v; h.t = at; } } else hits.push({ f: t, t: at, s: Math.min(1.5, v) });
+      }
+      return { hits, end: x.length / sr };
     }
-    // the best match of each score moment to a moment in the recording, for a given beat length P
-    function align(A, events, P, t0) {
-      const { T, dt, tAt, C } = A;
-      const cands = events.map((e, i) => {
-        const lo = Math.max(0, A.frameAt(t0 + e.beat * P * 0.55 - 0.4));
-        const hi = Math.min(T - 1, A.frameAt(t0 + e.beat * P * 1.9 + 1.2));
-        const pk = [];
-        for (let f = lo; f <= hi; f++) {
-          const v = C[i][f]; if (v < 0.14) continue;
-          let isPk = true; for (let d = -3; d <= 3; d++) if (d && (C[i][f + d] || 0) > v) { isPk = false; break; }
-          if (isPk) pk.push({ f, t: tAt(f), v: Math.min(1.3, v) });
-        }
-        pk.sort((a, b) => b.v - a.v);
-        return pk.slice(0, 9);
-      });
-      const MISS = -0.3;
-      const dp = events.map(() => []);
-      events.forEach((e, i) => {
-        const states = cands[i].map(c => ({ real: true, t: c.t, f: c.f, v: c.v, score: -Infinity, prev: -1 }));
-        states.push({ real: false, t: 0, v: 0, score: -Infinity, prev: -1 });
-        states.forEach(st => {
-          if (i === 0) {
-            if (st.real) st.score = st.v - 0.6 * Math.abs(st.t - t0) / P; else { st.score = MISS; st.t = t0; }
-            return;
-          }
-          const db = Math.max(1e-3, e.beat - events[i - 1].beat);
-          dp[i - 1].forEach((ps, k) => {
-            if (ps.score === -Infinity) return;
-            let sc, t = st.t;
-            if (st.real) {
-              const ioi = st.t - ps.t; if (ioi <= 0.025) return;
-              // attacks heard in the gap that no score note accounts for
-              const fa = Math.min(T, Math.max(0, A.frameAt(ps.t + 0.09))), fb = Math.min(T, Math.max(0, A.frameAt(st.t - 0.09)));
-              const skipped = fb > fa ? A.cum[fb] - A.cum[fa] : 0;
-              sc = ps.score + st.v - 1.1 * Math.abs(Math.log(ioi / (db * P))) - 0.45 * skipped;
-            } else { t = ps.t + db * P; sc = ps.score + MISS; }
-            if (sc > st.score) { st.score = sc; st.prev = k; if (!st.real) st.t = t; }
-          });
-        });
-        dp[i] = states;
-      });
-      let k = -1, bs = -Infinity; dp[events.length - 1].forEach((st, j) => { if (st.score > bs) { bs = st.score; k = j; } });
-      const path = new Array(events.length);
-      for (let i = events.length - 1; i >= 0; i--) { path[i] = dp[i][k]; k = dp[i][k].prev; if (k < 0 && i > 0) k = dp[i - 1].length - 1; }
-      return path;
+
+    /* ---- which keys were struck ---- */
+    const KN = 8192, kRe = new Float32Array(KN), kIm = new Float32Array(KN), kWin = {};
+    function level(x, from, len) {
+      const w = kWin[len] || (kWin[len] = Float32Array.from({ length: len }, (_, i) => 0.5 - 0.5 * Math.cos(2 * Math.PI * (i + 0.5) / len)));
+      kRe.fill(0); kIm.fill(0); for (let i = 0; i < len; i++) kRe[i] = (x[from + i] || 0) * w[i];
+      fft(kRe, kIm); const m = new Float32Array(KN / 2), k = 2 / len; for (let i = 0; i < KN / 2; i++) m[i] = 20 * Math.log10(k * Math.sqrt(kRe[i] * kRe[i] + kIm[i] * kIm[i]) + 1e-9);
+      return m;
     }
-    // notes whose overtones line up (octaves, twelfths...) light each other up, so neither can be judged alone
-    const HARM = new Set([12, 19, 24, 28, 31, 34, 36]);
-    function related(a, b) { return HARM.has(Math.abs(a - b)); }
-    // keys whose overtones overlap at all (also fourths and fifths), so one can light up the other's neighbour
-    const SHARE = new Set([5, 7, 12, 17, 19, 24, 28, 31, 34, 36]);
-    function shares(a, b) { return SHARE.has(Math.abs(a - b)); }
+    // the peaks of the sound from t on, for as long as there is room before the next note, against the sound just before t
+    function peaksAt(x, sr, t, room) {
+      const len = Math.round(sr * Math.max(0.1, Math.min(0.34, room))), a = level(x, Math.max(0, Math.round((t + 0.02) * sr)), len), b = level(x, Math.max(0, Math.round((t - 0.015) * sr) - len), len), hz = sr / KN, out = []; let top = -200;
+      const lo = Math.round(60 / hz), hi = Math.min(KN / 2 - 3, Math.round(5200 / hz)); for (let i = lo; i < hi; i++) if (a[i] > top) top = a[i];
+      const mid = Array.from(a.subarray(lo, hi)).sort((p, q) => p - q)[(hi - lo) >> 1], least = Math.max(top - 48, mid + 9);
+      for (let i = lo; i < hi; i++) if (a[i] >= least && a[i] > a[i - 1] && a[i] >= a[i + 1]) {
+        const d = 0.5 * (a[i - 1] - a[i + 1]) / (a[i - 1] - 2 * a[i] + a[i + 1] || 1e-9);
+        out.push({ f: (i + d) * hz, e: Math.min(1, (a[i] - least + 4) / Math.max(12, top - least)), rise: a[i] - Math.max(b[i - 1], b[i], b[i + 1]) });
+      }
+      return out;
+    }
+    const stiff = (m) => 0.00022 * Math.pow(2, Math.max(0, m - 52) / 11);   // piano strings are stiff, so their overtones run a little sharp
+    const tone = (m, h, tune) => h * 440 * Math.pow(2, (m - 69 + tune / 100) / 12) * Math.sqrt(1 + stiff(m) * h * h);
+    /* The overtones of a key and how much of each is there. High keys have few that carry, so theirs count for less and less. A peak that rose only a
+       little can be an old note swelling: that will do for the key that was asked for, and not for one that wasn't (strict). rung: the key was
+       sounding already, so what is left of it counts for something. up to 16 overtones when they are only there to be set aside. */
+    function parts(peaks, m, tune, rung, strict, up) {
+      const out = [], fall = 0.5 + 0.9 * Math.max(0, Math.min(1, (m - 56) / 28));
+      for (let h = 1; h <= (up || 8); h++) {
+        const f = tone(m, h, tune); if (f > 4800) break; if (f < 70) continue;
+        let got = 0; const tol = Math.max(f * 0.019, 2.4);
+        if (!up) for (const p of peaks) { const d = Math.abs(p.f - f); if (d < tol) got = Math.max(got, p.e * (1 - 0.35 * d / tol) * (strict ? p.rise > 8 ? 1 : p.rise > 3 ? 0.15 + 0.17 * (p.rise - 3) : 0.05 : p.rise > 3 ? 1 : p.rise > 0 ? 0.55 : rung ? 0.45 : 0.12)); }
+        out.push({ f, w: (f < 150 ? 0.45 : 1) / Math.pow(h, fall), got });
+      }
+      return out;
+    }
+    // how much of a key is there, leaving out the overtones it has in common with others: [share, how much that rests on]
+    const share = (l, skip) => { let a = 0, w = 0; l.forEach(p => { if (skip && skip.some(q => Math.abs(q.f - p.f) < Math.max(p.f * 0.02, 3))) return; a += p.got * p.w; w += p.w; }); return [w > 0 ? a / w : 0, w]; };
+    /* The key asked for against each it could be mistaken for, on the overtones the two don't share. An octave below has all of its overtones and
+       more, an octave above has only some of them, so each of those is judged by what sets it apart. near: keys known to sound just after.
+       ring: keys struck in the last few seconds. Their overtones swell and fade as they die away, which can look like an octave below. */
+    function tell(peaks, m, others, tune, was, far, near, ring) {
+      const all16 = (q) => parts(peaks, q, tune, false, false, 16), rest = others.flatMap(all16), mine = rest.concat(all16(m)), own = parts(peaks, m, tune, was.has(m)), [v, vw] = share(own, rest), full = own.reduce((a, p) => a + p.w, 0), low = mine.concat(ring.filter(q => q !== m).flatMap(all16)); let best = null;
+      for (let k = m - 12; k <= m + 12; k++) {
+        if (k === m || (Math.abs(k - m) > far && Math.abs(k - m) < 12) || others.includes(k) || near.includes(k) || (k === m - 12 && was.has(k)) || k < 21 || k > 108) continue;
+        const its = parts(peaks, k, tune, false, true), [a, aw] = share(own, rest.concat(all16(k))), [b, bw] = share(its, mine), [all] = share(its, rest), [still, sw] = k === m - 12 ? share(its, low) : [0, 0];
+        const alone = !others.length, off = k - m;     // inside a chord, its neighbours cover much of what would give an octave away, so be surer there
+        const beats = off === -12 ? (alone ? b >= 0.36 && bw > 0.6 : b >= 0.6 && bw > 0.5) && (sw > 0.5 ? still >= 0.36 : b >= 0.7)   // still: without what may only be ringing on
+          : off === 12 ? a < Math.min(0.2, 0.3 * all) && all >= 0.42 && (alone || aw > 0.9)
+          : aw < 0.3 ? b >= 0.36 && bw > 0.6 : bw < 0.3 ? a < Math.min(0.2, 0.3 * all) && all >= 0.42 : b >= 0.3 && b > 1.45 * a + 0.06;
+        if (beats && (!best || all > best.all)) best = { k, all, b };
+      }
+      // hidden: most of it, or the two lowest overtones, which carry most of the sound, belong to other notes of the moment as well
+      return { v, best, hid: vw < 0.42 * full || (own.length > 2 && share(own.slice(0, 2), rest)[1] === 0) };
+    }
 
     /* events: [{beat, notes: [{midi, hand: "t"|"b"}], bar, beatInBar}] in score order. x: mono samples. */
-    function analyze(x, sr, events) {
+    function analyze(x, sr, events, count) {
       if (!events.length) return null;
-      const A = prepare(x, sr, events);
-      if (A.error) return A;
-      const { T, dt, tAt, SF, O, C, start } = A;
-      // did pitch m keep sounding after t, compared with just before? (a real note rings on; an attack transient does not)
-      const rings = (m, t) => {
-        const a0 = A.frameAt(t - 0.08), a1 = A.frameAt(t - 0.02), b0 = A.frameAt(t + 0.05), b1 = A.frameAt(t + 0.16);
-        let pre = 0, pn = 0, post = 0, qn = 0;
-        for (let f = Math.max(0, a0); f <= Math.min(T - 1, a1); f++) { pre += A.L[m][f]; pn++; }
-        for (let f = Math.max(0, b0); f <= Math.min(T - 1, b1); f++) { post += A.L[m][f]; qn++; }
-        return (qn ? post / qn : 0) - (pn ? pre / pn : 0);
+      if (events[0].beat) { const b0 = events[0].beat; events = events.map(e => Object.assign({}, e, { beat: e.beat - b0 })); }   // a line can begin with a rest
+      while (sr > 30000) { x = down2(x); sr /= 2; }
+      const heard = attacks(x, sr, count ? Math.max(2, Math.min(events.length, Math.round(1.2 * count))) : events.length); if (!heard) return { error: x.length / sr < 0.5 ? "The recording was too short." : "Reflex did not hear any playing." };
+      const hits = heard.hits, N = events.length, H = hits.length; if (!H) return { error: "Reflex did not hear any playing." };
+      hits.forEach((h, j) => { let k = j + 1; while (hits[k] && hits[k].t - h.t < 0.17) k++; h.pk = peaksAt(x, sr, h.t, (hits[k] ? hits[k].t - h.t : 0.6) - 0.02); h.new = h.pk.filter(p => p.rise > 3).reduce((a, p) => a + p.e, 0); });
+      const was = events.map((e, i) => new Set(i ? events[i - 1].notes.map(n => n.midi) : [])), keys = [...new Set(events.flatMap(e => e.notes.map(n => n.midi)))];
+
+      /* How well each moment of the score fits each attack: how much of its notes is there, and how much of what is new they account for. */
+      let tune = 0, fit = null;
+      const weigh = () => {
+        const by = {};
+        keys.forEach(m => { by[m] = hits.map(h => {
+          const l = parts(h.pk, m, tune, false), r = parts(h.pk, m, tune, true), own = []; h.pk.forEach((p, i) => { if (p.rise <= 3) return; for (let q = 1; q <= 14; q++) { const f = tone(m, q, tune); if (f > p.f * 1.04) break; if (Math.abs(f - p.f) < Math.max(f * 0.02, 2.6)) { own.push(i); break; } } });
+          return { v: share(l)[0], r: share(r)[0], own };
+        }); });
+        fit = events.map((e, i) => hits.map((h, j) => {
+          const rec = e.notes.reduce((a, n) => a + (was[i].has(n.midi) ? by[n.midi][j].r : by[n.midi][j].v), 0) / e.notes.length, own = new Set(e.notes.flatMap(n => by[n.midi][j].own)), pre = h.new > 0 ? [...own].reduce((a, q) => a + h.pk[q].e, 0) / h.new : 0;
+          return 1.3 * Math.min(1, (0.7 * rec + 0.3 * pre) / 0.72);
+        }));
       };
-      // tempo: the beat length and start that line the score up best with the recording
-      let best = { s: -1, P: 0.6, t0: tAt(start) };
-      for (let P = 0.25; P <= 1.7; P *= 1.02) {
-        for (let d = -0.06; d <= 0.16; d += 0.02) {
-          const t0 = tAt(start) + d; let s = 0;
-          events.forEach((e, i) => {
-            const c = A.frameAt(t0 + e.beat * P), w = Math.max(5, Math.round(0.12 * P / dt));
-            let m = 0; for (let f = Math.max(0, c - w); f <= Math.min(T - 1, c + w); f++) if (C[i][f] > m) m = C[i][f];
-            s += m;
-          });
-          if (s > best.s) best = { s, P, t0 };
+      /* The best way through: each moment is given an attack, or passed over. It costs something to pass one over, to leave an attack in the middle
+         without a note, and to come early or late for the tempo P; a stop costs no more however long it is. */
+      const loud = hits.map(h => Math.min(1, h.s / 0.6)), MISS = -0.3, after = new Array(H).fill(0); for (let j = H - 2; j >= 0; j--) after[j] = after[j + 1] + loud[j + 1];
+      const follow = (P) => {
+        const rows = [];
+        for (let i = 0; i < N; i++) {
+          const row = [];
+          if (!i) {
+            let before = 0; for (let j = 0; j < H; j++) { row.push({ j, t: hits[j].t, at: j, s: fit[0][j] - 0.25 * before, from: null }); before += loud[j]; }
+            row.push({ j: -1, t: hits[0].t, at: -1, s: MISS, from: null });
+          } else {
+            const db = Math.max(1e-3, events[i].beat - events[i - 1].beat), best = new Array(H).fill(null); let miss = null;
+            for (const p of rows[i - 1]) {
+              if (!miss || p.s + MISS > miss.s) miss = { j: -1, t: p.t + db * P, at: p.at, s: p.s + MISS, from: p };
+              let skipped = 0;
+              for (let j = p.at + 1; j < H; j++) {
+                const gap = hits[j].t - p.t; if (gap > db * P * 3 + 5) break;
+                if (gap > 0.03) { const r = Math.log(gap / (db * P)), s = p.s + fit[i][j] - (r > 0 ? Math.min(1.1 * r, 0.9) : -1.1 * r) - skipped; if (!best[j] || s > best[j].s) best[j] = { j, t: hits[j].t, at: j, s, from: p }; }
+                if (p.at < 0 || hits[j].t - hits[p.at].t > 0.16) skipped += 0.45 * loud[j];
+                if (skipped > 6) break;
+              }
+            }
+            best.forEach(q => { if (q) row.push(q); }); if (miss) row.push(miss);
+          }
+          rows.push(row);
         }
-      }
-      let path = align(A, events, best.P, best.t0);
-      // a second pass with the tempo you actually kept (the middle of the gaps between notes, so one pause cannot skew it)
-      const periods = [];
-      for (let i = 1; i < events.length; i++) {
-        if (!path[i].real || !path[i - 1].real) continue;
-        const db = events[i].beat - events[i - 1].beat;
-        if (db >= 0.25) periods.push((path[i].t - path[i - 1].t) / db);
-      }
-      periods.sort((a, b) => a - b);
-      let P = periods.length ? periods[Math.floor(periods.length / 2)] : best.P;
-      if (Math.abs(P / best.P - 1) > 0.05) { path = align(A, events, P, path[0].t); }
-      // the moments
-      const res = events.map((e, i) => {
-        const st = path[i];
-        const r = { i, bar: e.bar, beatInBar: e.beatInBar, beat: e.beat, found: st.real, t: st.t, notes: [] };
-        if (st.real) {           // sharpen the time on the broadband onset nearby
-          let bf = st.f, bv = -1;
-          for (let f = Math.max(0, st.f - 4); f <= Math.min(T - 1, st.f + 4); f++) if (SF[f] > bv) { bv = SF[f]; bf = f; }
-          if (bv > 0.2) r.t = tAt(bf);
-        }
-        return r;
-      });
-      // a moment the matcher skipped, but where an attack was heard right on time between its neighbours:
-      // count it as played (the keys cannot be checked one by one there, usually because they ring with others)
+        // where it ends: at the last note, or earlier, since stopping partway is likelier than leaving out as many notes in the middle
+        let end = null, at = 0; for (let i = N - 1; i >= 0; i--) for (const q of rows[i]) if (q.j >= 0) { const v = q.s - 0.15 * (N - 1 - i) - 0.2 * after[q.j]; if (!end || v > end.v) { end = { q, v }; at = i; } }
+        if (!end) return { s: -1e9, path: rows.map(r => r[r.length - 1]), P };
+        const path = new Array(N); for (let i = at, q = end.q; i >= 0; i--) { path[i] = q; q = q.from; }
+        for (let i = at + 1; i < N; i++) path[i] = { j: -1, t: path[i - 1].t + (events[i].beat - events[i - 1].beat) * P, at: end.q.at };
+        return { s: end.v, path, P };
+      };
+      const gaps = (path) => { const l = []; for (let i = 1; i < N; i++) { const a = path[i - 1], b = path[i], db = events[i].beat - events[i - 1].beat; if (a.j >= 0 && b.j >= 0 && db >= 0.25) l.push((b.t - a.t) / db); } return l.sort((p, q) => p - q); };
+      const search = () => {
+        let best = null; for (let P = 0.22; P < 2.9; P *= 1.045) { const r = follow(P); if (!best || r.s > best.s) best = r; }
+        // then with the tempo you actually kept: the middle of the gaps between notes, so one stop cannot skew it
+        for (let k = 0; k < 2; k++) { const g = gaps(best.path); if (!g.length) break; const r = follow(g[g.length >> 1]); if (r.s >= best.s - 0.05) best = r; else break; }
+        return best;
+      };
+      weigh(); let way = search();
+      // how far this piano is from 440, by the overtones that are nearly where they should be; then once more if it is off by much
+      const off = []; way.path.forEach((q, i) => { if (q.j >= 0) events[i].notes.forEach(n => { for (let h = 1; h <= 3; h++) { const f = tone(n.midi, h, 0); if (f < 150) continue; const p = hits[q.j].pk.filter(p => p.rise > 3 && Math.abs(1200 * Math.log2(p.f / f)) < 45).sort((a, b) => b.e - a.e)[0]; if (p) off.push(1200 * Math.log2(p.f / f)); } }); });
+      off.sort((a, b) => a - b); if (off.length > 5 && Math.abs(off[off.length >> 1]) > 5) { tune = off[off.length >> 1]; weigh(); way = search(); }
+
+      const own = gaps(way.path), P = own.length ? own[own.length >> 1] : way.P, used = new Set(way.path.map(q => q.j));
+      const res = events.map((e, i) => ({ i, bar: e.bar, beatInBar: e.beatInBar, beat: e.beat, found: way.path[i].j >= 0, j: way.path[i].j, t: way.path[i].t, notes: [] }));
+      // a moment passed over, with an attack nothing else has claimed right where it should be: it was played, whatever it was
       res.forEach((r, i) => {
         if (r.found) return;
-        const a = res.slice(0, i).reverse().find(q => q.found), b = res.slice(i + 1).find(q => q.found);
-        if (!a) return;
+        const a = res.slice(0, i).reverse().find(q => q.found), b = res.slice(i + 1).find(q => q.found); if (!a) return;
         const want = b ? a.t + (r.beat - a.beat) * (b.t - a.t) / Math.max(1e-3, b.beat - a.beat) : a.t + (r.beat - a.beat) * P;
-        let bf = -1, bv = 0.35;
-        for (let f = Math.max(0, A.frameAt(want - 0.12)); f <= Math.min(T - 1, A.frameAt(want + 0.12)); f++) if (SF[f] > bv) { bv = SF[f]; bf = f; }
-        if (bf >= 0) { r.found = true; r.inferred = true; r.t = tAt(bf); }
+        let on = -1; hits.forEach((h, j) => { if (!used.has(j) && h.s > 0.35 && Math.abs(h.t - want) < 0.12 && (on < 0 || Math.abs(h.t - want) < Math.abs(hits[on].t - want))) on = j; });
+        if (on >= 0) { r.found = true; r.inferred = true; r.j = on; r.t = hits[on].t; used.add(on); }
       });
-      // the notes: did each expected pitch start, and if not, did a neighbouring key start instead?
+      // the notes, one by one. hands and fingers are not quite together, so a note may start with an attack close by that has no note of its own
       res.forEach((r, i) => {
-        const e = events[i];
-        const around = [];
-        [i - 1, i, i + 1].forEach(j => { if (events[j]) events[j].notes.forEach(n => around.push(n.midi)); });
-        const lo = A.frameAt(r.t - 0.08), hi = A.frameAt(r.t + 0.17);
-        const peak = (m, src) => { const a = (src || O)[m]; let v = 0, at = r.t; for (let f = Math.max(0, lo); f <= Math.min(T - 1, hi); f++) if (a[f] > v) { v = a[f]; at = tAt(f); } return { v, at }; };
+        const e = events[i], at = r.found ? hits.map((h, j) => j).filter(j => j === r.j || (!used.has(j) && Math.abs(hits[j].t - r.t) < 0.16)) : [];
+        const near = [i - 1, i + 1].flatMap(j => res[j] && res[j].found && r.found && Math.abs(res[j].t - r.t) < 0.19 ? events[j].notes.map(n => n.midi) : []);
+        const ring = [...new Set(res.slice(Math.max(0, i - 12), i).flatMap((q, j) => q.found && r.t - q.t < 3 ? events[Math.max(0, i - 12) + j].notes.map(n => n.midi) : []))];
         e.notes.forEach(n => {
-          const rep = !!(events[i - 1] && events[i - 1].notes.some(q => q.midi === n.midi));
-          const pkS = peak(n.midi, A.P2), pkL = peak(n.midi);
-          const pk = rep ? pkS : pkL;          // a re-struck key needs the short window; otherwise the long one, which keeps neighbours apart
-          const others = around.filter(m => m !== n.midi);
-          const masked = others.some(m => related(m, n.midi));
-          const nt = { midi: n.midi, hand: n.hand, v: pk.v, at: pk.at, masked };
-          let wrong = null, wv = 0;
-          [-1, 1, -2, 2].forEach(d => {
-            const m = n.midi + d;
-            if (around.includes(m) || around.some(o => o !== n.midi && shares(o, m))) return;
-            const q = peak(m); if (q.v > wv && rings(m, q.at) > 0.45) { wv = q.v; wrong = m; }
-          });
-          nt.nb = wrong != null ? { m: wrong, v: +wv.toFixed(2) } : null;
-          if (!r.found) nt.ok = false;
-          else if (!masked && !rep && n.midi >= 55 && wv >= 0.35 && wv >= 1.8 * pkL.v && pkL.v < 0.3) { nt.ok = false; nt.wrong = wrong; }
-          else nt.ok = pk.v >= (masked ? 0.07 : 0.14) || (r.inferred && (masked || pk.v >= 0.05));
-          if (nt.ok && (masked || r.inferred) && pk.v < 0.14) nt.unsure = true;
-          r.notes.push(nt);
+          const others = e.notes.filter(q => q !== n).map(q => q.midi), nt = { midi: n.midi, hand: n.hand, ok: false, at: r.t, v: 0, masked: false }; r.notes.push(nt);
+          if (!r.found) return;
+          let k = null; at.forEach(j => { const q = tell(hits[j].pk, n.midi, others, tune, was[i], e.notes.length > 1 ? 4 : 12, near, ring); if (!k || (k.best && !q.best) || (!!k.best === !!q.best && q.v > k.v)) { k = q; nt.at = hits[j].t; } });
+          nt.v = k.v; nt.masked = k.hid;
+          if (k.best && (!k.hid || k.best.b >= 0.5)) nt.wrong = k.best.k;
+          else if (k.v >= 0.2) nt.ok = true;
+          else if (k.hid) { nt.ok = true; nt.unsure = true; }        // most of what it would sound like belongs to another note of the moment as well
         });
       });
       // timing, judged against your own tempo: a late or early note shows as one long gap then one short one;
       // a pause shows as one long gap and then the tempo carries on
       const found = res.filter(r => r.found);
-      const fit = fitLine(found.map(r => [r.beat, r.t])) || { p: P, a: best.t0 };
+      const line = fitLine(found.map(r => [r.beat, r.t])) || { p: P, a: res[0].t };
       for (let k = 0; k < found.length; k++) {
         const r = found[k], a = found[k - 1], b = found[k + 1];
         r.localP = P;
@@ -2266,7 +2181,7 @@
       // tempo bar by bar
       const bars = {};
       found.forEach(r => { (bars[r.bar] = bars[r.bar] || []).push([r.beat, r.t]); });
-      const barBpm = Object.keys(bars).map(b => { const f = fitLine(bars[b]); return f && f.p > 0.15 && f.p < 2.5 ? { bar: Number(b), bpm: 60 / f.p } : null; }).filter(Boolean);
+      const barBpm = Object.keys(bars).map(b => { const f = fitLine(bars[b]); return f && f.p > 0.15 && f.p < 2.9 ? { bar: Number(b), bpm: 60 / f.p } : null; }).filter(Boolean);
       const total = res.reduce((s, r) => s + r.notes.length, 0);
       const right = res.reduce((s, r) => s + r.notes.filter(n => n.ok).length, 0);
       const timed = found.filter(r => !r.timingOff && !r.pause).length;
@@ -2277,10 +2192,29 @@
       const spread = bpms.length >= 2 ? (Math.max(...bpms) - Math.min(...bpms)) / bpm : 0;
       const score = Math.round(100 * (0.6 * right / Math.max(1, total) + 0.3 * timed / Math.max(1, found.length) + 0.1 * (syncs.length ? syncOk / syncs.length : 1)));
       const unsure = res.reduce((s, r) => s + r.notes.filter(n => n.unsure).length, 0);
-      return { res, bpm, barBpm, spread, right, total, unsure, timed, found: found.length, syncs: syncs.length, syncOk, score, duration: T * dt, fitP: fit.p };
+      return { res, bpm, barBpm, spread, right, total, unsure, timed, found: found.length, syncs: syncs.length, syncOk, score, duration: heard.end, fitP: line.p, tune, fits: way.s / N };
     }
     return { analyze, fft };
-  })();
+  }
+  const RXL = rxLineListener();
+  /* It runs beside the page, so that working out where you are in a line never holds up the recording. Where a browser won't have that, it runs
+     here. Comes back with the result, or { error }. */
+  let rxlBeside = null, rxlLast = 0; const rxlAsked = new Map();
+  function rxlAsk(x, sr, events, count) {
+    const FAIL = { error: "Reflex could not check this take." }, here = () => { try { return RXL.analyze(x, sr, events, count); } catch (_) { return FAIL; } };
+    if (rxlBeside === null) try {
+      const code = `const L = (${rxLineListener})(); onmessage = (e) => { const d = e.data; let r; try { r = L.analyze(d.x, d.sr, d.events, d.count); } catch (_) { r = ${JSON.stringify(FAIL)}; } postMessage({ id: d.id, r }); };`;
+      rxlBeside = new Worker(URL.createObjectURL(new Blob([code], { type: "text/javascript" })));
+      rxlBeside.onmessage = (e) => { const f = rxlAsked.get(e.data.id); if (f) f(e.data.r); };
+      rxlBeside.onerror = () => { rxlBeside = false; [...rxlAsked.values()].forEach(f => f()); };
+    } catch (_) { rxlBeside = false; }
+    return new Promise(done => {
+      if (!rxlBeside) { setTimeout(() => done(here()), 20); return; }
+      const id = ++rxlLast; rxlAsked.set(id, (r) => { rxlAsked.delete(id); done(r || here()); });
+      setTimeout(() => { const f = rxlAsked.get(id); if (f) f(); }, 6000);
+      rxlBeside.postMessage({ id, x, sr, count, events: events.map(e => ({ beat: e.beat, bar: e.bar, beatInBar: e.beatInBar, notes: e.notes.map(n => ({ midi: n.midi, hand: n.hand })) })) });
+    });
+  }
 
 
   /* =====================================================================
@@ -3836,6 +3770,8 @@
      ===================================================================== */
   let rxTakeOn = false, rxLessonTakeDone = false;
   let rxTake = null;
+  // a note's name with the sharp or flat it is played with, printed at the note or in the key signature
+  function rxTupName(tp) { const up = tp[4] - (tp[2] + 1) * 12 - LETTER_SEMI[tp[1]]; return tp[1] + (up === 1 ? "♯" : up === -1 ? "♭" : ""); }
   function rxTakeEvents(pieceId, from, n) {
     const piece = BEGINNER_PIECES[pieceId]; if (!piece) return null;
     const idxs = []; for (let i = from; i < Math.min(piece.bars.length, from + n); i++) idxs.push(i);
@@ -3849,14 +3785,14 @@
         bar.cols.forEach((c, ci) => {
           const at = rxQ(c.at);
           events.push({ beat: off + at, bar: bi + 1, barK: k, ci, beatInBar: beatOf(bi, at, len),
-            notes: c.notes.map(tp => ({ midi: tp[4], hand: tp[0] === "treble" ? "t" : "b", name: tp[1] + (tp[3] === "#" ? "♯" : tp[3] === "b" ? "♭" : "") })) });
+            notes: c.notes.map(tp => ({ midi: tp[4], hand: tp[0] === "treble" ? "t" : "b", at: tp[1] + tp[2], name: rxTupName(tp) })) });
         });
       } else {
         let pos = 0;
         bar.cols.forEach((c, ci) => {
           const q = (RX_DUR_BEATS[String(c.dur || "q").replace(/r$/, "")] || 1) * (c.tup ? c.tup[1] / c.tup[0] : 1);
           if (!c.rest && !c.tie) events.push({ beat: off + pos, bar: bi + 1, barK: k, ci, beatInBar: Math.floor(pos + 1e-6) + 1,
-            notes: c.notes.map(tp => ({ midi: tp[4], hand: tp[0] === "treble" ? "t" : "b", name: tp[1] + (tp[3] === "#" ? "♯" : tp[3] === "b" ? "♭" : "") })) });
+            notes: c.notes.map(tp => ({ midi: tp[4], hand: tp[0] === "treble" ? "t" : "b", at: tp[1] + tp[2], name: rxTupName(tp) })) });
           pos += q;
         });
         len = pos;
@@ -3876,51 +3812,76 @@
           <button id="rxTakeSkip" type="button" class="btn-soft">Close</button></header>
         <div id="rxTakeReport" class="rx-take-report hidden"></div>
         <div id="rxTakeBars" class="rx-take-bars"></div>
-        <div class="take-foot"><span id="rxTakeStatus" class="rx-take-status"></span>
+        <div class="take-foot"><span id="rxTakeStatus" class="rx-take-status" role="status"></span>
           <div class="take-btns">
+            <button id="rxTakeSwap" type="button" class="btn-soft hidden">Another</button>
+            <button id="rxTakeHear" type="button" class="btn-soft hidden">Listen</button>
             <button id="rxTakeAgain" type="button" class="btn-soft hidden">Play it again</button>
             <button id="rxTakeNext" type="button" class="btn-soft hidden">Next bars</button>
             <button id="rxTakeGo" type="button" class="btn-main">Start</button>
           </div></div>
       </div>`;
     document.getElementById("stage").appendChild(m);
-    m.querySelector("#rxTakeSkip").addEventListener("click", () => rxCloseTake());
-    m.querySelector("#rxTakeGo").addEventListener("click", () => { if (rxTake && rxTake.rec) rxStopTake(); else rxStartTake(); });
-    m.querySelector("#rxTakeAgain").addEventListener("click", () => rxShowTake());
-    m.querySelector("#rxTakeNext").addEventListener("click", () => { if (!rxTake) return; rxTake.from = Math.min(rxTake.piece.bars.length - 1, rxTake.from + rxTake.n); rxShowTake(); });
+    const on = (id, f) => m.querySelector(id).addEventListener("click", f);
+    on("#rxTakeSkip", () => rxCloseTake());
+    on("#rxTakeGo", () => {
+      if (!rxTake) return;
+      if (rxTake.line && rxTake.over) { rxReadStay(); rxSoundStop(); rxReadTimed(); rxReadNext(); }
+      else if (rxTake.rec) rxStopTake(); else rxStartTake();
+    });
+    on("#rxTakeAgain", () => { rxReadStay(); rxSoundStop(); rxShowTake(); });
+    on("#rxTakeHear", () => { rxReadStay(); rxHearTake(); });
+    on("#rxTakeSwap", () => { if (!rxTake || !rxTake.line || !rxRead) return; if (rxTake.rec) rxStopTake(true); rxRead.i--; rxReadNext(); });
+    on("#rxTakeNext", () => { if (!rxTake) return; rxTake.from = Math.min(rxTake.piece.bars.length - 1, rxTake.from + rxTake.n); rxShowTake(); });
+    // touching anything but the button itself keeps the page where it is
+    m.addEventListener("pointerdown", (e) => { if (!e.target.closest("#rxTakeGo")) rxReadStay(); });
+    m.addEventListener("wheel", () => rxReadStay(), { passive: true });
     return m;
   }
   function rxOpenTake(opts) {
-    rxTake = { pieceId: opts.pieceId, from: opts.from || 0, n: opts.bars || 4, lesson: !!opts.lesson, sub: opts.sub || "", onClose: opts.onClose || null };
+    rxTake = { pieceId: opts.pieceId, from: opts.from || 0, n: opts.bars || 4, lesson: !!opts.lesson, line: opts.line || null, sub: opts.sub || "", onClose: opts.onClose || null };
     rxShowTake();
   }
   function rxShowTake() {
-    const m = rxTakeModal();
+    const m = rxTakeModal(), $ = (id) => m.querySelector(id), line = rxTake.line;
     const ev = rxTakeEvents(rxTake.pieceId, rxTake.from, rxTake.n);
     if (!ev || !ev.events.length) { rxCloseTake(); return; }
-    Object.assign(rxTake, ev, { result: null, rec: null });
+    rxTakeOn = true; markGuidedActivity();   // whatever is played from here on belongs to this page
+    Object.assign(rxTake, ev, { result: null, rec: null, over: false });
     const first = ev.idxs[0] + 1, last = ev.idxs[ev.idxs.length - 1] + 1;
-    m.querySelector("#rxTakeTitle").textContent = rxTake.lesson ? "Last, read this" : "Play it through";
-    m.querySelector("#rxTakeSub").textContent = rxTake.sub || `${rxPieceName(rxTake.pieceId)}, ${first === last ? `bar ${first}` : `bars ${first} to ${last}`}. Keep going at a speed you can hold.`;
-    m.querySelector("#rxTakeReport").classList.add("hidden");
-    m.querySelector("#rxTakeAgain").classList.add("hidden");
-    m.querySelector("#rxTakeNext").classList.add("hidden");
-    const go = m.querySelector("#rxTakeGo"); go.textContent = "Start"; go.classList.remove("hidden"); go.disabled = false;
-    m.querySelector("#rxTakeSkip").textContent = rxTake.lesson ? "Skip" : "Close";
-    m.querySelector("#rxTakeStatus").textContent = "";
+    $("#rxTakeTitle").textContent = line ? line.marked ? rxReadName(line)[0] : "Read this" : rxTake.lesson ? "Last, read this" : "Play it through";
+    $("#rxTakeSub").textContent = line ? rxReadSub(line) : rxTake.sub || `${rxPieceName(rxTake.pieceId)}, ${first === last ? `bar ${first}` : `bars ${first} to ${last}`}. Keep going at a speed you can hold.`;
+    ["#rxTakeReport", "#rxTakeAgain", "#rxTakeNext", "#rxTakeHear"].forEach(id => $(id).classList.add("hidden"));
+    $("#rxTakeSwap").classList.toggle("hidden", !line || !!line.marked);
+    const go = $("#rxTakeGo"); go.textContent = "Start"; go.classList.remove("hidden"); go.disabled = false; rxReadStay();
+    const skip = $("#rxTakeSkip"); skip.textContent = line ? rxTake.lesson ? "Finish" : "Close" : rxTake.lesson ? "Skip" : "Close"; skip.classList.remove("hidden");
+    $("#rxTakeStatus").textContent = "";
     m.classList.remove("hidden");
+    m.classList.toggle("is-line", !!line);
     m.scrollTop = 0;
     rxDrawTakeBars(null);
-    // in a lesson the microphone is already on, so there is nothing to press: it waits for the first note
-    if (rxTake.lesson && micActive) rxStartTake();
+    // with the microphone on there is nothing to press: it waits for the first note
+    if ((rxTake.lesson || line) && micActive) rxStartTake();
+    else if (line && !state.showTestStrip) {
+      const t = rxTake, until = performance.now() + 6000, look = () => { if (rxTake !== t || t.rec || t.over) return; if (micActive) rxStartTake(); else if (performance.now() < until) setTimeout(look, 150); };
+      look();
+    }
   }
   function rxCloseTake() {
     if (rxTake && rxTake.rec) rxStopTake(true);
+    rxReadStay(); rxSoundStop();
     const m = document.getElementById("rxTakeModal");
     if (m) m.classList.add("hidden");
     rxTakeOn = false;
     const cb = rxTake && rxTake.onClose; rxTake = null;
     if (cb) cb(); else { try { dealPrompt(); } catch (_) {} }
+  }
+  // Reflex plays the bars on the page
+  function rxHearTake() {
+    if (!rxTake) return;
+    const p = rxTake.piece, bars = Object.assign({}, p, { bars: rxTake.idxs.map(i => p.bars[i]) }), own = rxTake.result && rxTake.result.bpm;
+    rxSoundStop();
+    rxSoundPlay(rxLineSteps(bars, Math.max(56, Math.min(120, own || 76))), true);
   }
   // trim a drawn bar to its own notes, so four of them fit a phone without scrolling
   function rxCropSvg(svg, w, h) {
@@ -3940,60 +3901,101 @@
     const box = document.getElementById("rxTakeBars"); if (!box || !rxTake) return;
     const byCol = {};
     if (result) result.res.forEach((r, i) => { const e = rxTake.events[i]; byCol[e.barK + ":" + e.ci] = r; });
-    const GOOD = RX_OK, LATE = "var(--hm)", BAD = RX_NO, SOFT = RX_WAIT;
-    rxEngrave(box, rxTake.piece, rxTake.idxs, { size: 0.82, color: !result ? null : (k, ci) => {
+    let last = -1; if (result) result.res.forEach((r, i) => { if (r.found) last = i; });
+    const GOOD = RX_OK, LATE = "var(--hm)", BAD = RX_NO, SOFT = RX_WAIT, only = rxTake.line && rxTake.line.h !== "2" ? rxTake.line.h : "", m = rxTakeModal();
+    // a line is drawn as large as the screen has room for, with its bars shared out evenly, and stays that size once it has been played if it can
+    const W = box.clientWidth || 340, most = W < 560 ? only ? 1.02 : 0.86 : W < 900 ? 1.45 : 1.75, draw = (size) => rxEngrave(box, rxTake.piece, rxTake.idxs, { size, staff: only, color: !result ? null : (k, ci) => {
       const r = byCol[k + ":" + ci]; if (!r) return null;
+      if (rxTake.line && r.i > last) return { main: "var(--later)", of: () => null };   // not reached, which isn't the same as missed
       const main = !r.found ? BAD : r.pause || r.timingOff ? LATE : GOOD;
       return { main, of: (midi) => { const hit = r.notes.find(x => x.midi === midi); return hit && !hit.ok ? BAD : hit && hit.unsure ? SOFT : null; } };
     } });
+    if (!rxTake.line) { draw(0.86); return; }
+    const fits = () => m.scrollHeight <= m.clientHeight + 1, n = rxTake.idxs.length, even = (rows) => { const d = Math.max(...rows) - Math.min(...rows); return !d || (d === 1 && rows.length === 2 && n % 2 === 1); }, start = result && rxTake.size || most; let good = 0, size = start;
+    for (let k = 0; k < (W < 560 ? 7 : 11); k++, size *= 0.92) {
+      const rows = draw(size); if (!fits()) continue;
+      if (!good) good = size;
+      if (even(rows)) { good = size; break; }
+      if (size < 0.72 * good) break;
+    }
+    if (!good) good = size / 0.92;
+    if (Math.abs(good - size) > 1e-6) draw(good);
+    rxTake.size = good;
   }
+  /* Recording. It waits for the first note as long as it takes. A note is counted each time the loudness jumps, and when it goes quiet the
+     line is listened to as far as it has got. If its last note is there, that is the end; if not, you have only paused, and it waits. */
+  function rxTakeSound(rec) { const x = new Float32Array(rec.chunks.reduce((a, c) => a + c.length, 0)); let o = 0; rec.chunks.forEach(c => { x.set(c, o); o += c.length; }); return x; }
   async function rxStartTake() {
-    const m = rxTakeModal(), go = m.querySelector("#rxTakeGo"), stat = m.querySelector("#rxTakeStatus");
+    const m = rxTakeModal(), go = m.querySelector("#rxTakeGo"), stat = m.querySelector("#rxTakeStatus"), own = rxTake;
     try { if (!micActive) await toggleMicrophone(); } catch (_) {}
+    if (rxTake !== own || !own || own.rec) return;
     if (!micActive || !micSourceNode || !audioCtx) { stat.textContent = "This one needs the microphone and your piano."; return; }
-    rxTakeOn = true;
-    const sp = audioCtx.createScriptProcessor(4096, 1, 1);
-    const chunks = []; const sr = audioCtx.sampleRate;
-    const rec = { sp, chunks, sr, heard: false, lastLoud: 0, t0: performance.now(), gate: 0.006 };
-    const maxSec = rxTake.beats * 60 / 40 + 8;          // slower than 40 beats a minute is treated as finished
+    const sp = audioCtx.createScriptProcessor(4096, 1, 1), sr = audioCtx.sampleRate, ev = own.events, N = ev.length, slice = 512, dt = slice / sr * 1000;
+    const rec = { sp, chunks: [], sr, heard: false, lastLoud: 0, t0: performance.now(), on: [], db: [], room: null };
+    const maxSec = own.beats * 60 / 22 + 12;          // slower than 22 beats a minute is treated as finished
+    const ask = () => {
+      const c = rec.on.length, at = performance.now(), x = rxTakeSound(rec); rec.asking = true;
+      rxlAsk(x, sr, ev, c).then(r => {
+        const l = (r && r.res) || [], n = l.filter(q => q.found).length; let last = -1; l.forEach((q, i) => { if (q.found) last = i; });
+        const beat = last > 1 ? Math.min(2600, 60000 / r.bpm) : 1200, next = last < N - 1 ? ev[last + 1].beat : own.beats, z = last === N - 1 ? l[last].notes : [];
+        // the end is the last note, right, with most of the others there too
+        const end = z.length > 0 && 2 * z.filter(x => x.ok).length >= z.length && n >= Math.min(N - 1, 0.75 * N) && r.right >= 0.6 * r.total;
+        rec.asking = false; rec.seen = { c, at, r, end, sure: n === N || c >= N, age: last < 0 ? 0 : 1000 * (x.length / sr - r.res[last].t), ahead: last < 0 ? 0 : (next - ev[last].beat) * beat };
+      });
+    };
     sp.onaudioprocess = (e) => {
-      const x = e.inputBuffer.getChannelData(0);
-      chunks.push(new Float32Array(x));
-      let s = 0; for (let i = 0; i < x.length; i += 4) s += x[i] * x[i];
-      const rms = Math.sqrt(s / (x.length / 4));
-      const now = performance.now();
-      if (!rec.heard && chunks.length < 6) rec.gate = Math.max(rec.gate, rms * 3);
-      if (rms > rec.gate) { rec.heard = true; rec.lastLoud = now; }
-      // it waits for the first note as long as it takes, keeping only the last second or so of silence before it
-      if (!rec.heard) { rec.t0 = now; while (chunks.length > 12) chunks.shift(); }
-      if ((rec.heard && now - rec.lastLoud > 2600) || now - rec.t0 > maxSec * 1000) setTimeout(() => rxStopTake(), 0);
+      if (rec.away) return;
+      const x = e.inputBuffer.getChannelData(0), now = performance.now(), n = Math.floor(x.length / slice);
+      rec.chunks.push(new Float32Array(x));
+      let top = -120, min = 0;
+      for (let k = 0; k < n; k++) {
+        let s = 0; for (let i = k * slice; i < (k + 1) * slice; i += 2) s += x[i] * x[i];
+        const v = 10 * Math.log10(s / (slice / 2) + 1e-12), past = rec.db.slice(-5), t = now - (n - 1 - k) * dt, room = rec.room == null ? v : rec.room;
+        rec.db.push(v); if (rec.db.length > 8) rec.db.shift();
+        top = Math.max(top, v); min = Math.min(min, v);
+        if (past.length === 5 && v - Math.min(...past) > 5 && v > Math.max(room + 9, -52) && t - (rec.on[rec.on.length - 1] || -1e9) > 75) { rec.on.push(t); markGuidedActivity(); }
+      }
+      rec.room = rec.room == null ? min : Math.min(rec.room + 0.03, min);   // how quiet it gets here: a note still ringing when the page opened dies away and lets it down
+      const loud = top > Math.max(-50, rec.room + 8);
+      if (loud || (rec.on.length && now - rec.on[rec.on.length - 1] < 200)) rec.lastLoud = now;
+      if (!rec.heard) { if (rec.on.length) rec.heard = true; else { rec.t0 = now; while (rec.chunks.length > 12) rec.chunks.shift(); return; } }
+      const c = rec.on.length, since = now - rec.on[c - 1], q = rec.seen;
+      if (!rec.asking && !(q && q.c === c) && (since > 2500 || (since > 1000 && c >= N * 0.5) || (q && now - q.at > 6000 && since > 300))) ask();
+      let done = since > 16000;
+      if (q) {
+        // the last note: until you let go of it, or for most of its length. A stop: long enough to find the next note, and longer when that was
+        // still a while off. Noises that pass for notes keep the count going, so it also ends when a fresh look finds the last note long past.
+        const wait = q.end ? !q.sure ? 2800 : now - rec.lastLoud > 500 ? 1300 : Math.max(1300, Math.min(3600, 0.9 * q.ahead)) : Math.max(4500, 1.8 * q.ahead + 3000);
+        done = done || (q.c === c && since > wait) || (now - q.at < 1500 && q.age + now - q.at > wait + (q.end ? 2700 : 5000));
+      }
+      if (done || now - rec.t0 > maxSec * 1000) setTimeout(() => { if (own.rec === rec) rxStopTake(); }, 0);
     };
     micSourceNode.connect(sp); sp.connect(micZeroGainNode || audioCtx.destination);
-    rxTake.rec = rec;
+    own.rec = rec;
     go.textContent = "Stop";
     stat.textContent = "Play when you’re ready. It stops when you do.";
     m.querySelector("#rxTakeReport").classList.add("hidden");
-    rxDrawTakeBars(null);
   }
+  // a call, another app or a microphone that had to start over: whatever was half played is dropped, and the line starts fresh
+  function rxTakeAfresh() { if (rxTakeOn && rxTake && rxTake.rec) { rxStopTake(true); rxShowTake(); } }
+  document.addEventListener("visibilitychange", () => { const rec = rxTakeOn && rxTake && rxTake.rec; if (rec && document.hidden) rec.away = true; else if (rec && rec.away) rxTakeAfresh(); });
   function rxStopTake(silent) {
     if (!rxTake || !rxTake.rec) return;
-    const rec = rxTake.rec; rxTake.rec = null;
+    const rec = rxTake.rec, own = rxTake; rxTake.rec = null; own.hush = Math.max(-50, (rec.room == null ? -62 : rec.room) + 12);
     try { micSourceNode.disconnect(rec.sp); } catch (_) {}
     try { rec.sp.disconnect(); } catch (_) {}
     rec.sp.onaudioprocess = null;
-    rxTakeOn = false;
     if (silent) return;
     const m = rxTakeModal(), stat = m.querySelector("#rxTakeStatus"), go = m.querySelector("#rxTakeGo");
-    go.classList.add("hidden");
-    if (!rec.heard) { stat.textContent = "Reflex did not hear any playing."; m.querySelector("#rxTakeAgain").classList.remove("hidden"); return; }
+    if (!rec.heard) {
+      if (own.line) { go.textContent = "Start"; stat.textContent = "Reflex did not hear any playing."; return; }
+      go.classList.add("hidden"); stat.textContent = "Reflex did not hear any playing."; m.querySelector("#rxTakeAgain").classList.remove("hidden"); return;
+    }
+    go.classList.add("hidden"); m.querySelector("#rxTakeSwap").classList.add("hidden");
+    const show = (r) => { if (rxTake === own && !own.rec) rxShowTakeResult(r); };
+    if (rec.seen && rec.seen.c === rec.on.length) { show(rec.seen.r); return; }   // it was worked out while it was going quiet
     stat.textContent = "Checking your take…";
-    setTimeout(() => {
-      const total = rec.chunks.reduce((a, c) => a + c.length, 0), x = new Float32Array(total);
-      let o = 0; rec.chunks.forEach(c => { x.set(c, o); o += c.length; });
-      let result = null;
-      try { result = RXL.analyze(x, rec.sr, rxTake.events); } catch (e) { result = { error: "Reflex could not check this take." }; }
-      rxShowTakeResult(result);
-    }, 40);
+    rxlAsk(rxTakeSound(rec), rec.sr, own.events, rec.on.length).then(show);
   }
   function rxTakeLines(result) {
     const ev = rxTake.events, esc = (x) => String(x).replace(/&/g, "&amp;").replace(/</g, "&lt;");
@@ -4030,12 +4032,28 @@
     return lines.join("");
   }
   function rxShowTakeResult(result) {
-    const m = rxTakeModal(), stat = m.querySelector("#rxTakeStatus"), rep = m.querySelector("#rxTakeReport");
-    m.querySelector("#rxTakeAgain").classList.remove("hidden");
-    if (rxTake.idxs[rxTake.idxs.length - 1] < rxTake.piece.bars.length - 1) m.querySelector("#rxTakeNext").classList.remove("hidden");
-    m.querySelector("#rxTakeSkip").textContent = rxTake.lesson ? "Finish" : "Close";
+    const m = rxTakeModal(), $ = (id) => m.querySelector(id), stat = $("#rxTakeStatus"), rep = $("#rxTakeReport"), line = rxTake.line, bad = !result || !!result.error;
+    $("#rxTakeAgain").classList.remove("hidden");
+    $("#rxTakeAgain").textContent = line ? "Again" : "Play it again";
     m.scrollTop = 0;
-    if (!result || result.error) { stat.textContent = (result && result.error) || "Reflex could not check this take."; return; }
+    if (line) {
+      // the name was kept back so that it was read and not remembered
+      const L = rxRead, end = !L || (L.n && L.i >= L.n), go = $("#rxTakeGo"); rxTake.over = true;
+      $("#rxTakeSwap").classList.add("hidden"); go.classList.remove("hidden"); go.textContent = end ? "Finish" : "Next"; $("#rxTakeSkip").classList.toggle("hidden", !!end && rxTake.lesson);
+      if (bad) { stat.textContent = (result && result.error) || "Reflex could not check this take."; return; }
+      stat.textContent = ""; rxTake.result = result;
+      const [name, sub] = rxReadName(line); $("#rxTakeTitle").textContent = name; $("#rxTakeSub").textContent = sub;
+      $("#rxTakeHear").classList.remove("hidden");
+      rep.innerHTML = rxReadSay(result); rep.classList.remove("hidden");
+      rxDrawTakeBars(result);
+      if (L) rxReadMark(result);
+      window.__rxLastTake = result;
+      if (L && L.lesson) rxReadWait(result.right === result.total && !result.res.some(r => r.pause) ? 6 : 12);
+      return;
+    }
+    if (rxTake.idxs[rxTake.idxs.length - 1] < rxTake.piece.bars.length - 1) $("#rxTakeNext").classList.remove("hidden");
+    $("#rxTakeSkip").textContent = rxTake.lesson ? "Finish" : "Close";
+    if (bad) { stat.textContent = (result && result.error) || "Reflex could not check this take."; return; }
     stat.textContent = "";
     rxTake.result = result;
     rep.innerHTML = rxTakeLines(result); rep.classList.remove("hidden");
@@ -4543,8 +4561,10 @@
   function rxTryCue(id) {
     const f = rxFacet(id), key = rxKey(id);
     if (rxAns) return f === "chy" ? RX_KIND[rxChordKind(key)][2] : f === "ks" || f === "ksm" || f === "ksr" ? "" : RX_TRY_TOLD[f] || "";   // it wasn't known, so now it is told
-    const best = rxKin(id).sort((a, b) => rxStage(b) - rxStage(a) || (rxSt(a).intro || 0) - (rxSt(b).intro || 0))[0];
-    if (f === "chy") return best ? `Built like ${RX_CHORD[rxKey(best)].symbol}. Do you know it?` : "Do you know it?";
+    const by = (a, b) => rxStage(b) - rxStage(a) || (rxSt(a).intro || 0) - (rxSt(b).intro || 0), best = rxKin(id).sort(by)[0];
+    // the hand knows a chord by its white and black keys: D, A and E are one shape in three places
+    const shape = (c) => c.tones.map(t => rxIsWhite(t[3]) ? "w" : "b").join(""), like = f === "chy" && rxKin(id).filter(x => shape(RX_CHORD[rxKey(x)]) === shape(RX_CHORD[key])).sort(by)[0];
+    if (f === "chy") return like ? `The same shape as ${RX_CHORD[rxKey(like)].symbol}. Do you know it?` : best ? `Built like ${RX_CHORD[rxKey(best)].symbol}. Do you know it?` : "Do you know it?";
     if (f === "sc") return best ? `The same fingers as ${rxNice(rxScaleParts(rxKey(best)).k.replace(/_harm$/, ""))}. Do you know it?` : "Do you know it?";
     return { note: "Do you know it?", acc: "Do you know it?", rd: "Both notes together", chs: "Do you know it?", inv: "Do you know it?", ks: "Which major key is it?", ksm: "Which minor key is it?", ksr: "The signature changes some notes.",
       inm: `Play ${rxAn((RX_INT[key] || [])[2])} above this note`, ear: "Play the note you hear next", rh: "Play it on G, with the beat" }[f] || "";
@@ -4875,6 +4895,25 @@
     rxMemKs = "C"; rxMemRhythm = false;
   }
   function rxMemSessionSec() { return guidedStageSec.reduce((a, b) => a + (b || 0), 0); }
+  /* ---------- a lesson left partway ----------
+     A phone often drops a page once you have been in another app for a while. So where the lesson stands is written down after every
+     answer and every line read, and when you come back the same day it goes on from there. */
+  const RX_OPEN_KEY = STORAGE_KEY + "_open";
+  function rxLessonKeep() {
+    const s = rxMem.s; if (!s || s.only || s.practice || !(s.n > 0) || (s.ending && !(s.reading && !s.reading.over))) return;
+    try { localStorage.setItem(RX_OPEN_KEY, JSON.stringify({ v: APP_BUILD_VERSION, sec: rxMemSessionSec(), step: guidedStageStep, s: Object.assign({}, s, { cur: null, undo: null, askedAt: 0, ending: false }) })); } catch (_) {}
+  }
+  function rxLessonDrop() { try { localStorage.removeItem(RX_OPEN_KEY); } catch (_) {} }
+  function rxLessonBack() {
+    let o = null; try { o = JSON.parse(localStorage.getItem(RX_OPEN_KEY) || "null"); } catch (_) {}
+    const s = o && o.s, items = rxM().items, due = new Set(rxDueIds(Date.now()));
+    if (!s || o.v !== APP_BUILD_VERSION || s.date !== rxMemToday() || rxMem.s) { if (o) rxLessonDrop(); return; }   // yesterday's is over
+    ["tests", "checks", "rhythm"].forEach(l => { s[l] = (s[l] || []).filter(id => items[id] && due.has(id)); });
+    ["steps", "drill"].forEach(l => { s[l] = (s[l] || []).filter(x => items[x.id]); });
+    if (s.exam) s.exam.queue = s.exam.queue.filter(id => items[id]);
+    if (s.runSeq && !s.runRead) { s.runDone = false; s.runSeq = null; }   // the page that ends the final exam is read again from the top
+    rxMem.s = s; guidedStage = 7; guidedStageStep = o.step || 0; guidedStageSec = [0, 0, 0, 0, 0, 0, 0, o.sec || 0];
+  }
   /* ---------- leaving things alone, and speed ----------
      An item whose own delayed test is coming up is left out of practice, so the test measures a real gap: the last five
      days before a one-week test, and the last four weeks before the tests after that. */
@@ -4950,7 +4989,8 @@
     return Math.ceil(rxRowMax(b)) * rxRowSec(b) + pool * RX_SPEED_CAP[b] * rxPace()[b];
   }
   function rxRowSec(b) { return (rxTeacher().rowPace || {})[b] || { read: 8, play: 11 }[b] || 0; }
-  function rxMemBudgetSec() { return Math.max(6, rxLessonMins() - 2) * 60; }
+  // what a lesson has for its questions: all of it but the reading at the end
+  function rxMemBudgetSec() { return Math.max(5, rxLessonMins() - (rxExamToday() === "final" ? 2 : rxReadMins())) * 60; }
   function rxNoteOk(id) {
     // the note just asked never comes straight back; the last few, and close neighbours on the same staff, only rarely,
     // so the next note can neither be counted from the last one nor ruled out by a fixed rule
@@ -4996,12 +5036,13 @@
       if (s.block === "rhythm") rxRhythmBeat(false);
       const next = s.extra ? -1 : rxMemFirstBlock(s, RX_BLOCKS.indexOf(s.block) + 1);
       if (next < 0) {
-        // time the parts left unused goes to more rows, of notes and then of chords
-        const go = rxMemBudgetSec() - rxMemSessionSec() >= 60 ? ["read", "play"].slice(s.extra).find(b => rxRowMax(b) >= 5) : null;
+        // time the parts left unused goes to more rows, of notes and then of chords. Once there is real music to read, half goes to chords and
+        // the rest to more of that
+        const lines = !s.practice && rxReadReady(), go = rxMemBudgetSec() - rxMemSessionSec() >= 60 ? ["read", "play"].slice(lines ? Math.max(1, s.extra) : s.extra).find(b => rxRowMax(b) >= 5) : null;
         if (go && s.extra < 2) {
           s.extra = go === "play" ? 2 : 1;
           rxMemStartBlock(s, RX_BLOCKS.indexOf(go)); s.phase = "speed";
-          s.blockBudget = Math.max(60, Math.round((rxMemBudgetSec() - rxMemSessionSec()) * (s.extra === 2 ? 1 : 0.5)));
+          s.blockBudget = Math.max(60, Math.round((rxMemBudgetSec() - rxMemSessionSec()) * (s.extra === 2 && !lines ? 1 : 0.5)));
           s.blockNote = go === "read" ? "Reading again" : "Chords and scales again";
           continue;
         }
@@ -5145,7 +5186,7 @@
     guidedStage = 7;
     if (rxMemStale()) rxMemReset();
     const s = rxMem.s;
-    let pk = (s.cur && !s.cur.done) ? s.cur.pick : rxMemPick();
+    let pk = s.runDone ? null : (s.cur && !s.cur.done) ? s.cur.pick : rxMemPick();   // the questions are over once the reading has begun
     if (!pk) { setTimeout(() => rxMemFinish(), 0); pk = { id: "note:C4_RH", kind: "warm" }; s.ending = true; }
     const study = pk.kind === "study", f = rxFacet(pk.id);
     // a chord from its name is asked of one hand at a time, and the hands take turns
@@ -5342,7 +5383,7 @@
     if (!ok && c.wrong.length && !["warm", "study", "try", "row"].includes(c.kind) && !["rh", "sc", "pair", "ear"].includes(f)) rxLogMix(c.id, c.said || c.wrong[0]);
     if (c.kind !== "warm" && c.kind !== "row" && ok) rxMemRecordRt(c.id, c.midis, rt);
     saveState();
-    s.undo = snap;
+    s.undo = snap; rxLessonKeep();
     const inRow = c.kind === "row" ? rxRowSay(c, rowMiss) : null; if (inRow) more = inRow[1];
     const say = c.kind === "warm" ? "" : inRow ? inRow[0] : f === "rh" ? (ok ? "In time" : "Not quite in time") : f === "sc" ? (fast ? "Clean" : ok ? "Clean, but slow" : "Slips in there") : rxAnswerText(c.id, currentCols, currentCols.length - 1, c.pick)[0];
     const tone = c.kind === "warm" ? "hit" : (ok && !fast && c.kind !== "study") || (inRow && !ok) ? "slow" :   // right, so not in a warning’s colour; the line under it says what to aim for
@@ -5387,9 +5428,10 @@
     else if (s.only && c.kind === "try") s.only.learn.unshift(c.id);
     else if (c.kind === "step") { const k = s.steps.indexOf(c.pick.step); if (k >= 0) s.steps[k].at = s.n + 5; }
     dealPrompt();
-    setVerdict("neutral", rxDropped(s, c.kind), null, "");
+    setVerdict("neutral", rxDropped(s, c.kind), null, rxMisheardTip(s));
     rxUndoSync();
   }
+  const rxMisheardTip = (s) => s.undos === 2 ? "If that keeps happening, try “Piano and room” in Settings." : "";
   function rxDropped(s, kind) { return kind === "exam" || (s.only && (kind === "own" || kind === "test")) ? "Dropped. It comes back at the end." : kind === "test" ? "Dropped. It stays due for your next lesson." : kind === "try" ? "Dropped. You’ll be asked again." : "Dropped."; }
   function rxMemUndo() {
     const s = rxMem.s, u = s && s.undo;
@@ -5420,9 +5462,9 @@
       if (s.phase !== "exam") s.phase = "exam";
     }
     s.undos = (s.undos || 0) + 1; s.undo = null;
-    saveState();
+    saveState(); rxLessonKeep();
     if (held) rxMemNext(); else updateHudAndStrips();
-    setVerdict("neutral", msg, null, "");
+    setVerdict("neutral", msg, null, rxMisheardTip(s));
     rxUndoSync();
   }
   function rxExamClose(ex, run) {
@@ -5632,6 +5674,22 @@
     const list = parts.length > 1 ? `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}` : parts[0];
     return `${plan.bars} bars${plan.key !== "C" ? ` in ${keyName} major` : ""}${list ? `, with ${list}` : ""}, straight through${plan.bpm ? `, at about ${plan.bpm}` : ""}.${final ? " It’s part of the final: 95 or better." : ""}`;
   }
+  // the day's record, written once, when the questions are over: the reading after them has a record of its own
+  function rxLessonLog(s) {
+    if (s.logged) return; s.logged = true;
+    const log = s.log.filter(x => x.kind !== "warm"), notesRt = log.filter(x => x.ok && rxFacet(x.id) === "note").map(x => x.rt);
+    if (!Array.isArray(state.guidedHistory)) state.guidedHistory = [];
+    if (log.length) state.guidedHistory.push({ date: rxMemToday(), level: state.guidedLevel || 1, notesAnswered: log.length, cleanPct: Math.round(100 * log.filter(x => x.ok).length / log.length), medianSec: notesRt.length ? Number(((rxPct(notesRt, 0.5)) / 1000).toFixed(2)) : null, memory: 2 });
+    if (state.guidedHistory.length > RX_HISTORY_KEEP) state.guidedHistory = state.guidedHistory.slice(-RX_HISTORY_KEEP);
+    // how long a question really takes, so tomorrow's page can say how long the lesson will be
+    const t = rxTeacher(), ease = (was, is) => Math.round(10 * (was ? 0.6 * was + 0.4 * is : is)) / 10, mean = (l) => l.reduce((a, x) => a + (x.sec || 0), 0) / l.length; t.pace = t.pace || {}; t.rowPace = t.rowPace || {};
+    RX_BLOCKS.forEach(b => {
+      const own = log.filter(x => x.kind !== "exam" && rxBlockOf(x.id) === b), one = own.filter(x => x.kind !== "row"), rows = own.filter(x => x.kind === "row");
+      if (one.length >= 8) t.pace[b] = ease(t.pace[b], mean(one));
+      if (rows.length >= 4) t.rowPace[b] = ease(t.rowPace[b], mean(rows));
+    });
+    saveState();
+  }
   function rxMemFinish() {
     const s = rxMem.s; if (!s) return;
     if (rxTakeOn) return;
@@ -5640,8 +5698,8 @@
     rxUndoSync();
     if (!s.runDone) {
       s.runDone = true;
-      const final = !!(s.exam && s.exam.track === "final");
-      const plan = rxMemRunPlan(final);
+      // the final exam reads a page made for it; every other day ends with lines of real music
+      const final = !!(s.exam && s.exam.track === "final"), plan = final ? rxMemRunPlan(true) : null;
       if (plan) {
         const built = rxMemRunPiece(plan);
         s.runSeq = built.seq; s.runBpm = plan.bpm; s.runKey = plan.key;
@@ -5649,6 +5707,12 @@
         rxOpenTake({ pieceId: "rx_run", from: 0, bars: plan.bars, lesson: true, sub: rxRunSub(plan, built.parts, final), onClose: () => rxMemFinish() });
         return;
       }
+      if (!final && rxReadReady()) s.reading = { n: s.practice ? 2 : Math.min(14, rxReadCount() + Math.floor(Math.max(0, rxMemBudgetSec() - rxMemSessionSec()) / rxReadSec())), i: 0, songs: [], done: [], miss: {}, over: false };
+      rxLessonLog(s); rxLessonKeep();
+    }
+    if (s.reading && !s.reading.over) {
+      rxReadStart({ lesson: true, n: s.reading.n, from: s.reading, onClose: (L) => { s.reading.over = true; s.read = L.done; s.readMiss = rxReadLost(L); saveState(); rxMemFinish(); } });
+      return;
     }
     if (s.runSeq && !s.runRead) {
       s.runRead = true;
@@ -5672,22 +5736,8 @@
     rxUndoSync();
     guidedStageDone[7] = true;
     rxTeacher().plan = null;
+    rxLessonLog(s); if (!s.practice) rxLessonDrop();
     const log = s.log.filter(x => x.kind !== "warm");
-    if (!Array.isArray(state.guidedHistory)) state.guidedHistory = [];
-    const notesRt = log.filter(x => x.ok && rxFacet(x.id) === "note").map(x => x.rt);
-    if (log.length) state.guidedHistory.push({ date: rxMemToday(), level: state.guidedLevel || 1, notesAnswered: log.length, cleanPct: Math.round(100 * log.filter(x => x.ok).length / log.length), medianSec: notesRt.length ? Number(((rxPct(notesRt, 0.5)) / 1000).toFixed(2)) : null, memory: 2 });
-    if (state.guidedHistory.length > RX_HISTORY_KEEP) state.guidedHistory = state.guidedHistory.slice(-RX_HISTORY_KEEP);
-    saveState();
-    // how long a question really takes, so tomorrow's page can say how long the lesson will be
-    {
-      const t = rxTeacher(), ease = (was, is) => Math.round(10 * (was ? 0.6 * was + 0.4 * is : is)) / 10, mean = (l) => l.reduce((a, x) => a + (x.sec || 0), 0) / l.length; t.pace = t.pace || {}; t.rowPace = t.rowPace || {};
-      RX_BLOCKS.forEach(b => {
-        const own = log.filter(x => x.kind !== "exam" && rxBlockOf(x.id) === b), one = own.filter(x => x.kind !== "row"), rows = own.filter(x => x.kind === "row");
-        if (one.length >= 8) t.pace[b] = ease(t.pace[b], mean(one));
-        if (rows.length >= 4) t.rowPace[b] = ease(t.rowPace[b], mean(rows));
-      });
-    }
-    saveState();
     const m = rxM(), ex = s.exam;
     const tests = log.filter(x => x.kind === "test"), held = tests.filter(x => x.fast).length;
     const back = [...new Set(s.results.fail.concat(s.results.slow))];
@@ -5698,6 +5748,8 @@
     if (ex) stats.push([`${Math.round((ex.pct || 0) * 100)}%`, "on the exam"]);
     if (tests.length) stats.push([`${held} of ${tests.length}`, "remembered"]);
     if (s.runSeq && s.runScore != null) stats.push([s.runScore, "reading run"]);
+    const readN = (s.read || []).reduce((a, x) => a + x.n, 0);
+    if (readN) stats.push([`${Math.round(100 * s.read.reduce((a, x) => a + x.ok, 0) / readN)}%`, "read right"]);
     const lists = [];
     if (mem.length) lists.push(["Memorized", mem, "t4"]);
     if (week.length) lists.push(["Held a week", week, "t3"]);
@@ -5706,7 +5758,8 @@
     if (s.knew.length) lists.push(["You knew already", s.knew, "t2"]);
     if (back.length) lists.push(["Coming back tomorrow", back, "is-no"]);
     if (s.runMiss && s.runMiss.length) lists.push(["Missed in the reading run", uniq(s.runMiss), "is-no"]);
-    let kicker = "", title = s.practice ? "Good practice" : "Done for today", sub = "";
+    if (s.readMiss && s.readMiss.length) lists.push(["Missed while reading", s.readMiss, "is-no"]);
+    let kicker = "", title = s.practice ? "Good practice" : "Done for today", sub = readN ? rxReadSum(s.read) : "";
     if (ex) {
       const e = rxExam(ex.track), name = ex.track === "final" ? "Final exam" : `${RX_TRACK_NAME[ex.track]} exam`;
       title = ex.pass ? `${name}: passed` : `${name}: not yet`;
@@ -8537,6 +8590,13 @@
     rxSound.out = out;
     return out;
   }
+  // whatever Reflex is playing fades out at once, and listening starts again
+  function rxSoundStop() {
+    const out = rxSound.out; if (!out) return;
+    try { out.gain.setTargetAtTime(0, out.context.currentTime, 0.03); setTimeout(() => { try { out.disconnect(); } catch (_) {} }, 400); } catch (_) {}
+    if (rxSound.busy > performance.now()) ignoreMicUntilTs = Math.min(ignoreMicUntilTs, performance.now() + 350);
+    rxSound.out = null; rxSound.busy = 0;
+  }
   function rxSoundNote(ctx, midi, when, hold, vel) {
     let key = 0; rxSound.clips.forEach((_, k) => { if (!key || Math.abs(k - midi) < Math.abs(key - midi)) key = k; });
     const clip = rxSound.clips.get(key), src = ctx.createBufferSource(), soft = ctx.createBiquadFilter(), g = ctx.createGain(), loud = 1.5 * vel * clip.even;
@@ -8560,7 +8620,7 @@
     const ctx = ensureAudioContext(); if (!ctx) return;
     let wait = lead ? lead() : 0;
     const end = () => wait + Math.max(...steps.map(x => x.at + x.hold));
-    const quiet = () => { if (hush && micActive) { ignoreMicUntilTs = Math.max(ignoreMicUntilTs, performance.now() + Math.round(end() * 1000) + 550); voteFrames = 0; chordVoteFrames = 0; } };
+    const quiet = () => { if (hush && micActive) { ignoreMicUntilTs = Math.max(ignoreMicUntilTs, performance.now() + Math.round(end() * 1000) + 550); voteFrames = 0; chordVoteFrames = 0; } rxSound.busy = performance.now() + end() * 1000; };
     quiet();
     if (ctx.state === "suspended") { try { await ctx.resume(); } catch (_) {} }
     if (!rxSound.clips.size) await Promise.race([rxSoundLoad(), new Promise(r => setTimeout(r, 900))]);
@@ -9998,6 +10058,7 @@
       mainCta.classList.add("hidden");
       rxMicSync();
       requestAnimationFrame(pollMicrophoneLoop);
+      rxTakeAfresh();
       await populateMicDevices();
       if (!(rxAns && rxAns.kind !== "study")) rxQuiet();
       // a question that was up while the microphone was starting begins its clock now
@@ -10953,6 +11014,11 @@
       if (e.code === "Escape") { rxEscape(); return; }
       if (!rxPlaying) { if (e.code === "Space" && rxView === "today" && tag !== "BUTTON") { e.preventDefault(); rxStartLesson(); } return; }
       if (rxSheetOpen()) return;
+      if (rxTakeOn) {   // reading a line: space goes on, P plays it to you, R starts it again
+        const id = { Space: "rxTakeGo", KeyP: "rxTakeHear", KeyR: "rxTakeAgain" }[e.code], b = id && document.getElementById(id); if (!b) return;
+        e.preventDefault(); if (!b.classList.contains("hidden") && !(rxTake && rxTake.rec && !rxTake.rec.heard)) b.click();
+        return;
+      }
 
       if (e.code === "Space") {
         e.preventDefault();
@@ -11107,7 +11173,7 @@
       resetSprintMetrics();
       saveState();
       dealPrompt();
-      rxMem.s = null;
+      rxMem.s = null; rxLessonDrop();
       rxRenderPage("settings");
       rxToast("Erased. Your next lesson starts from the beginning.");
     });
@@ -11127,7 +11193,7 @@
       if (window.__REFLEX_GEN__ !== MY_BOOT_GEN) return;
       const rxActive = !overlayState && !document.hidden && lastGuidedActivityTs > 0 && (performance.now() - lastGuidedActivityTs) < 22000;
       if (rxActive) rxLogPractice();
-      if (!rxPlaying) return;
+      if (!rxPlaying || rxPlaying === "read") return;   // reading from Memorize is practice, and takes nothing off a lesson left partway
       if (activeMode !== "daily") { if (rxActive && !duelState) { rxFreeSec[activeMode] = (rxFreeSec[activeMode] || 0) + 1; rxShowFreeTimer(); } return; }
       if (state.dailyTrack !== "guided" || overlayState) return;
       if (rxActive) {
@@ -11957,6 +12023,7 @@
     rxInitStageResize();
     rxMountDesk();
     rxMountTakeButton();
+    try { rxLessonBack(); } catch (_) { rxMem.s = null; rxLessonDrop(); }
     rxGo("today");
     if (RX_TRIAL) rxTrialStart();
     else try {

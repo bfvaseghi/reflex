@@ -73,13 +73,13 @@
     rxUndoSync();   // nothing has been heard yet, so nothing can have been misheard
   }
   function rxCloseStage() {
-    if (rxTake) { rxTake.onClose = () => {}; rxCloseTake(); }
+    if (rxTake) { rxTake.onClose = () => {}; rxRead = null; rxCloseTake(); }
     if (advancingTimer) { clearTimeout(advancingTimer); advancingTimer = null; }
     rxRhythmBeat(false);
     for (let k = 0; pulsePresetIdx !== 0 && k < 4; k++) cycleTempoPulse();
     if (duelState) duelState = null;
     rxEl("optSheet").classList.add("hidden");
-    const only = rxPlaying === "lesson" && rxMem.s && rxMem.s.only, back = only || rxPlaying === "drill" ? rxMem.from || "practice" : "today";
+    const only = rxPlaying === "lesson" && rxMem.s && rxMem.s.only, back = only || rxPlaying === "drill" || rxPlaying === "read" ? rxMem.from || "practice" : "today";
     if (only) rxOnlyLeave();
     rxMem.from = "";
     rxPlaying = ""; rxAns = null; ghostNote = null;
@@ -89,9 +89,11 @@
     rxMicPark();
     rxGo(back);
   }
+  const rxLessonOver = () => Array.isArray(state.guidedHistory) && state.guidedHistory.some(h => h && !h.only && h.date === rxMemToday());
   function rxStartLesson() {
     if (rxMem.s && rxMem.s.only) rxOnlyLeave();
-    if (rxMem.s && rxMem.s.ending && rxMem.s.date === rxMemToday()) { activeMode = "daily"; syncVisibleSubbar(); rxMemPractice(); rxMicOn(); return; }
+    // once the day's lesson is over, whether or not the page has been closed since, this is extra practice
+    if (rxMem.s ? rxMem.s.ending && rxMem.s.date === rxMemToday() : rxLessonOver()) { activeMode = "daily"; syncVisibleSubbar(); rxMemPractice(); rxMicOn(); return; }
     activeMode = "daily"; customWeakPoolIds = null; duelState = null;
     syncVisibleSubbar();
     if (!rxMem.s || rxMemStale()) {
@@ -148,6 +150,7 @@
     rxEl("optDone").addEventListener("click", () => rxEl("optSheet").classList.add("hidden"));
     rxEl("optSheet").addEventListener("pointerdown", e => { if (e.target === rxEl("optSheet")) rxEl("optSheet").classList.add("hidden"); });
     rxEl("weakBtn").addEventListener("click", () => rxPracticeLearning());
+    rxEl("readBtn").addEventListener("click", () => rxOpenRead());
     rxEl("panelKeys").addEventListener("pointerdown", e => {
       const k = e.target.closest("[data-midi]"); if (!k || !rxTapping()) return;
       e.preventDefault();
@@ -443,7 +446,7 @@
       need[b] = d.length * each[b] * 1.7 + news * each[b] + rxFill(b, more);
       if (rxRowMax(b) >= 5) again += (RX_ROW_MORE - 1) * rxRowMax(b) * rxRowSec(b);
     });
-    const run = rxKnownPositions(2).length >= 8 ? 90 : 0, exam = ex ? (ex === "final" ? RX_FINAL_N : rxTrackItems(ex).length) * (ex === "rhythm" || ex === "scales" ? 9 : 4) : 0;
+    const run = ex === "final" ? 90 : rxReadMins() * 60, exam = ex ? (ex === "final" ? RX_FINAL_N : rxTrackItems(ex).length) * (ex === "rhythm" || ex === "scales" ? 9 : 4) : 0;
     const live = RX_BLOCKS.filter(b => need[b] > 0), tot = live.reduce((a, b) => a + RX_BLOCK_SHARE[b], 0) || 1;
     const sec = Math.min(rxMemBudgetSec(), Math.max(60, live.reduce((a, b) => a + need[b], 0) + again));
     // an exam runs to its end; the rest of the lesson takes whatever time that leaves
@@ -462,12 +465,14 @@
   }
   /* A page of music, the way it is printed: as many bars to a line as fit, spaced by how much is in them, eighth notes
      joined by beams, the time signature once at the start and a bar number at the head of each line.
-     opt: size on a phone, now (the bar you are on), onBar(i) when one is tapped, color(k, column) for the marks after a take. */
+     A line for one hand has only that hand's staff. Chords are named over the bar where the piece names them.
+     opt: size on a phone, staff "t" or "b" for one hand, now (the bar you are on), onBar(i) when one is tapped, color(k, column) for the marks after a take. */
   function rxEngrave(box, piece, idxs, opt) {
     const VF = window.Vex && window.Vex.Flow; box.innerHTML = ""; if (!VF || !idxs.length) return;
-    const W = Math.max(280, box.clientWidth || 340), k = W < 560 ? opt.size || 0.72 : W < 900 ? 0.9 : 1, width = W / k, L = 15, gap = 94;
+    const W = Math.max(280, box.clientWidth || 340), k = piece.line ? opt.size : W < 560 ? opt.size || 0.72 : W < 900 ? Math.max(0.9, (opt.size || 0) * 1.05) : 1, width = W / k, L = opt.staff ? 3 : 15, gap = opt.staff ? 0 : 94, one = opt.staff || "";
     const m = rxMeterOf(piece), ks = KEY_SIGS[piece.ks] || KEY_SIGS.C, vexKs = ks.vex && ks.vex !== "C" && ks.vex !== "Am" ? ks.vex : null;
     const head = 46 + ((ks.trebleD && ks.trebleD.length) || 0) * 11, soft = VF.Voice.Mode.SOFT, last = piece.bars.length - 1;
+    const held = {};   // the colour of the last note of each hand, for one held on into the next bar
     const bars = idxs.map((bi, n) => {
       const cols = rxMarkBar(buildSinglePieceBarCols(piece.bars[bi], false), piece, bi), fingers = [];
       const rs = rxStaffTickables(VF, cols, (clef, notes, col, cIdx, dur) => {
@@ -479,17 +484,23 @@
         if (notes.length === 1 && notes[0].finger) fingers.push({ sn, clef, finger: notes[0].finger, color: RX_REST });
         return sn;
       });
-      const voice = (list) => new VF.Voice({ num_beats: 4, beat_value: 4 }).setMode(soft).addTickables(list), tv = voice(rs.t), bv = voice(rs.b), fmt = new VF.Formatter();
-      fmt.joinVoices([tv]).joinVoices([bv]);
-      return { bi, rs, tv, bv, fmt, fingers, need: Math.max(38 + 25 * new Set(cols.map(c => c.rxAt)).size, fmt.preCalculateMinTotalWidth([tv, bv]) * 1.06 + 26) };
+      if (one) rs.segs.forEach(g => { g.hush = g.hush.filter(h => h === one); });
+      const evs = rxLined(piece.bars[bi]);
+      ["t", "b"].forEach(h => {
+        const l = rs[h]; let i = 0; while (n && evs[h] && evs[h][i] && evs[h][i].h && l[i] && l[i].setStyle) l[i++].setStyle(held[h] || { fillStyle: RX_INK, strokeStyle: RX_INK });
+        const z = l[l.length - 1], st = z && z.getStyle && z.getStyle(); held[h] = st && st.fillStyle !== RX_REST ? st : null;
+      });
+      const voice = (list) => new VF.Voice({ num_beats: 4, beat_value: 4 }).setMode(soft).addTickables(list), vs = (one ? [rs[one]] : [rs.t, rs.b]).map(voice), fmt = new VF.Formatter();
+      vs.forEach(v => fmt.joinVoices([v]));
+      return { bi, rs, vs, cols, fmt, fingers, names: piece.bars[bi].names, need: piece.line ? Math.max(30 + 21 * Math.max(new Set(cols.map(c => c.rxAt)).size, ...(one ? [one] : ["t", "b"]).map(h => rs[h].length)), fmt.preCalculateMinTotalWidth(vs) * 1.02 + 22) : Math.max(38 + 25 * new Set(cols.map(c => c.rxAt)).size, fmt.preCalculateMinTotalWidth(vs) * 1.06 + 26) };
     });
     // lines: as few as will hold the bars, and among those the split that fills them most evenly
     const room = width - L - 3, N = bars.length, leadOf = (i) => head + (bars[i].bi === 0 && m.ts ? 24 : 0), best = [[0, 0, -1]];
     for (let e = 1; e <= N; e++) {
       let sum = 0, top = null;
-      for (let i = e - 1; i >= 0 && e - i <= 6; i--) {
+      for (let i = e - 1; i >= 0 && e - i <= 8; i--) {
         sum += bars[i].need; const all = sum + leadOf(i); if (all > room && i < e - 1) break;
-        const c = [best[i][0] + 1, best[i][1] + Math.pow(Math.max(0, 1 - all / room), 2), i];
+        const c = [best[i][0] + 1, best[i][1] + Math.pow(Math.max(0, 1 - all / room), 2) + (piece.up && e === 1 && N > 1 ? 9 : 0), i];   // an upbeat isn't left on a line of its own
         if (!top || c[0] < top[0] || (c[0] === top[0] && c[1] < top[1])) top = c;
       }
       best[e] = top;
@@ -499,32 +510,32 @@
       const div = document.createElement("div"); div.className = "page-line"; box.appendChild(div);
       const rend = new VF.Renderer(div, VF.Renderer.Backends.SVG); rend.resize(width, 260);
       const ctx = rend.getContext(), natural = l.sum - l.lead, spread = l.sum < room * 0.5 ? 1.5 : (room - l.lead) / natural;
-      let x = L; const at = [];
+      let x = L; const at = [], said = [];
       l.bars.forEach((b, i) => {
-        const w = b.need * spread + (i ? 0 : l.lead), o = { fill_style: RX_LINE }, T = new VF.Stave(x, 26, w, o), B = new VF.Stave(x, 26 + gap, w, o); [T, B].forEach(v => v.setDefaultLedgerLineStyle({ strokeStyle: RX_LINE, lineWidth: 1.4 }));
-        if (!i) {
-          T.addClef("treble"); B.addClef("bass");
-          if (vexKs) { T.addKeySignature(vexKs); B.addKeySignature(vexKs); }
-          if (b.bi === 0 && m.ts) { T.addTimeSignature(m.ts); B.addTimeSignature(m.ts); }
-        }
+        const w = b.need * spread + (i ? 0 : l.lead), o = { fill_style: RX_LINE }, make = (y) => { const v = new VF.Stave(x, y, w, o); v.setDefaultLedgerLineStyle({ strokeStyle: RX_LINE, lineWidth: 1.4 }); return v; }, T = make(26), B = one ? T : make(26 + gap), staves = one ? [[one === "t" ? "treble" : "bass", T]] : [["treble", T], ["bass", B]];
+        if (!i) staves.forEach(([clef, v]) => { v.addClef(clef); if (vexKs) v.addKeySignature(vexKs); if (b.bi === 0 && m.ts) v.addTimeSignature(m.ts); });
         ctx.setFillStyle(RX_INK); ctx.setStrokeStyle(RX_INK);
-        T.setContext(ctx).draw(); B.setContext(ctx).draw();
+        staves.forEach(([, v]) => v.setContext(ctx).draw());
         const join = (kind) => new VF.StaveConnector(T, B).setType(VF.StaveConnector.type[kind]).setContext(ctx).draw();
-        if (!i) { ctx.setFillStyle(RX_CLEF); ctx.setStrokeStyle(RX_CLEF); join("BRACE"); join("SINGLE_LEFT"); ctx.setFillStyle(RX_INK); ctx.setStrokeStyle(RX_INK); }
+        if (!i && !one) { ctx.setFillStyle(RX_CLEF); ctx.setStrokeStyle(RX_CLEF); join("BRACE"); join("SINGLE_LEFT"); ctx.setFillStyle(RX_INK); ctx.setStrokeStyle(RX_INK); }
         ctx.setFillStyle(RX_LINE); ctx.setStrokeStyle(RX_LINE); join(b.bi === last ? "BOLD_DOUBLE_RIGHT" : "SINGLE_RIGHT"); ctx.setFillStyle(RX_INK); ctx.setStrokeStyle(RX_INK);
-        const from = Math.max(T.getNoteStartX(), B.getNoteStartX()) + (i ? 4 : 0); T.setNoteStartX(from); B.setNoteStartX(from);
-        b.fmt.format([b.tv, b.bv], Math.max(20, x + w - from - 20));
-        b.tv.draw(ctx, T); b.bv.draw(ctx, B);
+        const from = Math.max(...staves.map(([, v]) => v.getNoteStartX())) + (i ? 4 : 0); staves.forEach(([, v]) => v.setNoteStartX(from));
+        b.fmt.format(b.vs, Math.max(20, x + w - from - 20));
+        b.vs.forEach((v, j) => v.draw(ctx, staves[j][1]));
         rxDrawStaffExtras(VF, ctx, b.rs, T, B, !opt.color ? null : (own) => { const cs = own.map(c => { const r = opt.color(idxs.indexOf(b.bi), c); return r ? r.main : RX_INK; }); return cs.every(c => c === cs[0]) ? cs[0] : RX_INK; });
         rxDrawFingers(ctx, b.fingers, 12.5);
+        (b.names || []).forEach(([when, name]) => { const c = b.cols.findIndex(q => q.rxAt >= when - 1e-6), sn = c >= 0 && (b.rs.byCol[c].t || b.rs.byCol[c].b); if (sn) said.push([sn.getAbsoluteX() - 2, name]); });
         at.push({ bi: b.bi, x: i ? x : L, w });
         x += w;
       });
       const svg = div.querySelector("svg"), ns = "http://www.w3.org/2000/svg";
-      let top = 20, bot = 26 + gap + 84;
+      let top = piece.line ? 58 : 20, bot = 26 + (one ? 84 : gap + 84);   // the staff begins at 66; a page of a piece leaves more room between its lines
       try { svg.querySelectorAll("path,rect,text").forEach(el => { const q = el.getBBox(); if (q.width || q.height) { top = Math.min(top, q.y); bot = Math.max(bot, q.y + q.height); } }); } catch (_) {}
-      const y0 = Math.floor(top - 14), h = Math.ceil(bot - y0 + 6), num = document.createElementNS(ns, "text");
-      num.setAttribute("x", L + 1); num.setAttribute("y", y0 + 11); num.setAttribute("class", "page-num"); num.textContent = l.bars[0].bi + 1; svg.appendChild(num);
+      // the names of the chords stand on one level, over everything in the line
+      if (said.length) { const y = Math.min(top - 7, 50); said.forEach(([nx, name]) => { const g = document.createElementNS(ns, "g"); g.innerHTML = muSym(nx, y, name, 21, "blue").replace('text-anchor="middle"', 'text-anchor="start"'); svg.appendChild(g); }); top = y - 19; }
+      const y0 = Math.floor(top - (piece.line ? 6 : 14)), h = Math.ceil(bot - y0 + 6), num = document.createElementNS(ns, "text");
+      // a line of a few bars needs no number until its second row, and an upbeat isn't counted
+      if (!piece.line || l !== lines[0]) { num.setAttribute("x", L + 1); num.setAttribute("y", piece.line ? 54 : y0 + 11); num.setAttribute("class", "page-num"); num.textContent = l.bars[0].bi + (piece.up ? 0 : 1); svg.appendChild(num); }
       if (opt.onBar) at.forEach(b => {
         const r = document.createElementNS(ns, "rect"), now = b.bi === opt.now;
         Object.entries({ x: b.x + 1.5, y: y0 + 16, width: b.w - 3, height: h - 18, rx: 10, class: "page-bar" + (now ? " is-now" : ""), role: "button", tabindex: 0, "aria-label": `Bar ${b.bi + 1}${now ? ", where you are" : ""}` }).forEach(([a, v]) => r.setAttribute(a, v));
@@ -534,6 +545,7 @@
       });
       svg.setAttribute("viewBox", `0 ${y0} ${width.toFixed(1)} ${h}`); svg.removeAttribute("width"); svg.removeAttribute("height"); svg.style.width = "100%"; svg.style.height = "auto";
     });
+    return lines.map(l => l.bars.length);
   }
   /* Every note Reflex teaches, low to high on each staff, in the colour of how well it is known. The staff runs off both
      sides of the screen. Beyond it, each ledger line runs on for as long as there are notes that need it. */
@@ -595,11 +607,13 @@
   }
   function rxRenderToday() {
     const d = new Date(), s = rxMem.s, now = Date.now(), today = rxMemToday(), m = rxM();
-    const going = !!(s && !rxMemStale() && !s.ending && s.n > 0);
-    const done = !going && Array.isArray(state.guidedHistory) && state.guidedHistory.some(h => h && !h.only && h.date === today);
+    const going = !!(s && !rxMemStale() && !s.ending && s.n > 0 && !s.practice);
+    const done = !going && rxLessonOver();
     const plan = rxPlanToday(), big = rxEl("tdBig"), go = rxEl("tdStart"), n = (k, w) => `${k} ${w}${k === 1 ? "" : "s"}`, played = Math.round(((rxTeacher().practiceLog || {})[today] || 0) / 60);
     const next = Object.keys(m.items).filter(id => RX_GROUP_OF[id]).map(id => m.items[id].due || Infinity).filter(t => t > now).sort((a, b) => a - b)[0];
-    const part = going ? Math.min(1, rxMemSessionSec() / Math.max(60, s.planSec || rxMemBudgetSec())) : 0, left = going ? Math.max(1, Math.round((s.planMins || rxLessonMins()) * (1 - part))) : 0;
+    // what is left of a lesson left partway: the rest of its questions, then the lines still to read
+    const ask = going ? s.planSec || rxMemBudgetSec() : 0, gone = going ? Math.min(ask, rxMemSessionSec()) : 0, lines = !going ? 0 : s.reading ? (s.reading.n - s.reading.i) * rxReadSec() : rxReadMins() * 60;
+    const left = going ? Math.max(1, Math.round(((s.runDone ? 0 : ask - gone) + lines) / 60)) : 0, part = going ? 1 - left / Math.max(left, s.planMins || rxLessonMins()) : 0;
     big.textContent = done ? "Done for today" : n(going ? left : plan.mins, "minute");
     big.classList.toggle("is-words", done);
     const parts = [plan.due ? `<span class="c-blue">${plan.due} to review</span>` : "", plan.news ? `<span class="c-new">${plan.news} new</span>` : ""].filter(Boolean).join(", ");
@@ -628,6 +642,7 @@
   // sample progress is eight weeks of lessons with some days missed, moved in time so that the last of them was yesterday
   async function rxSample(on) {
     try {
+      rxLessonDrop();
       if (!on) localStorage.removeItem(STORAGE_KEY);
       else {
         const s = await (await fetch("sample.json")).json(), day = 86400000, noon = iso => new Date(iso + "T12:00:00").getTime();
@@ -701,6 +716,8 @@
     const W = document.documentElement.clientWidth, wide = W >= 900, g = wide ? Math.max(7.4, Math.min(12, ((window.innerHeight - 124) / 7 - 39) / 7.5)) : W >= 640 ? 10 : 8.6, m = rxM();   // on a computer all seven fit the window
     rxEl("memKey").innerHTML = RX_KEYLINE;
     rxEl("topicCards").innerHTML = RX_TOPICS.map((tr, i) => { const ids = rxTrackItems(tr), met = ids.filter(id => rxSt(id)).length; return `<button type="button" class="sys" data-topic="${tr}"><span class="sys-h"><b>${rxEsc(RX_TRACK_NAME[tr])}</b><span><b>${met}</b> of ${ids.length}${i ? "" : " learned"}</span></span><span class="sys-pic">${muTrack(tr, W, g, { pad: rxGut(), up: 2, down: 1.5 })}</span></button>`; }).join("");
+    rxEl("readBtn").classList.toggle("hidden", !rxReadReady());
+    rxEl("readSub").textContent = "Tunes, piano pieces and song chords";
     rxEl("piecesSub").textContent = rxPieceName(state.pieceId);
     const ids = rxLearningNotes(), certs = RX_TRACKS.filter(tr => m.cert[tr]).length, f = rxExam("final");
     rxEl("weakBtn").classList.toggle("hidden", ids.length < 3);
@@ -836,7 +853,7 @@
   function rxAddProgress(theirs) {
     rxMergeInto(state, theirs);
     saveState(); loadState();
-    rxMem.s = null;
+    rxMem.s = null; rxLessonDrop();
     if (!rxPlaying) rxRenderPage(rxView);
   }
   function rxMergeInto(mine, other) {

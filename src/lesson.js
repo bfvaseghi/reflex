@@ -256,6 +256,7 @@
     const st = rxSt(c.id);
     if (c.kind === "test" && st) { const ago = rxAgoSay(st.lastSeen || st.intro), on = /^[A-Z]/.test(ago) ? "on " : ""; return st.fails ? `Missed ${on}${ago}` : (st.stage || 1) === 1 ? `You learned this ${on}${ago}` : `You last had this ${on}${ago}`; }
     if (c.kind === "step") return c.pick.step.again ? "You missed this one earlier" : s.introduced.includes(c.id) ? c.pick.step.last ? "Once more, then it waits until tomorrow" : "Again, without help this time" : "";
+    if (c.kind === "quiz") return s.log.filter(q => q.kind === "quiz").length < 2 ? "Play it if you know it. If you don’t, just wait." : "";
     if (c.kind === "row") return rxRowWhy(c);
     if (c.kind === "try" && c.pick.sure) return "You may know this one already";
     return "";

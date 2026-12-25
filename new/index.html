@@ -4158,7 +4158,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
 
   /* ---------- stay current: a restored window can hold an old copy of the page, so ask the site which build is live ---------- */
   (function rxWatchBuild() {
-    const mine = "20261224-213742";
+    const mine = "20261224-214117";
     const check = () => {
       try {
         fetch("sw.js", { cache: "no-store" }).then(r => (r.ok ? r.text() : "")).then(txt => {
@@ -13466,7 +13466,10 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     const el = rxEl("stProg"), s = rxMem.s; if (!el || !s) return;
     let parts = [1], done = [0];
     if (s.only) done = [rxOnlyDone(s)];
-    else if (s.quiz) { const L = s.quiz.ladders, n = L.reduce((a, l) => a + l.ids.length, 0), left = L.reduce((a, l) => a + (rxQuizOpen(s.quiz, l) ? l.ids.length - l.n : 0), 0); done = [s.ending ? 1 : Math.max(s.barAt || 0, 1 - left / Math.max(1, n))]; s.barAt = done[0]; }
+    else if (s.quiz) {   // asked, out of asked and still to ask. A ladder that opens later adds to what is left, but the bar never goes back
+      const L = s.quiz.ladders, now = s.cur && s.cur.kind === "quiz" && !s.cur.done ? 1 : 0, had = L.reduce((a, l) => a + l.n, 0) - now, left = L.reduce((a, l) => a + (rxQuizOpen(s.quiz, l) ? l.ids.length - l.n : 0), 0) + now;
+      done = [s.ending ? 1 : Math.max(s.barAt || 0, had / Math.max(1, had + left))]; s.barAt = done[0];
+    }
     else if (s.plan) {
       const f = rxDayDone(s), live = ["exam", "back", "fresh", "songs", "rhythm", "read"].filter(k => s.plan.sec[k] > 0);
       parts = live.map(k => Math.max(0.08, s.plan.sec[k] / Math.max(1, s.plan.total))); done = live.map(k => s.ending ? 1 : f[k]);
@@ -15246,6 +15249,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     const st = rxSt(c.id);
     if (c.kind === "test" && st) { const ago = rxAgoSay(st.lastSeen || st.intro), on = /^[A-Z]/.test(ago) ? "on " : ""; return st.fails ? `Missed ${on}${ago}` : (st.stage || 1) === 1 ? `You learned this ${on}${ago}` : `You last had this ${on}${ago}`; }
     if (c.kind === "step") return c.pick.step.again ? "You missed this one earlier" : s.introduced.includes(c.id) ? c.pick.step.last ? "Once more, then it waits until tomorrow" : "Again, without help this time" : "";
+    if (c.kind === "quiz") return s.log.filter(q => q.kind === "quiz").length < 2 ? "Play it if you know it. If you don’t, just wait." : "";
     if (c.kind === "row") return rxRowWhy(c);
     if (c.kind === "try" && c.pick.sure) return "You may know this one already";
     return "";

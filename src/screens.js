@@ -354,7 +354,10 @@
     const el = rxEl("stProg"), s = rxMem.s; if (!el || !s) return;
     let parts = [1], done = [0];
     if (s.only) done = [rxOnlyDone(s)];
-    else if (s.quiz) { const L = s.quiz.ladders, n = L.reduce((a, l) => a + l.ids.length, 0), left = L.reduce((a, l) => a + (rxQuizOpen(s.quiz, l) ? l.ids.length - l.n : 0), 0); done = [s.ending ? 1 : Math.max(s.barAt || 0, 1 - left / Math.max(1, n))]; s.barAt = done[0]; }
+    else if (s.quiz) {   // asked, out of asked and still to ask. A ladder that opens later adds to what is left, but the bar never goes back
+      const L = s.quiz.ladders, now = s.cur && s.cur.kind === "quiz" && !s.cur.done ? 1 : 0, had = L.reduce((a, l) => a + l.n, 0) - now, left = L.reduce((a, l) => a + (rxQuizOpen(s.quiz, l) ? l.ids.length - l.n : 0), 0) + now;
+      done = [s.ending ? 1 : Math.max(s.barAt || 0, had / Math.max(1, had + left))]; s.barAt = done[0];
+    }
     else if (s.plan) {
       const f = rxDayDone(s), live = ["exam", "back", "fresh", "songs", "rhythm", "read"].filter(k => s.plan.sec[k] > 0);
       parts = live.map(k => Math.max(0.08, s.plan.sec[k] / Math.max(1, s.plan.total))); done = live.map(k => s.ending ? 1 : f[k]);

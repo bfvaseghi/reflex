@@ -65,6 +65,12 @@
   /* What was heard, brought to the page. to: the last column that was certainly right. Everything before it has been played or passed. */
   function rxRowTake(r, f) {
     if (r && r.cols) {
+      // in a scale for both hands each note rings in the other, an octave away, so the right letter in another octave is never a slip there
+      r.cols.forEach((q, i) => {
+        if (!f.cols[i].rxHands) return; const same = (k) => f.spec[i].notes.some(m => rxMod(k - m, 12) === 0);
+        if (q.st === "wrong" && q.bad.every(same)) Object.assign(q, { st: "ok", bad: [], keys: f.spec[i].notes.slice(), low: 0.6 });
+        if (q.tried && same(q.tried.k)) { q.tried = null; q.extra = Math.max(0, q.extra - 1); }
+      });
       f.last = r; let to = -1; r.cols.forEach((q, i) => { if (q.st === "ok" && q.low > 0) to = i; });
       if (!f.closing) {
         while (rxRow === f && !f.closing && activeColIdx <= to && !f.done) {

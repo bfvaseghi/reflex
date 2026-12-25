@@ -54,9 +54,10 @@
   function rxCarols() { const d = new Date(), k = (d.getMonth() + 1) * 100 + d.getDate(); return k >= 1127 || k <= 106; }
 
   /* ---------- what you can read ---------- */
-  function rxReadKnown() {
+  // more: things still to be learned today, for a look ahead
+  function rxReadKnown(more) {
     const k = { t: new Set(), b: new Set(), keys: new Set(["C"]), sign: new Set(), beat: new Set([1]), chords: new Set() };
-    Object.keys(rxM().items).forEach(id => {
+    Object.keys(rxM().items).concat(more || []).forEach(id => {
       const f = rxFacet(id), key = rxKey(id);
       if (f === "note") { const p = POS_BY_ID[key]; if (p) k[p.clef === "treble" ? "t" : "b"].add(rxStepOf(p.letter, p.octave)); }
       else if (f === "ksr") k.keys.add(key); else if (f === "acc") k.sign.add(/#$/.test(key) ? 1 : -1);
@@ -96,16 +97,16 @@
     });
     return out;
   }
-  // the left hand under a tune: the bottom note of each chord, or the whole chord, near the last one and clear of the right hand
+  // the left hand under a tune: the bottom note of each chord, or the whole chord, near the last one and clear of the right hand. stand: on its own bottom note where it can be
   const RX_TRIAD = { "": [4, 7], 7: [4, 7], m: [3, 7], m7: [3, 7], dim: [3, 6] };
-  function rxUnder(tn, at, k, whole) {
+  function rxUnder(tn, at, k, whole, stand) {
     const key = KEY_SIGS[at.home].alter, src = KEY_SIGS[tn.sig].alter, shift = rxMod(at.by, 7); let last = null;
     const bars = [];
     for (const c of tn.ch) {
       const own = [];
       for (const name of c) {
         const m = /^([A-G])(#|b)?(m7|m|7|dim|)$/.exec(name), l = LETTERS[rxMod(LETTERS.indexOf(m[1]) + shift, 7)], act = (key[l] || 0) + (m[2] === "#" ? 1 : m[2] === "b" ? -1 : 0) - (src[m[1]] || 0);
-        const v = rxVoice(l, act, whole ? RX_TRIAD[m[3]] : null, k.b, last, 16, at.low - 2, 21, k, at.sig); if (!v) return null;
+        const v = rxVoice(l, act, whole ? RX_TRIAD[m[3]] : null, k.b, last, 16, at.low - 2, 21, k, at.sig, stand); if (!v) return null;
         last = v.notes; own.push(Object.assign(v, { name: l + (act === 1 ? "♯" : act === -1 ? "♭" : "") + (m[3] === "m7" ? "m7" : m[3]) }));
       }
       bars.push(own);
@@ -113,7 +114,7 @@
     return bars;
   }
   // a chord from its root: the arrangement of its notes nearest to the last chord, or to where the hand starts. third and fifth in half steps, or none for the root alone
-  function rxVoice(l, act, tri, met, last, lo, hi, home, k, sig) {
+  function rxVoice(l, act, tri, met, last, lo, hi, home, k, sig, stand) {
     const alter = KEY_SIGS[sig].alter, r = LETTERS.indexOf(l), pc = LETTER_SEMI[l] + act, tones = [[l, act]];
     if (tri) tri.forEach((up, i) => { const x = LETTERS[(r + 2 * (i + 1)) % 7]; let d = rxMod(pc + up - LETTER_SEMI[x], 12); if (d > 6) d -= 12; tones.push([x, d]); });
     if (tones.some(([x, a]) => Math.abs(a) > 1 || (a !== (alter[x] || 0) && (a ? !k.sign.has(a) : !k.sign.size)))) return null;
@@ -122,7 +123,7 @@
       let s = o * 7 + LETTERS.indexOf(tones[turn][0]); const notes = [];
       for (let j = 0; j < tones.length; j++) { const [x, a] = tones[(turn + j) % tones.length], want = LETTERS.indexOf(x); while (rxMod(s, 7) !== want) s++; notes.push([s, a]); }
       if (notes[0][0] < lo || notes[notes.length - 1][0] > hi || !notes.every(([q]) => met.has(q))) continue;
-      const far = Math.abs(notes.reduce((a, q) => a + q[0], 0) / notes.length - mid) + (last ? 0 : 0.6 * turn); if (!best || far < best.far) best = { notes, far };
+      const far = Math.abs(notes.reduce((a, q) => a + q[0], 0) / notes.length - mid) + (stand ? [0, 2, 7][turn] : last ? 0 : 0.6 * turn); if (!best || far < best.far) best = { notes, far };
     }
     return best;
   }
@@ -159,14 +160,28 @@
     });
   }
   const RX_SPLIT = { "4/4": [[4], [2, 2]], "3/4": [[3], [2, 1]], "2/4": [[2], [1, 1]], "6/8": [[3], [1.5, 1.5]] };   // a bar in one chord, or in two
-  function rxTuneMake(tn, h, at, under) {
-    const key = KEY_SIGS[at.home].alter, own = tn.bars.map(b => b.map(e => e.r ? e : { q: e.q, d: e.d, h: e.h, notes: [[e.s + at.by, (key[rxStepL(e.s + at.by)] || 0) + e.a]] })), full = tn.bars.length - (tn.ch ? tn.ch.length : 0); let bas = null, names = null;
-    if (under) {
-      const split = RX_SPLIT[tn.ts];
-      bas = tn.bars.map((b, i) => i < full ? rxRestCodes(b.reduce((a, e) => a + e.q, 0)).map(x => ({ q: RX_DUR_BEATS[x.d], d: x.d, r: 1 })) : under[i - full].map((v, j, l) => { const q = split[l.length - 1][j]; return { q, d: rxLenCode(q), notes: v.notes }; }));
-      names = tn.bars.map((b, i) => { if (i < full) return null; let x = 0; return under[i - full].map((v, j, l) => { const r = [x, v.name]; x += split[l.length - 1][j]; return r; }); });
+  /* What the left hand does with a bar's chords: hold them; play them a note at a time (step), or in eighths, low high middle high (run); or
+     the bottom note and then the rest (beat), which in three is a waltz. l is the bar's chords, each with its notes from the bottom up. */
+  function rxLeftBar(l, ts, how) {
+    const out = [], put = (q, notes) => out.push({ q, d: rxLenCode(q), notes }), split = RX_SPLIT[ts][l.length - 1], unit = ts === "6/8" || ts === "2/4" ? 0.5 : 1;
+    l.forEach((v, j) => {
+      const q = split[j], c = v.notes, up = c.slice(1);
+      if (how === "held" || c.length < 3) return put(q, c);
+      if (how === "beat") { const n = ts === "6/8" ? q / 1.5 : q; if (n < 2) return put(q, c); for (let i = 0; i < n; i++) put(q / n, i % (ts === "3/4" ? 3 : 2) ? up : [c[0]]); return; }
+      const n = Math.round(q / (how === "run" ? 0.5 : unit)), way = how === "run" ? [0, 2, 1, 2] : n % 3 === 0 ? [0, 1, 2] : n % 4 === 0 ? [0, 1, 2, 1] : [0, 2];
+      for (let i = 0; i < n; i++) put(q / n, [c[way[i % way.length]]]);
+    });
+    return out;
+  }
+  // under: the chords for its left hand, or, with a bass written for it, how many steps that moves
+  function rxTuneMake(tn, h, at, under, how, end) {
+    const key = KEY_SIGS[at.home].alter, move = (bars, by) => bars.map(b => b.map(e => e.r ? e : { q: e.q, d: e.d, h: e.h, notes: [[e.s + by, (key[rxStepL(e.s + by)] || 0) + e.a]] })), own = move(tn.bars, at.by), full = tn.bars.length - (tn.ch ? tn.ch.length : 0); let bas = null, names = null;
+    if (typeof under === "number") bas = move(tn.bas, under);
+    else if (under) {
+      bas = tn.bars.map((b, i) => i < full ? rxRestCodes(b.reduce((a, e) => a + e.q, 0)).map(x => ({ q: RX_DUR_BEATS[x.d], d: x.d, r: 1 })) : rxLeftBar(under[i - full], tn.ts, end && i === tn.bars.length - 1 ? "held" : how || "held"));   // a tune comes to rest
+      names = tn.bars.map((b, i) => { if (i < full) return null; let x = 0; const split = RX_SPLIT[tn.ts]; return under[i - full].map((v, j, l) => { const r = [x, v.name]; x += split[l.length - 1][j]; return r; }); });
     }
-    return { name: tn.name, ks: at.sig, beats: { "4/4": 4, "3/4": 3, "2/4": 2, "6/8": 6 }[tn.ts], hands: under ? 2 : 1, six: tn.ts === "6/8", ts: tn.ts, line: true, up: tn.bars[0].reduce((a, e) => a + e.q, 0) < { "4/4": 4, "3/4": 3, "2/4": 2, "6/8": 3 }[tn.ts] - 1e-6,
+    return { name: tn.name, ks: at.sig, beats: { "4/4": 4, "3/4": 3, "2/4": 2, "6/8": 6 }[tn.ts], hands: bas ? 2 : 1, six: tn.ts === "6/8", ts: tn.ts, line: true, up: tn.bars[0].reduce((a, e) => a + e.q, 0) < { "4/4": 4, "3/4": 3, "2/4": 2, "6/8": 3 }[tn.ts] - 1e-6,
       bars: rxToBars(h === "b" ? null : own, h === "b" ? own : bas, at.sig, names) };
   }
 
@@ -177,7 +192,7 @@
     if (rxPieceList) return rxPieceList;
     rxPieceList = [];
     RX_PDMX_IDS.forEach(id => {
-      const p = RX_PDMX[id], m = rxMeterOf(p), bars = p.bars.map(rxLined), up = rxBarLen(bars[0]) < m.len - 1e-6 ? 1 : 0, per = m.len >= 6 ? 2 : m.len >= 3 ? 4 : 8, key = (KEY_SIGS[p.ks] || KEY_SIGS.C).alter, compound = m.three;
+      const p = RX_PDMX[id], m = rxMeterOf(p), bars = p.bars.map(rxLined), up = rxBarLen(bars[0]) < m.len - 1e-6 ? 1 : 0, per = m.len >= 6 ? 2 : m.len >= 3 ? 4 : 8, key = (KEY_SIGS[p.ks] || KEY_SIGS.C).alter, compound = m.three, said = new Set();
       for (let i = up; i + per * 0.75 <= bars.length; i += per) {
         const own = bars.slice(i === up ? 0 : i, i + per), hands = {};
         [["t", "treble"], ["b", "bass"]].forEach(([h, clef]) => {
@@ -202,8 +217,9 @@
           hands[h] = { need: [...need], steps: l, used: used.size, marks, flat, n, all, move, lo: Math.min(...l), hi: Math.max(...l), beats: own.reduce((a, b) => a + rxBarLen(b), 0), held: !!(own[0][h][0] || {}).h };
         });
         const [, name, by] = /^(.*?)(?: \((.*)\))?$/.exec(p.name), base = { song: id, piece: p, name, by: by || "", from: i === up ? 0 : i, to: Math.min(bars.length, i + per), up: i === up && up > 0 }, fair = (x) => x.n >= 5 && x.n <= 30 && !x.held;
-        ["t", "b"].forEach(h => { if (fair(hands[h]) && hands[h].steps.length >= 3) rxPieceList.push(Object.assign({ id: `${id}.${i}`, h, f: [hands[h]] }, base)); });
-        if (hands.t.n >= 4 && hands.b.n >= 3 && hands.t.n + hands.b.n <= 44 && !hands.t.held && !hands.b.held) rxPieceList.push(Object.assign({ id: `${id}.${i}`, h: "2", f: [hands.t, hands.b] }, base));
+        const same = (h) => { const key = `${h}|${own.map(b => (h === "2" ? ["t", "b"] : [h]).map(q => b[q].map(e => `${e.d}${e.r ? "r" : e.h ? "h" : (b.cols[e.c] || { notes: [] }).notes.filter(x => (x[0] === "treble") === (q === "t")).map(x => x[4]).join(".")}`).join(" ")).join("/")).join("|")}`; if (said.has(key)) return true; said.add(key); return false; };
+        ["t", "b"].forEach(h => { if (fair(hands[h]) && hands[h].steps.length >= 3 && !same(h)) rxPieceList.push(Object.assign({ id: `${id}.${i}`, h, f: [hands[h]] }, base)); });
+        if (hands.t.n >= 4 && hands.b.n >= 3 && hands.t.n + hands.b.n <= 44 && !hands.t.held && !hands.b.held && !same("2")) rxPieceList.push(Object.assign({ id: `${id}.${i}`, h: "2", f: [hands.t, hands.b] }, base));
       }
     });
     return rxPieceList;
@@ -251,17 +267,101 @@
     return out;
   }
 
+  /* ---------- the book ----------
+     tunes-data.js holds thousands of tunes, enough to read for a hundred hours and more without meeting one again. A tune is a row, and only the
+     few that are being looked at are opened up. A row is its id; its time, mode, lowest note, reach, rhythms, how hard its hardest line is, and how
+     hard it would be in notes twice as long, or -- where it can't be written so; its name, or nothing where the source gives none that can be printed; who or where it is from; the year; its kind; and its lines, up to four, with a space between.
+     Every tune is written as if in C. In a line a letter is a step up from the lowest note, | is a bar line, and a figure is the length of
+     everything after it until the next one, from 0 for a whole note to 7 for a sixteenth. + and _ raise and lower a note, ~ is one held on, - is a rest.
+     After = come the chords, a bar to a comma, as the step of the bottom note and what is built on it; after / comes a bass of its own. */
+  const RX_BOOK_LEN = [[4, "w"], [3, "hd"], [2, "h"], [1.5, "qd"], [1, "q"], [0.75, "8d"], [0.5, "8"], [0.25, "16"]], RX_BOOK_TS = { 4: "4/4", 3: "3/4", 2: "2/4", 6: "6/8" };
+  // In notes twice as long, eighths are quarters and a line is two: the way a tune can be read before eighths have been met, or easily after
+  const RX_SLOW_TS = { "4/4": "4/4", "2/4": "4/4", "6/8": "3/4" };
+  let rxBookList = null;
+  function rxBook() {
+    if (rxBookList) return rxBookList;
+    rxBookList = RX_TUNES.split("\n").flatMap(row => {
+      const [id, m, name, by, year, kind, body] = row.split("\t"), mask = parseInt(m.slice(4, 7), 36), who = RX_TUNE_BY[by], need = []; for (let i = 0; i < 11; i++) if (mask >> i & 1) need.push(i + 1);
+      const t = { id, name: name || rxUp(who.slice(1)), by: name ? who : "", year: Number(year) || 0, kind, ts: RX_BOOK_TS[m[0]], mode: m[1] === "M" ? "" : m[1], lo: 28 + Number(m[2]), need, d: Number(m.slice(7, 9)) / 10, low: m.length > 11 ? 28 + Number(m[11]) - 7 * (m.charCodeAt(12) - 65) : 0, chords: body.includes("="), body };
+      return m[9] === "-" ? [t] : [t, Object.assign({}, t, { slow: t.ts, ts: RX_SLOW_TS[t.ts], need: [1, 2].concat(need.includes(3) ? 3 : [], need.includes(7) ? 4 : [], t.ts === "6/8" ? 5 : []), d: Number(m.slice(9, 11)) / 10 })];
+    });
+    return rxBookList;
+  }
+  function rxBookVoice(text, lo) {
+    let len = RX_BOOK_LEN[4], h = 0, a = 0;
+    return text.split("|").map(b => {
+      const out = [];
+      for (const c of b) {
+        if (c >= "0" && c <= "7") len = RX_BOOK_LEN[c]; else if (c === "~") h = 1; else if (c === "+") a = 1; else if (c === "_") a = -1;
+        else if (c === "-") out.push({ q: len[0], d: len[1], r: 1 });
+        else { out.push({ q: len[0], d: len[1], h, s: lo + c.charCodeAt(0) - 65, a }); h = a = 0; }
+      }
+      return out;
+    });
+  }
+  const rxBookChords = (text) => text.split(",").map(b => (b.match(/[0-6][+_]?[m7nd]?/g) || []).map(c => { const [, r, a, k] = /^(\d)([+_]?)(.?)$/.exec(c); return LETTERS[r] + (a === "+" ? "#" : a === "_" ? "b" : "") + ({ n: "m7", d: "dim" }[k] || k); }));
+  // the lines of a tune opened up, each as good as one of the songs above, and the tune as a whole, which has to find one place for all of them
+  function rxBookOpen(t) {
+    if (t.lines) return t.lines;
+    const one = (bars, x) => Object.assign({ id: t.id, song: t.id, name: t.name, by: t.by, year: t.year, kind: t.kind, sig: "C", mode: t.mode, ts: t.ts, bars, ch: null }, x, rxLineFacts(bars, t.ts));
+    return t.body.split(" ").flatMap(x => {
+      const [top, low] = x.split("/"), [tune, ch] = top.split("="), a = rxBookVoice(tune, t.lo), b = low ? rxBookVoice(low, t.low) : null, c = ch ? rxBookChords(ch) : null;
+      return t.slow ? rxSlowLines(a, b, c, t.slow).map(l => one(l.bars, { ch: l.ch, bas: l.bas })) : [one(a, { ch: c, bas: b })];
+    });
+  }
+  function rxSlowLines(top, low, ch, ts) {
+    const size = ts === "6/8" ? 3 : 4, was = { "4/4": 4, "2/4": 2, "6/8": 3 }[ts], from = 2 * (was - top[0].reduce((a, e) => a + e.q, 0)), first = Math.floor(from / size + 1e-6), up = from % size > 1e-6 ? 1 : 0;
+    const long = (bars) => {
+      const out = []; let t = from;
+      bars.forEach(b => b.forEach(e => { let q = 2 * e.q, on = true; while (q > 1e-6) { const k = Math.floor(t / size + 1e-6), d = Math.min(q, (k + 1) * size - t); (out[k - first] = out[k - first] || []).push(Object.assign({}, e, { q: d, d: rxLenCode(d), h: e.r ? 0 : on ? e.h : 1 })); on = false; t += d; q -= d; } }));
+      return out;
+    };
+    const a = long(top), b = low && long(low), c = ch && (ts === "2/4" ? ch : ch.flatMap(x => x.length > 1 ? [[x[0]], [x[1]]] : [x, x])), out = [];
+    for (let i = 0; i < a.length;) { let j = i + 4 + (i ? 0 : up); if (a.length - j < 2) j = a.length; const none = c ? a.length - c.length : 0; out.push({ bars: a.slice(i, j), bas: b && b.slice(i, j), ch: c && c.slice(Math.max(0, i - none), Math.max(0, j - none)) }); i = j; }
+    return out;
+  }
+  const rxBookWhole = (lines, own) => { const l = lines.map(own); return Object.assign({}, l[0], { bars: l.flatMap(x => x.bars), notes: [...new Map(l.flatMap(x => x.notes).map(n => [n.join("|"), n])).values()], lo: Math.min(...l.map(x => x.lo)), hi: Math.max(...l.map(x => x.hi)), marks: l.reduce((a, x) => a + x.marks, 0), ch: l.every(x => x.ch) ? l.flatMap(x => x.ch) : null }); };
+  const RX_LEFT = [["held", false, 1.6], ["held", true, 2.8], ["step", true, 2.5], ["beat", true, 3.1], ["run", true, 3.9]];   // what the left hand can do, and how much harder the line gets
+  /* The ways a tune can be read by a hand, or by both: where it stands and what is under it. Each is its lines in order, with how hard they are. */
+  function rxBookWays(t, h, k) {
+    const lines = rxBookOpen(t), bass = lines[0].bas, own = h === "b" && bass ? (x) => Object.assign({}, x, { bars: x.bas, ch: null }, rxLineFacts(x.bas, t.ts)) : (x) => x, mine = lines.map(own), all = rxBookWhole(mine, x => x), n = mine.length, out = [];
+    const hand = h === "2" ? "t" : h, keyed = (sig) => sig === "C" ? 1 : 1.5;
+    if (h === "2" && !bass && !all.ch) return out;
+    const at = rxPlaces(all, hand, k).sort((a, b) => a.mid - b.mid).slice(0, 9);
+    const way = (p, make, hard) => { const d = mine.map(hard); out.push({ d: Math.max(...d), w: keyed(p.sig) * Math.exp(-p.mid / 5), sig: p.sig, home: p.home, list: mine.map((x, i) => ({ d: d[i], make: () => make(x, i) })) }); };
+    at.forEach(p => {
+      const hard = (more) => (x) => rxHard(x, Object.assign({}, p, { marks: p.marks / n, more }));
+      if (h !== "2") return way(p, x => rxTuneMake(x, h, p), hard(h === "b" ? 0.3 : 0));
+      if (bass) {
+        // the bass moves as far as the tune does, or an octave more or less, and stays under it
+        const low = lines.map(x => rxLineFacts(x.bas, t.ts)), notes = [...new Map(low.flatMap(x => x.notes).map(q => [q.join("|"), q])).values()], key = KEY_SIGS[p.home].alter, print = KEY_SIGS[p.sig].alter || {};
+        const by = [p.by, p.by - 7, p.by + 7].find(b => Math.max(...notes.map(q => q[0])) + b <= p.low + 1 && notes.every(([s, a]) => { const l = rxStepL(s + b), act = (key[l] || 0) + a; return k.b.has(s + b) && Math.abs(act) < 2 && (act === (print[l] || 0) || (act ? k.sign.has(act) : k.sign.size)); }));
+        if (by != null) way(p, x => rxTuneMake(x, "t", p, by), (x, i) => { const one = [hard(0)(x), rxHard(low[i], { used: p.used, sig: p.sig, marks: p.sig === p.home ? low[i].marks : 2 * low[i].marks })]; return Math.max(...one) + 1.4 + 0.45 * Math.min(...one); });
+        return;
+      }
+      [["held", false], ["held", true], ["", true]].forEach(([own, whole]) => {   // broken chords and waltzes stand on the bottom note of the chord
+        const u = rxUnder(all, p, k, whole, !own); if (!u) return; let from = 0; const part = lines.map(x => u.slice(from, from += x.ch.length));
+        RX_LEFT.forEach(([how, full, more]) => {
+          if ((own ? how !== own || full !== whole : how === "held") || (how === "run" && (t.ts === "2/4" || t.ts === "6/8")) || ((how === "run" || (how === "step" && t.ts === "2/4")) && !k.beat.has(6))) return;
+          way(p, (x, i) => rxTuneMake(x, "t", p, part[i], how, i === n - 1), hard(more));
+        });
+      });
+    });
+    return out;
+  }
+
   /* ---------- which line next ---------- */
   const RX_READ_START = { t: 1.2, b: 0.9, 2: 2.6 };   // how hard the first ones are, for each hand and for both
   function rxReadLog() { const t = rxTeacher(); if (!t.read || !t.read.lv) t.read = { lv: Object.assign({}, RX_READ_START), seen: {}, log: [] }; return t.read; }
   // everything that can be read today, by hand: each with the places it can stand and how hard it is in each
-  function rxReadPool() {
-    const k = rxReadKnown(), pool = [], keyed = (sig) => sig === "C" ? 1 : 1.5;
+  function rxReadPool(more) {
+    const k = rxReadKnown(more), pool = [], keyed = (sig) => sig === "C" ? 1 : 1.5;
     rxTunes().forEach(tn => {
       if ((tn.kind === "x" && !rxCarols()) || !tn.need.every(x => k.beat.has(x))) return;
+      const n = tn.bars.flat().filter(q => !q.r && !q.h).length, full = n < 6 ? 0.1 : n < 8 ? 0.5 : 1;   // four long notes are little to read
       ["t", "b"].forEach(h => {
         const at = rxPlaces(tn, h, k); if (!at.length) return;
-        const put = (hand, opts) => { if (opts.length) pool.push({ id: tn.id, song: tn.song, h: hand, name: tn.name, by: tn.by, year: tn.year, kind: tn.kind, mode: tn.mode, w: tn.kind === "x" ? 1.6 : 1, opts }); };
+        const put = (hand, opts) => { if (opts.length) pool.push({ id: tn.id, song: tn.song, h: hand, name: tn.name, by: tn.by, year: tn.year, kind: tn.kind, mode: tn.mode, w: (tn.kind === "x" ? 1.6 : 1) * full, opts }); };
         const opt = (p, more, under) => ({ d: rxHard(tn, Object.assign({ more }, p)), w: keyed(p.sig) * Math.exp(-p.mid / 5), sig: p.sig, home: p.home, make: () => rxTuneMake(tn, h, p, under) });
         put(h, at.map(p => opt(p, h === "b" ? 0.3 : 0)));
         if (h === "t" && tn.ch) put("2", at.flatMap(p => [[false, 1.6], [true, 2.8]].map(([whole, more]) => { const u = rxUnder(tn, p, k, whole); return u && opt(p, more, u); }).filter(Boolean)));
@@ -272,55 +372,140 @@
       const met = x.h === "2" ? [k.t, k.b] : [k[x.h]];
       if (!x.f.every((f, i) => f.need.every(n => k.beat.has(n)) && f.steps.every(s => met[i].has(s)) && (f.marks === 0 || ((f.flat === 0 || k.sign.has(-1)) && (f.flat === f.marks || k.sign.has(1)))))) return;
       const d = x.f.map((f, i) => rxHard(f, { used: f.used, sig: ks, marks: f.marks / 2, ledger: rxLedgers(x.h === "2" ? "tb"[i] : x.h, f.steps), more: 0.9 * (f.all / f.n - 1) })), hard = x.h === "2" ? Math.max(...d) + 1.4 + 0.45 * Math.min(...d) : d[0] + (x.h === "b" ? 0.3 : 0);
-      pool.push({ id: x.id, song: x.song, h: x.h, name: x.name, by: x.by, kind: "c", w: 0.8, opts: [{ d: hard, w: keyed(ks), sig: ks, home: "", make: () => rxPieceMake(x) }] });
+      pool.push({ id: x.id, song: x.song, h: x.h, name: x.name, by: x.by, kind: "c", from: x.from, to: x.to, w: 0.8, opts: [{ d: hard, w: keyed(ks), sig: ks, home: "", make: () => rxPieceMake(x) }] });
     });
     rxCompLines(k).forEach(x => pool.push({ id: x.id, song: x.song, h: "2", name: x.name, by: "", kind: "s", most: x.most, w: x.w / 12, opts: [{ d: x.d, w: 1, sig: x.sig, home: "", make: x.make }] }));
     return pool;
   }
   // whether there is enough to read yet; looked up once for each thing learned
   let rxReadHas = { at: "", n: 0 };
-  function rxReadReady() { const at = `${rxMemToday()}|${Object.keys(rxM().items).length}`; if (rxReadHas.at !== at) rxReadHas = { at, n: new Set(rxReadPool().filter(g => g.h !== "2").map(g => g.song)).size }; return rxReadHas.n >= 3; }
-  const rxReadMins = () => rxReadReady() ? Math.max(2, Math.min(6, Math.round(rxLessonMins() * 0.44) / 2)) : 0;   // out of a lesson: 2 minutes of 10, 4½ of 20, 6 of 30
+  const rxReadSongs = (pool) => new Set(pool.filter(g => g.h !== "2").map(g => g.song)).size;
+  function rxReadReady() { const at = `${rxMemToday()}|${Object.keys(rxM().items).length}`; if (rxReadHas.at !== at) rxReadHas = { at, n: rxReadSongs(rxReadPool()) }; return rxReadHas.n >= 3; }
+  function rxReadWith(ids) { return rxReadSongs(rxReadPool(ids)) >= 3; }
   function rxReadSec() { return Math.max(22, Math.min(75, rxReadLog().sec || 38)); }   // what one line takes, reading it and looking at how it went
-  const rxReadCount = () => Math.max(2, Math.min(12, Math.round(rxReadMins() * 60 / rxReadSec())));
+  // how long ago a line was read: the other hand's turn with the same tune counts too
+  const rxReadAgo = (rd, today, id, song) => { const l = [rd.seen[id], rd.seen[song]].filter(x => x != null); return l.length ? today - Math.max(...l) : Infinity; };
+  const rxReadFresh = (n) => n === Infinity ? 1 : n < 14 ? 0.002 : n < 45 ? 0.03 : n < 120 ? 0.25 : 0.7;
+  const rxReadNear = (aim) => (o) => Math.exp(-Math.pow((o.d - aim) / 0.8, 2)) * o.w;
   function rxReadPick(L) {
     const rd = rxReadLog(), today = rxDayNo(rxMemToday()), both = Math.min(rd.lv.t, rd.lv.b) >= 1.7 && L.pool.some(g => g.h === "2"), turn = both ? ["t", "b", "2"] : ["t", "b"];
-    const fresh = (g) => { const last = rd.seen[`${g.id}|${g.h}`]; if (last == null) return 1; const n = today - last; return n < 14 ? 0.002 : n < 45 ? 0.03 : n < 120 ? 0.25 : 0.7; };
     for (let j = 0; j < turn.length; j++) {
-      const h = turn[(L.i + today + j) % turn.length], aim = rd.lv[h] + 0.25, near = (o) => Math.exp(-Math.pow((o.d - aim) / 0.8, 2)) * o.w;
-      const list = L.pool.filter(g => g.h === h && !L.songs.has(g.song)).map(g => ({ g, w: g.w * fresh(g) * (L.kinds[g.kind] ? 0.7 : 1) * Math.max(...g.opts.map(near)) })), got = rxDraw(list);
-      if (got) { const o = rxDraw(got.g.opts.map(x => ({ x, w: near(x) }))).x; return { g: got.g, o, h, d: o.d }; }
+      const h = turn[(L.i + today + j) % turn.length], near = rxReadNear(rd.lv[h] + 0.25);
+      const list = L.pool.filter(g => g.h === h && !L.songs.has(g.song)).map(g => ({ g, new: rxReadAgo(rd, today, `${g.id}|${g.h}`, g.song) > 120, fit: Math.max(...g.opts.map(near)), w: 0 }));
+      list.forEach(x => { x.w = x.g.w * rxReadFresh(rxReadAgo(rd, today, `${x.g.id}|${h}`, x.g.song)) * (L.kinds[x.g.kind] ? 0.7 : 1) * x.fit; });
+      // the tunes most people know come first; as the ones at your level are used up, the book takes over
+      const left = list.filter(x => x.new && x.fit > 0.35).length;
+      if (left < 8 && Math.random() * 8 > left) { const c = rxBookPick(L, h, true); if (c) return c[0]; }
+      const got = rxDraw(list); if (got) { const o = rxDraw(got.g.opts.map(x => ({ x, w: near(x) }))).x; return { g: got.g, o, h, d: o.d, last: true }; }
     }
     return null;
+  }
+  /* What comes next when you read for as long as you like: a tune, a stretch of a piano piece or a row of chords, taken to its end four bars at a
+     time. The kinds share the time, the hands take turns, and what has been read doesn't come back for months. */
+  const RX_BOOK_SHARE = { p: 3, f: 2.6, x: 2.4, g: 2.4, t: 2.2, b: 1.8, c: 2.2, s: 1.2 };
+  let rxSongList = null;
+  function rxSongBook() {
+    if (rxSongList) return rxSongList;
+    const by = new Map(); rxTunes().forEach(x => { if (!by.has(x.song)) by.set(x.song, []); by.get(x.song).push(x); });
+    rxSongList = [...by.values()].map(l => ({ id: l[0].song, name: l[0].name, by: l[0].by, year: l[0].year, kind: l[0].kind, ts: l[0].ts, mode: l[0].mode, need: [...new Set(l.flatMap(x => x.need))], d: Math.max(...l.map(x => rxHard(x, { marks: x.marks }))), low: 0, chords: l.every(x => x.ch), lines: l }));
+    return rxSongList;
+  }
+  // the lines of one piece that follow on from each other, from each one that is new to you
+  function rxPieceRuns(L, h, rd, today) {
+    const own = L.pool.filter(g => g.kind === "c" && g.h === h).sort((a, b) => a.song === b.song ? a.from - b.from : a.song < b.song ? -1 : 1), seen = (g) => rxReadAgo(rd, today, `${g.id}|${h}`) <= 120, out = [];
+    own.forEach((g, i) => { if (seen(g)) return; const l = [g]; for (let z = own[i + 1]; z && l.length < 4 && z.song === g.song && z.from - l[l.length - 1].to <= 4 && !seen(z); z = own[i + l.length]) l.push(z); out.push(l); });
+    return out;
+  }
+  function rxReadTurns(L, rd) {
+    const own = state.readHands || "", two = L.pool.some(g => g.h === "2"), lv = Math.min(rd.lv.t, rd.lv.b);
+    return own === "2" && !two ? ["t", "b"] : own ? [own] : !two || lv < 1.7 ? ["t", "b"] : lv < 3.2 ? ["t", "b", "2"] : ["t", "2", "b", "2"];
+  }
+  function rxBookPick(L, hand, one) {
+    const rd = rxReadLog(), k = L.known || (L.known = rxReadKnown()), today = rxDayNo(rxMemToday()), turn = hand ? [hand] : rxReadTurns(L, rd), all = rxBook().concat(one ? [] : rxSongBook()), carols = rxCarols();
+    // first what is new and near your level, then further from it, for the hand whose turn it is and then for the others; only then what was read
+    // longest ago. It never runs out
+    for (const steps of [[[0.6, 0], [1.4, 0], [3, 0]], [[1.4, 1], [9, 1]], [[9, 2]]]) for (let j = 0; j < turn.length; j++) {
+      const h = turn[(L.tunes + j) % turn.length], aim = rd.lv[h] + 0.25, near = rxReadNear(aim), by = {};
+      const add = (kind, x) => { (by[kind] = by[kind] || []).push(x); };
+      for (const [wide, old] of steps) {
+        Object.keys(by).forEach(x => delete by[x]);
+        all.forEach(t => {
+          if ((t.kind === "x" && !carols) || L.songs.has(t.id) || (h === "2" && !t.chords && !t.low)) return;
+          const least = h === "2" ? t.low ? 2.2 : 1.6 : h === "b" ? 0.3 : 0, most = h === "2" ? t.low ? 4 : 3.9 : least + 0.6;
+          if (t.slow && wide < 1 && aim > 2 && k.beat.has(6)) return;   // once eighths have been met, tunes come as they are written while there are enough
+          if (t.d + least > aim + wide || t.d + most < aim - wide || !t.need.every(x => k.beat.has(x))) return;
+          const ago = rd.seen[t.id] == null ? Infinity : today - rd.seen[t.id]; if (old ? ago < 4 - 2 * old : ago <= 120) return;
+          // a line of a song that a lesson has had is left out
+          if (t.lines && !old) { const left = t.lines.filter(x => !["t", "b", "2"].some(q => rxReadAgo(rd, today, `${x.id}|${q}`) <= 120)); if (!left.length) return; if (left.length < t.lines.length) t = Object.assign({}, t, { lines: left, chords: left.every(x => x.ch) }); if (h === "2" && !t.chords) return; }
+          add(t.kind, { t, ago });
+        });
+        if (!one) {
+          rxPieceRuns(L, h, rd, today).forEach(l => { if (!L.songs.has(l[0].id) && Math.abs(l[0].opts[0].d - aim) < wide + 0.6) add("c", { run: l, ago: 0 }); });
+          if (h === "2") L.pool.forEach(g => { if (g.kind === "s" && !L.songs.has(g.id) && (old || rxReadAgo(rd, today, `${g.id}|2`) > 120) && Math.abs(g.opts[0].d - aim) < wide) add("s", { run: [g], ago: 0 }); });
+        }
+        for (let kinds = Object.keys(by).map(x => ({ x, w: (RX_BOOK_SHARE[x] || 1) * (L.kinds[x] ? 0.35 : 1) })); kinds.length;) {
+          const kind = rxDraw(kinds).x; kinds = kinds.filter(q => q.x !== kind);
+          let l = by[kind]; if (old) l = l.sort((a, b) => b.ago - a.ago).slice(0, 40);
+          const some = []; while (l.length && some.length < 16) some.push(l.splice(Math.floor(Math.random() * l.length), 1)[0]);
+          const ways = some.flatMap(({ t, run }) => run ? rxRunWays(run, near) : rxBookWays(t, h, k).map(o => ({ t, o, w: near(o) }))).filter(x => x.w > (wide > 1 ? 1e-9 : 0.05)), got = rxDraw(ways); if (!got) continue;
+          const { t, o } = got, g = t.g || { id: t.id, song: t.id, h, name: t.name, by: t.by, year: t.year, kind: t.kind, mode: t.mode };
+          const list = o.list.map((x, i) => ({ g: x.g || g, o: { sig: x.sig || o.sig, home: o.home, make: x.make }, h, d: x.d, part: i, last: i === o.list.length - 1, tune: t.id }));
+          return one ? [Object.assign(list[0], { last: true })] : list;
+        }
+      }
+    }
+    return null;
+  }
+  // a stretch of a piece stops before a line that is much harder than the first
+  function rxRunWays(run, near) {
+    const first = run[0].opts[0], n = run.findIndex((g, i) => i && g.opts[0].d > first.d + 0.9), l = run.slice(0, n < 0 ? run.length : n);
+    return run[0].opts.map(o => ({ t: { id: run[0].id, g: run[0] }, o: { d: o.d, sig: o.sig, home: o.home, list: l.length > 1 ? l.map(g => ({ d: g.opts[0].d, make: g.opts[0].make, sig: g.opts[0].sig, g })) : [{ d: o.d, make: o.make, sig: o.sig, g: run[0] }] }, w: near(o) * run[0].w }));
   }
 
   /* ---------- one line after another ---------- */
   let rxRead = null;
   function rxReadStart(opts) {
     const from = opts.from || {};   // where a lesson left partway had got to
-    rxRead = { lesson: !!opts.lesson, n: opts.n || 0, i: from.i || 0, songs: new Set(from.songs || []), kinds: {}, done: from.done || [], miss: from.miss || {}, keep: opts.from || null, onClose: opts.onClose, pool: rxReadPool(), t0: performance.now() };
+    rxRead = { lesson: !!opts.lesson, n: opts.n || 0, i: from.i || 0, songs: new Set(from.songs || []), kinds: {}, done: from.done || [], miss: from.miss || {}, keep: opts.from || null, onClose: opts.onClose, pool: rxReadPool(), t0: performance.now(), queue: [], held: null, was: null, tunes: (rxReadLog().turn || 0), sec: 0, lines: 0, notes: 0, ok: 0, since: 0 };
+    const past = document.getElementById("rxTakePast"); if (past) past.innerHTML = "";
     rxReadNext();
   }
+  /* The next line: the one that was waiting while an earlier one was played again, the rest of the tune, or something new. */
   function rxReadNext() {
     const L = rxRead; if (!L) return;
-    let c = null;
-    if (!L.n || L.i < L.n) { c = rxReadPick(L); if (!c && L.songs.size) { L.songs.clear(); c = rxReadPick(L); } }
+    let c = L.held; L.held = null;
+    if (!c && L.queue.length) c = L.queue.shift();
+    if (!c && L.n && L.i < L.n) { c = rxReadPick(L); if (!c && L.songs.size) { L.songs.clear(); c = rxReadPick(L); } }
+    else if (!c && !L.n) { let l = rxBookPick(L); if (!l && L.songs.size) { L.songs.clear(); l = rxBookPick(L); } if (l) { c = l.shift(); L.queue = l; L.tunes++; rxReadLog().turn = L.tunes % 12; L.kinds = {}; } }
     if (!c) { rxCloseTake(); return; }
-    L.i++; L.cur = c; L.songs.add(c.g.song); L.kinds[c.g.kind] = 1; L.at = performance.now();
-    BEGINNER_PIECES.rx_line = c.o.make();
+    if (!c.shown) { c.shown = true; L.i++; L.songs.add(c.tune || c.g.song); if (L.songs.size > 400) L.songs.clear(); L.kinds[c.g.kind] = 1; }
+    L.cur = c; L.at = performance.now(); if (!c.piece) { c.piece = c.o.make(); c.piece.more = !c.last; }
+    BEGINNER_PIECES.rx_line = c.piece;
+    if (rxTake && rxTake.line) { Object.assign(rxTake, { line: c, lesson: L.lesson }); rxShowTake(); return; }
     rxOpenTake({ pieceId: "rx_line", from: 0, bars: 99, lesson: L.lesson, line: c, onClose: () => { const l = rxRead; rxRead = null; if (l && l.onClose) l.onClose(l); } });
   }
-  const RX_READ_HAND = { t: "Right hand", b: "Left hand", 2: "Both hands" };
-  function rxReadSub(c) {
-    if (c.marked) return `${RX_READ_HAND[c.h]}. Once more, from the top.`;
-    const L = rxRead, key = c.o.home && c.o.home === c.o.sig && c.o.sig !== "C" ? c.g.mode === "m" ? `, in ${RX_REL_MINOR[c.o.sig]} minor` : c.g.mode ? "" : `, in ${rxNice(c.o.sig)}` : "";
-    return `${L && L.n ? `Line ${L.i} of ${L.n}. ` : ""}${RX_READ_HAND[c.h]}${key}.${rxReadLog().log.length < 3 ? " Play it once, straight through, and keep going past a slip." : ""}`;
+  // another tune in place of this one
+  function rxReadSwap() {
+    const L = rxRead; if (!L || !rxTake || !rxTake.line || rxTake.over) return;
+    if (rxTake.rec) rxStopTake(true);
+    if (L.cur && !L.cur.marked) L.i--;
+    L.queue = []; L.held = null; rxReadNext();
   }
-  // what it was, once it has been played
+  const RX_READ_HAND = { t: "Right hand", b: "Left hand", 2: "Both hands" };
+  // which hand and which key
+  function rxReadWhat(c) { return RX_READ_HAND[c.h] + (c.o.home && c.o.home === c.o.sig && c.o.sig !== "C" ? c.g.mode === "m" ? `, in ${RX_REL_MINOR[c.o.sig]} minor` : c.g.mode ? "" : `, in ${rxNice(c.o.sig)}` : ""); }
+  const rxSome = (n, w) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`;
+  function rxReadSub(c) {
+    const L = rxRead; if (c.marked) return "Once more, from the top";
+    if (L && L.n) return `Line ${L.i} of ${L.n}`;
+    if (rxReadLog().log.length < 3) return "Play it once, straight through, and keep going past a slip.";
+    const min = L ? Math.round(L.sec / 60) : 0; return L && L.lines ? min ? `${rxSome(min, "minute")}, ${rxSome(L.lines, "line")}` : rxSome(L.lines, "line") : "Play when you’re ready";
+  }
+  // what it was, once it has been played to its end
   function rxReadName(c) {
-    const g = c.g, by = g.by && g.by[0] === "@" ? rxUp(g.by.slice(1)) : g.by || "", year = g.year && (g.kind === "p" || by) ? String(g.year) : "";
-    const who = by && year ? `${by}, ${year}` : by || (year ? `From ${year}` : ""), what = g.kind === "s" ? g.most ? "The four chords pop songs use most" : "Four chords, the way songs play them" : who;
-    return [g.name, `${what ? `${what}. ` : ""}${g.kind === "s" ? "" : `${RX_READ_HAND[c.h]}.`}`.trim()];
+    const g = c.g, by = g.by && g.by[0] === "@" ? g.by.slice(1) : "", who = !by && g.by || "", year = g.year && (g.kind === "p" || g.by) ? String(g.year) : "";
+    if (g.kind === "s") return `<b>${g.name}</b>, ${g.most ? "the four chords pop songs use most" : "four chords, the way songs play them"}.`;
+    return `<b>${g.name}</b>${by ? `, ${by}` : who ? ` by ${who}${year ? `, ${year}` : ""}` : year ? `, from ${year}` : ""}.`;
   }
   // what a lesson's reading was, by name: the ones that went best, and how many others
   function rxReadSum(l) {
@@ -337,20 +522,20 @@
   function rxReadSay(result) {
     const p = rxTake.piece, ev = rxTake.events, flats = (KEY_SIGS[p.ks] || KEY_SIGS.C).type === "flat", bpm = Math.round(result.bpm / (p.six ? 1.5 : 1)), nice = (m, asked) => rxWrongName(m, asked, flats);
     let last = result.res.length - 1; while (last > 0 && !result.res[last].found) last--;
-    const short = result.res.length - 1 - last >= 2, stops = result.res.slice(0, last + 1).filter(r => r.pause).length, at = (r) => `bar ${Math.max(1, r.bar - (p.up ? 1 : 0))}`, speed = `at about ${bpm} beats a minute`;
+    const short = result.res.length - 1 - last >= 2, stops = result.res.slice(0, last + 1).filter(r => r.pause).length, at = (r) => `bar ${Math.max(1, r.bar - (p.up ? 1 : 0))}`;
     const wrong = [], lost = [];
     result.res.slice(0, last + 1).forEach((r, i) => r.notes.forEach((n, j) => { if (n.ok) return; const name = ev[i].notes[j].name; if (n.wrong != null && !/n/.test(name)) wrong.push(`${nice(n.wrong, name)} for ${name} in ${at(r)}`); else lost.push([at(r), name, n.hand]); }));
-    const one = result.right === result.total ? `<b>All ${result.total} notes</b>, ${stops ? "" : "without stopping, "}${speed}.` : `<b>${result.right} of ${result.total} notes</b>${last >= 3 ? `, ${speed}` : ""}.`;
+    const one = `<b>${result.right === result.total ? `All ${result.total}` : `${result.right} of ${result.total}`} notes</b>${last >= 3 ? ` <span class="read-pace" title="${bpm} beats a minute">${p.six ? "♩." : "♩"} = ${bpm}</span>` : ""}`;
     const more = []; if (short) more.push(`You got as far as ${at(result.res[last])}.`);
     if (wrong.length) more.push(`You played ${rxAndList([...new Set(wrong)].slice(0, 3))}.`);
     if (lost.length) {   // by the bar: “C and E in bar 1”; the same note in both hands is “either C”
       const bars = [...new Set(lost.map(l => l[0]))].map(b => { const own = lost.filter(l => l[0] === b); return `${rxAndList([...new Set(own.map(l => l[1]))].map(x => new Set(own.filter(l => l[1] === x).map(l => l[2])).size > 1 ? `either ${x}` : x))} in ${b}`; });
       more.push(`Reflex didn’t hear ${lost.length > 4 ? `${lost.length} of them, marked in red` : rxAndList(bars)}.`);
     }
-    if (stops) more.push(`You stopped ${rxTimes(stops)}. Slower is fine if it keeps going.`);
+    if (stops) more.push(`You stopped ${rxTimes(stops)}.${stops > 1 ? " Slower is fine if it keeps going." : ""}`);
     const amber = result.res.some(r => r.found && (r.pause || r.timingOff)), gray = result.res.some(r => r.notes.some(n => n.unsure)), red = result.res.slice(0, last + 1).some(r => r.notes.some(n => !n.ok));
-    const k = (c, t) => `<span class="rx-k"><span style="color:var(--${c})">■</span> ${t}</span>`, key = amber || gray || red ? `<p class="rx-take-key">${[k("ok", "right"), amber && k("hm", "late, early or after a stop"), red && k("no", "missed"), gray && k("wait", "hidden by another note")].filter(Boolean).join(" ")}</p>` : "";
-    return `<p class="rx-take-head">${one}</p>${more.length ? `<p>${more.join(" ")}</p>` : ""}${key}`;
+    const k = (c, t) => `<span class="rx-k"><span style="color:var(--${c})">■</span> ${t}</span>`, key = (amber || gray) && rxReadLog().log.length < 30 ? `<p class="rx-take-key">${[amber && k("hm", "late, early or after a stop"), gray && k("wait", "hidden by another note")].filter(Boolean).join(" ")}</p>` : "";
+    return [one, more.length ? `<p>${more.join(" ")}</p>` : "", key];
   }
   /* What a line changes. Only the first time through counts. It moves how hard the next one is, and it is kept, so that Stats can say how
      well you read. A slip in the middle of a line is mostly the hand or the hurry, so a note is taken for forgotten only when it was missed at
@@ -362,16 +547,22 @@
   }
   function rxReadMark(result) {
     const L = rxRead, c = L && L.cur; if (!c || c.marked) return; c.marked = true;
-    const rd = rxReadLog(), today = rxMemToday(), lv = rd.lv, got = result.right / Math.max(1, result.total), stops = result.res.filter(r => r.pause).length, quick = rd.log.filter(x => x.h === c.h).length < 3 ? 2 : 1, was = lv[c.h];
-    if (got >= 0.95 && stops <= 1) lv[c.h] = Math.max(was, c.d) + (got === 1 && !stops ? 0.5 : 0.35) * quick;
-    else if (got >= 0.85) lv[c.h] = was + 0.1;
-    else if (got >= 0.7) lv[c.h] = Math.min(was, c.d + 0.3) - 0.2;
-    else lv[c.h] = Math.min(was, c.d) - 0.5;
-    lv[c.h] = Math.round(100 * Math.max(0.8, Math.min(10, lv[c.h]))) / 100;
-    rd.seen[`${c.g.id}|${c.h}`] = rxDayNo(today);
+    const rd = rxReadLog(), today = rxMemToday(), lv = rd.lv, stops = result.res.filter(r => r.pause).length, got = result.right / Math.max(1, result.total), was = lv[c.h], own = rd.log.filter(x => x.h === c.h);
+    /* The level settles where about 93 notes in 100 are right: hard enough to be reading, easy enough to keep going. A line read without a slip
+       moves it up, more so when several in a row were, so that it finds you quickly; an easy line of a tune says little, and a line above
+       your level that went badly counts for less. */
+    let run = got === 1 && !stops ? 1 : 0; for (let i = own.length - 1; run && i >= 0 && own[i].ok === own[i].n && !own[i].stops; i--) run++;
+    const off = got - 0.03 * Math.max(0, stops - 1) - 0.93, up = c.d > was - 0.4 ? (run ? 0.5 * Math.max(0, c.d - was) : 0) + 2.5 * off * (1 + 0.5 * Math.min(4, Math.max(0, run - 1))) : 0.03;
+    lv[c.h] = Math.round(100 * Math.max(0.8, Math.min(10, was + (off >= 0 ? up : Math.max(-0.5, 2.5 * off) * (c.d > was + 0.5 ? 0.6 : 1))))) / 100;
+    rd.seen[c.tune && c.g.kind !== "c" && c.g.kind !== "s" ? c.tune : `${c.g.id}|${c.h}`] = rxDayNo(today);
+    if (rd.log.length % 100 === 0) Object.keys(rd.seen).forEach(k => { if (rxDayNo(today) - rd.seen[k] > 300) delete rd.seen[k]; });
+    if (got < 0.7) { L.queue = []; c.last = true; }   // a tune that is too hard isn't read any further
+    // how long you have read, by the day: seconds, lines, notes, how many of them right, and how hard the lines were, added up; from the line coming up to its end, with a pause before it counted up to half a minute
+    const long = Math.min(30, Math.max(0, (performance.now() - L.at) / 1000 - 60 / result.bpm * rxTake.beats)) + Math.min(120, 60 / result.bpm * rxTake.beats), days = rd.days = rd.days || {}, day = days[today] = days[today] || [0, 0, 0, 0, 0];
+    [long, 1, result.total, result.right, c.d].forEach((x, i) => { day[i] = Math.round((day[i] + x) * 10) / 10; }); L.sec += long; L.since += long; L.lines++; L.notes += result.total; L.ok += result.right;
     rd.log.push({ d: today, id: c.g.id, h: c.h, n: result.total, ok: result.right, bpm: Math.round(result.bpm), lv: Math.round(10 * c.d) / 10, stops }); if (rd.log.length > 240) rd.log = rd.log.slice(-240);
     L.done.push({ name: c.g.kind === "s" ? "" : c.g.name, n: result.total, ok: result.right });
-    if (L.lesson) {
+    {
       const m = rxM(), ks = (KEY_SIGS[rxTake.piece.ks] || KEY_SIGS.C).alter; let last = result.res.length - 1; while (last > 0 && !result.res[last].found) last--;
       result.res.slice(0, last + 1).forEach((r, i) => r.notes.forEach((n, j) => {
         if (n.unsure || n.masked) return;
@@ -403,8 +594,82 @@
     });
     return out.map(x => ({ midis: x.midis, at: x.b * beat, hold: Math.max(0.12, x.q * beat * 0.94), vel: x.h === "t" ? 0.72 : 0.56 }));
   }
-  // the next line comes by itself, since your hands are on the keys: after a moment when it went well, later when there is something to look at.
-  // Playing puts it off, and touching the page stops it.
+  /* ---------- the page that goes on ----------
+     Your hands are on the keys, so there is nothing to press between lines. When a line is over its notes take their colours, a sentence goes
+     under it, it moves up, and the next one stands where it stood, waiting for your first note for as long as you like. */
+  const rxReadEl = (id) => document.getElementById(id);
+  // result says how the line went, and rec is what was recorded
+  function rxReadOver(result, rec) {
+    const L = rxRead, own = rxTake; if (!L || !own) return;
+    if (!result || result.error) { rxReadAfresh((result && result.error) || "Reflex could not check this take."); return; }
+    const go = (stray) => { if (rxTake !== own || own.rec || rxRead !== L) return; if (stray) rxReadAfresh(stray); else rxReadDone(result); };
+    if (rec) rxReadStray(result, rec).then(go); else go("");
+  }
+  function rxReadDone(result) {
+    const L = rxRead, own = rxTake, c = L.cur, again = c.marked; own.over = true; own.result = window.__rxLastTake = result; rxReadEl("rxTakeStatus").textContent = "";
+    const say = rxReadSay(result); rxReadMark(result); rxDrawTakeBars(result);
+    const end = !!L.n && L.i >= L.n && !L.queue.length && !L.held;
+    L.was = { c, piece: own.piece, events: own.events, idxs: own.idxs, bpm: result.bpm };
+    rxReadUp(c, say, again);
+    const go = rxReadEl("rxTakeGo"); go.classList.add("hidden"); rxReadEl("rxTakeSwap").classList.add("hidden");
+    if (end) {   // the last line of a lesson: a look at it, and then the lesson is over
+      go.textContent = "Finish"; go.classList.remove("hidden", "is-quiet"); rxReadEl("rxTakeSkip").classList.add("hidden");
+      rxReadWait(result.right === result.total && !result.res.some(r => r.pause) ? 6 : 12); return;
+    }
+    L.next = setTimeout(() => { if (rxRead === L && rxTake === own && own.over) { rxReadTimed(); rxReadNext(); } }, 650);
+  }
+  // the same line, listened to from the start
+  function rxReadAfresh(why) { rxStartTake(why); }
+  /* Not every sound is a try at the line. When next to nothing of it was heard, that may have been talk, or the line before played once more, which
+     is a good thing to do; so the line stays and waits. The second time that as much was played as it has notes, it counts. */
+  async function rxReadStray(result, rec) {
+    const L = rxRead, c = L.cur, got = result.right / Math.max(1, result.total); if (!rec || got >= 0.34 || result.right >= 7) return "";
+    if (L.was && !c.marked) { const r = await rxlAsk(rec.x, rec.sr, L.was.events, rec.n); if (r && !r.error && r.right >= Math.max(3, result.right + 2)) return "That was the line before. This one is still waiting."; }
+    if (rec.n >= 0.6 * rxTake.events.length && (c.tries = (c.tries || 0) + 1) > 1) return "";
+    return "That didn’t sound like this line. Play it when you’re ready.";
+  }
+  // the line just played moves up, in its colours, with how it went; three of them stay, for looking back
+  function rxReadUp(c, say, again) {
+    const L = rxRead, past = rxReadEl("rxTakePast"), box = rxReadEl("rxTakeBars"), was = document.createElement("section"), pic = document.createElement("div"), text = document.createElement("div"); was.className = "read-was"; pic.className = "read-pic"; text.className = "read-say";
+    const name = c.last && !again ? `<p class="read-name">${rxReadName(c)}</p>` : "", rest = L.since >= 45 * 60 ? (L.since = 0, `<p>That’s ${rxSome(Math.round(L.sec / 60), "minute")} of reading. Rest your hands for a few; the next line will wait.</p>`) : "";
+    text.innerHTML = `<div class="read-one"><p>${say[0]}</p><span><button type="button" class="link" data-read="hear">Listen</button><button type="button" class="link" data-read="again">Again</button></span></div><div class="read-more">${rest}${name}${say[1]}${say[2]}</div>`;
+    const top = box.getBoundingClientRect().top; pic.append(...box.childNodes); past.querySelectorAll("[data-read]").forEach(b => b.remove());
+    was.append(pic, text); past.append(was); while (past.children.length > 3) past.firstElementChild.remove();
+    const roll = rxReadEl("rxTakeRoll"); roll.style.paddingTop = "0px"; roll.style.paddingBottom = `${roll.clientHeight}px`; roll.scrollTop += pic.getBoundingClientRect().top - top;   // it hasn't moved yet
+  }
+  // where the line to play stands: in the middle, or lower when what was just said needs the room above it
+  const rxReadRoom = () => { const H = rxReadEl("rxTakeRoll").clientHeight; rxReadEl("rxTakeModal").classList.toggle("is-tight", H < 560); rxReadEl("rxTakeModal").classList.toggle("is-low", H < 330); return { H, say: H < 330 ? 54 : Math.max(76, Math.min(112, 0.17 * H)) }; };   // on a small screen the words run on in one paragraph
+  function rxReadPlace(glide) {
+    const roll = rxReadEl("rxTakeRoll"), past = rxReadEl("rxTakePast"), box = rxReadEl("rxTakeBars"), { H, say } = rxReadRoom(), h = box.offsetHeight, above = past.offsetHeight, said = past.lastElementChild ? Math.max(say, past.lastElementChild.lastElementChild.offsetHeight + 8) : 0;
+    const top = Math.max(0, above ? Math.max((H - h) / 2, Math.min(said, H - h)) : (H - h) / 2);
+    roll.style.paddingTop = `${Math.max(0, top - above)}px`; roll.style.paddingBottom = `${Math.max(0, H - h - top)}px`;
+    const to = Math.max(0, above - top), calm = !glide || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+    try { roll.scrollTo({ top: to, behavior: calm ? "auto" : "smooth" }); } catch (_) { roll.scrollTop = to; }
+  }
+  // the line before, once more; the one that was waiting comes back after it
+  function rxReadAgain() {
+    const L = rxRead, w = L && L.was; if (!w || !rxTake || !rxTake.line) return;
+    clearTimeout(L.next); rxReadStay(); rxSoundStop(); if (rxTake.rec) rxStopTake(true);
+    if (L.cur !== w.c) L.held = L.cur;
+    const last = rxReadEl("rxTakePast").lastElementChild; if (last) last.remove();
+    L.cur = w.c; L.was = null; BEGINNER_PIECES.rx_line = w.piece; Object.assign(rxTake, { line: w.c }); rxShowTake();
+  }
+  // the line before, played to you; the microphone waits until it is over
+  let rxReadEar = null;
+  function rxReadHear() {
+    const L = rxRead, w = L && L.was; if (!w || !rxTake) return; rxReadStay();
+    if (rxReadEar) { rxReadHush(); return; }
+    if (rxTake.rec) { if (rxTake.rec.heard) return; rxStopTake(true); }
+    clearTimeout(L.next); const own = rxTake, btn = document.querySelector('[data-read="hear"]'); if (btn) btn.textContent = "Stop";
+    rxHearTake(w); rxReadEar = setInterval(() => { if (rxTake === own && rxSound.busy && performance.now() < rxSound.busy + 350) return; rxReadHush(); }, 120);
+  }
+  function rxReadHush() {
+    if (!rxReadEar) return; clearInterval(rxReadEar); rxReadEar = null; rxSoundStop(); const btn = document.querySelector('[data-read="hear"]'); if (btn) btn.textContent = "Listen";
+    const L = rxRead; if (!L || !rxTake || !rxTake.line) return;
+    if (rxTake.over) { if (!(L.n && L.i >= L.n && !L.queue.length && !L.held)) { rxReadTimed(); rxReadNext(); } } else if (!rxTake.rec) rxStartTake();
+  }
+  // At the end of a lesson's reading the button fills up and presses itself: after a moment when the line went well, later when there is something to
+  // look at. Playing puts it off, and touching the page stops it.
   let rxReadTick = null;
   function rxReadWait(sec) {
     rxReadStay(); const go = document.getElementById("rxTakeGo"); if (!go) return;
@@ -420,7 +685,18 @@
     }, 100);
   }
   function rxReadStay() { clearInterval(rxReadTick); rxReadTick = null; const go = document.getElementById("rxTakeGo"); if (go) { go.classList.remove("is-next"); go.style.removeProperty("--left"); } }
-  // reading on its own, from Memorize: one line after another until you close it
-  function rxOpenRead() { rxMem.from = "practice"; rxOpenStage("read"); rxMicOn(); rxReadStart({ onClose: () => rxCloseStage() }); }
-  // how you've read lately: the share of notes right the first time through
-  function rxReadStat() { const l = ((rxTeacher().read || {}).log || []).slice(-24), n = l.reduce((a, x) => a + x.n, 0); return l.length >= 3 ? { lines: ((rxTeacher().read || {}).log || []).length, pct: Math.round(100 * l.reduce((a, x) => a + x.ok, 0) / n) } : null; }
+  // reading for as long as you like: one tune after another until you close it, and then a word on how much that was
+  function rxOpenRead() {
+    if (rxMem.s && rxMem.s.only) rxOnlyLeave();
+    rxMem.from = rxPlaying ? "today" : rxView; rxOpenStage("read"); rxMicOn();
+    rxReadStart({ onClose: (L) => { rxReadLost(L); saveState(); rxCloseStage(); if (L.lines) rxToast(`${rxSome(L.lines, "line")}${L.sec >= 60 ? ` in ${rxSome(Math.round(L.sec / 60), "minute")}` : ""}, ${Math.round(100 * L.ok / Math.max(1, L.notes))}% of the notes right`); } });
+  }
+  /* How you have read: lately, in all, and week by week. Days from before the time was kept are worked out from the lines that are left of them. */
+  function rxReadStat() {
+    const r = rxTeacher().read || {}, log = r.log || [], l = log.slice(-24), n = l.reduce((a, x) => a + x.n, 0), days = Object.assign({}, r.days); if (log.length < 3) return null;
+    log.forEach(x => { if (r.days && r.days[x.d]) return; const d = days[x.d] = days[x.d] || [0, 0, 0, 0, 0]; [30, 1, x.n, x.ok, x.lv].forEach((v, i) => { d[i] += v; }); });
+    const today = rxMemToday(), mon = (d) => { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return formatLocalISODate(x); }, first = mon(Object.keys(days).sort()[0]), weeks = [], sum = (l) => l.reduce((a, d) => a.map((v, i) => v + (d[i] || 0)), [0, 0, 0, 0, 0]);
+    for (let k = 7; k >= 0; k--) { const d = rxShiftDay(mon(today), -7 * k); if (d < first) continue; const [sec, lines, , , hard] = sum(Object.keys(days).filter(x => mon(x) === d).map(x => days[x])); weeks.push({ d, sec, lines, hard: lines ? hard / lines : 0 }); }
+    const all = sum(Object.values(days));
+    return { lines: all[1], sec: all[0], weeks, pct: Math.round(100 * l.reduce((a, x) => a + x.ok, 0) / n) };
+  }

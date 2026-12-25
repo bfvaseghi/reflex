@@ -8,7 +8,7 @@
      A row's id says what is in it: row:n|G|D4,F4,A4 for notes in a key, row:c|r|C,G/1,Am,F for chords by name, and row:s||C,F,G,C for
      chords written on the staff. After a slash is the note at the bottom: 1 the third, 2 the fifth.
      ===================================================================== */
-  /* How often each row of four chords comes up, in tenths of a percent of all the rows of four in a collection: the average of 890 hit
+  /* How often each row of four chords comes up, in tenths of a percent of all the rows of four in a collection: the average of 739 hit
      songs (the McGill Billboard set, 1958 to 1991) and 607 piano pieces (the DCML scores). Only rows with three different chords or
      more are counted. V is played as V7 about half the time. The loops of newer pop came too late for that set, so they are put in
      beside its commonest: C G Am F is the most used row of four in Hooktheory's collection. The rows under near keep the hand still,
@@ -24,6 +24,22 @@
   // the keys, the easy ones more often; each only where its chords are spelled as they are taught
   const RX_ROW_KEYS = { major: [["C", 4], ["G", 4], ["F", 3.4], ["D", 3], ["A", 2.2], ["Bb", 2.2], ["E", 1.7], ["Eb", 1.6], ["Ab", 1.1], ["B", 0.8]], minor: [["A", 4], ["E", 3.2], ["D", 3.2], ["B", 2], ["G", 2], ["C", 1.6], ["F#", 1.2], ["C#", 1], ["F", 0.9]] };
   const RX_ROOTS = { "": ["C", "Db", "D", "Eb", "E", "F", "F#", "G", "Ab", "A", "Bb", "B"], m: ["C", "C#", "D", "Eb", "E", "F", "F#", "G", "G#", "A", "Bb", "B"] };
+  /* A song most people know for each row, so that a row is never just four names. Each of these has the row in it at least three times in the
+     McGill set (“You Can Call Me Al” 72 times), in whatever key and with any sevenths left off. */
+  const RX_ROW_SONG = { "I IV V I": "When Will I Be Loved", "V I IV V": "Do You Love Me", "IV V I IV": "I Got My Mind Set on You", "I ii V I": "Be My Baby", "V I ii V": "Be My Baby", "V I IV I": "And She Was", "I V I IV": "Back in the High Life Again", "I IV I V": "Cecilia",
+    "IV V I V": "There She Goes", "IV I V I": "Teach Your Children", "ii V I V": "Karma Chameleon", "I V IV I": "Bad Moon Rising", "IV I V IV": "Bad Moon Rising", "ii V I IV": "Lyin’ Eyes", "I bVII IV I": "Sweet Home Alabama", "IV I bVII IV": "Sweet Home Alabama", "V IV V I": "You Can Call Me Al",
+    "V I V IV": "You Can Call Me Al", "I V IV V": "You Can Call Me Al", "IV ii V I": "All Through the Night", "vi ii V I": "Come and Get Your Love", "ii V I vi": "Come and Get Your Love", "V IV I IV": "The Joker", "I IV V IV": "The Joker", "vi IV V I": "Stand by Me", "I vi IV V": "Stand by Me",
+    "V I vi IV": "Stand by Me", "IV V I vi": "Stand by Me", "I V vi IV": "With or Without You", "vi IV I V": "With or Without You", "IV I V vi": "With or Without You", "I vi ii V": "Breaking Up Is Hard to Do", "I IV ii V": "Rescue Me", "IV I ii V": "I Want You Back",
+    "i bVI bVII i": "Running Up That Hill", "bVI bVII i bVI": "Running Up That Hill", "bVII i bVI bVII": "Running Up That Hill", "i iv V i": "I Put a Spell on You", "V i iv V": "I Put a Spell on You", "i V i iv": "I Put a Spell on You", "iv V i iv": "I Put a Spell on You", "i bVI V i": "The Thrill Is Gone",
+    "bVI bVII i bVII": "Beat It", "i bVII bVI V": "Happy Together" };
+  // four chords by what matters here: how far each is from the first, and whether it is major, minor or diminished
+  const rxRowShape = (l) => l.map(([pc, k]) => `${((pc - l[0][0]) % 12 + 12) % 12}${k}`).join(" ");
+  let rxRowSongs = null;
+  function rxRowSong(chords) {
+    const third = (k) => /^dim/.test(k) ? "d" : /^m(?!aj)/.test(k) ? "m" : "";
+    if (!rxRowSongs) rxRowSongs = new Map(Object.entries(RX_ROW_SONG).map(([row, song]) => [rxRowShape(row.split(" ").map(d => [RX_DEG[d][0], third(RX_DEG[d][1])])), song]));
+    return rxRowSongs.get(rxRowShape(chords.map(c => { const [, L, a, k] = c.split("/")[0].match(/^([A-G])([#b]?)(.*)$/); return [LETTER_SEMI[L] + (a === "#" ? 1 : a === "b" ? -1 : 0), third(k)]; }))) || "";
+  }
   // a chord by its place in a key: V7 in G is D7
   function rxDegree(root, deg) { const [d, turn] = deg.split("/"), [up, kind] = RX_DEG[d], pc = (((LETTER_SEMI[root[0]] + (root[1] === "#" ? 1 : root[1] === "b" ? -1 : 0) + up) % 12) + 12) % 12; return RX_ROOTS[/^(m|dim)$/.test(kind) ? "m" : ""][pc] + kind + (turn ? "/" + turn : ""); }
   function rxTrying() { const c = rxPlaying === "lesson" && rxMem.s && rxMem.s.cur; return !!c && c.kind === "try" && !c.done; }
@@ -41,9 +57,9 @@
     const med = st.rts && st.rts.length ? rxPct(st.rts, 0.5) : 0, lim = rxFastLimit(id, [rxItemMid(id)]);
     return isFinite(lim) && med > lim * 0.95;
   }
-  // what may stand in a row now: anything met, except what is about to be asked alone
+  // what may stand in a row now: anything met and played right on its own since it was shown, except what is still to be asked cold
   function rxRowReady(s) {
-    const items = rxM().items, busy = new Set([].concat(s.tests || [], s.checks || [], (s.steps || []).map(x => x.id), (s.drill || []).map(x => x.id), (s.only && s.only.queue) || []));
+    const items = rxM().items, busy = new Set([].concat(s.tests || [], (s.only && s.only.queue) || []));
     const all = Object.keys(items).filter(id => { const st = items[id]; return RX_GROUP_OF[id] && !busy.has(id) && ((st.stage || 1) >= 2 || (st.rts || []).length >= 2); }), free = all.filter(id => !rxIsDue(items[id]));
     return s.only && s.only.mode === "row" && free.length < 8 ? all : free;   // rows you asked for are not held up by what is due
   }
@@ -86,14 +102,17 @@
      its chords need work. */
   function rxChordRow(s) {
     const ready = rxRowReady(s), names = new Set(ready.filter(id => rxFacet(id) === "chy").map(rxKey)), turned = new Set(ready.filter(id => rxFacet(id) === "inv").map(id => rxKey(id).replace("|", "/"))), read = new Set(ready.filter(id => rxFacet(id) === "chs").map(rxKey));
-    const seen = s.rowSeen || (s.rowSeen = {}), list = [], weak = {}, shaky = (id) => id in weak ? weak[id] : (weak[id] = rxShaky(id));
+    const seen = s.rowSeen || (s.rowSeen = {}), had = s.rowHas || {}, fresh = new Set(s.introduced || []), list = [], weak = {}, shaky = (id) => id in weak ? weak[id] : (weak[id] = rxShaky(id));
     const add = (kind, root, pat, w, has) => {
       if (/V(?= |$)/.test(pat.replace(/IV/g, "4")) && !/\//.test(pat)) { [["V", 0.5], ["V7", 0.5]].forEach(([v, k]) => put(kind, root, pat.replace(/(^| )V(?= |$)/g, "$1" + v), w * k, has)); } else put(kind, root, pat, w, has);
     };
     const put = (kind, root, pat, w, has) => {
       const l = pat.split(" ").map(d => rxDegree(root, d)); if (!l.every(has)) return;
-      const need = l.filter(c => shaky(kind === "s" ? "chs:" + c : /\//.test(c) ? "inv:" + c.replace("/", "|") : "chy:" + c)).length, id = `${kind}|${l.join()}`;
-      list.push({ kind, l, id, w: w * (1 + 1.5 * need) * (seen[id] ? 0.02 : 1) });
+      const ids = l.map(c => kind === "s" ? "chs:" + c : /\//.test(c) ? "inv:" + c.replace("/", "|") : "chy:" + c), id = `${kind}|${l.join()}`;
+      if (seen[id] && !s.only) return;   // a lesson never plays the same row twice
+      // the ones that are new today first, then the shaky ones; and what has been in a row already makes room for what hasn't
+      const need = ids.filter(shaky).length, news = new Set(ids.filter(x => fresh.has(x) && !had[x])).size, times = ids.reduce((a, x) => a + (had[x] || 0), 0);
+      list.push({ kind, l, id, w: w * (1 + 1.5 * need) * (1 + 8 * news) / (1 + 0.6 * times) * (seen[id] ? 0.02 : 1) });
     };
     ["major", "minor"].forEach(mode => RX_ROW_KEYS[mode].forEach(([root, k]) => {
       RX_ROWS[mode].forEach(([w, pat]) => { add("c", root, pat, w * k, c => names.has(c)); add("s", root, pat, w * k * 0.7, c => read.has(c)); });
@@ -103,19 +122,8 @@
     return `row:${got.kind}|${got.kind === "s" ? "" : got.l.some(c => /\//.test(c)) || s.rowHand !== "r" ? "r" : "l"}|${got.l.join()}`;
   }
 
-  // how many rows a part has room for in one lesson: more as there is more to make them from, and more in a long lesson
-  function rxRowMax(b) { return Math.round(rxRowRoom(b) * Math.max(1, Math.min(2, rxLessonMins() / 10))); }
-  function rxRowRoom(b) {
-    const ids = Object.keys(rxM().items), n = (re) => ids.filter(id => re.test(id)).length;
-    // once a lesson ends with lines of real music, those are its notes in a row, and half as many made-up ones are enough
-    if (b === "read") { const k = n(/^note:/); return k < 4 ? 0 : (rxReadReady() ? 0.5 : 1) * Math.min(22, 2 + Math.round(k * 0.55)); }
-    if (b === "play") return n(/^chy:/) < 3 ? 0 : Math.min(20, 2 + Math.round(n(/^ch[ys]:/) * 0.45));
-    return 0;
-  }
-  const RX_ROW_MORE = 1.5;   // and half as many again when the other parts leave time over
   function rxRowPick(s, b) {
-    s.rows = s.rows || {};
-    if (b === "rhythm" || (s.rows[b] || 0) >= rxRowMax(b) * (s.extra ? RX_ROW_MORE : 1)) return null;
+    if (b === "rhythm") return null;
     let id = null; for (let k = 0; k < 4 && (!id || id === s.lastRow); k++) id = b === "read" ? rxNoteRow(s) : rxChordRow(s);
     return id && id !== s.lastRow ? { id, kind: "row", block: b } : null;
   }

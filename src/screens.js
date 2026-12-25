@@ -27,15 +27,15 @@
     if (view !== "topic" || rxView !== "topic") rxPicked.clear();
     rxView = view;
     document.body.dataset.view = view;
-    const tab = view === "topic" ? "practice" : view, back = view === "practice" && rxFromTopic ? rxFromTopic : 0; rxFromTopic = 0;
+    const tab = view === "topic" ? "practice" : view === "how" ? rxHowFrom : view, back = view === "practice" && rxFromTopic ? rxFromTopic : 0; rxFromTopic = 0;
     document.querySelectorAll("#tabs [data-tab]").forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle("is-on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
     document.querySelectorAll("#pages [data-page]").forEach(p => { p.hidden = p.dataset.page !== view; });
     // off the stage nothing that is heard counts; on Today, middle C starts the lesson if the microphone is still on
-    overlayState = { onPrimary: () => { if (rxView === "today") rxStartLesson(); else rxGo(rxView); }, onSecondary: null };
+    overlayState = { onPrimary: () => { if (rxView === "today") rxGoOn(); else rxGo(rxView); }, onSecondary: null };
     rxRenderPage(view);
     window.scrollTo(0, back);
   }
-  let rxFromTopic = 0;   // where Memorize was scrolled to when a topic was opened, so coming back lands there
+  let rxHowFrom = "today", rxFromTopic = 0;   // where Memorize was scrolled to when a topic was opened, so coming back lands there
   function rxRenderPage(view) {
     if (view !== "topic") rxEl("pickBar").classList.add("hidden");
     if (view === "today") rxRenderToday();
@@ -43,6 +43,7 @@
     else if (view === "topic") rxRenderTopic();
     else if (view === "progress") rxRenderProgress();
     else if (view === "settings") rxRenderSettings();
+    else if (view === "how") rxEl("howBox").innerHTML = rxHowHtml();
     rxKeepGo();
   }
   function rxSheetOpen() { return ["optSheet", "landmarksGuideModal", "fullSheetModal"].some(id => !rxEl(id).classList.contains("hidden")); }
@@ -92,9 +93,13 @@
     rxGo(back);
   }
   const rxLessonOver = () => Array.isArray(state.guidedHistory) && state.guidedHistory.some(h => h && !h.only && h.date === rxMemToday());
+  // the blue button: the day's lesson until it is over, and from then on music to read, for as long as you like
+  function rxGoOn() { if (rxLessonNow().done && rxReadReady() && !rxQuizDue()) rxOpenRead(); else rxStartLesson(); }
   function rxStartLesson() {
     if (rxMem.s && rxMem.s.only) rxOnlyLeave();
     // once the day's lesson is over, whether or not the page has been closed since, this is extra practice
+    if (rxMem.s && rxMem.s.quiz && rxMem.s.ending) rxMem.s = null;
+    if (!rxLessonNow().going && rxQuizDue()) { rxStartQuiz(); return; }
     if (rxMem.s ? rxLessonShut(rxMem.s) && rxMem.s.date === rxMemToday() : rxLessonOver()) { activeMode = "daily"; syncVisibleSubbar(); rxMemPractice(); rxMicOn(); return; }
     activeMode = "daily"; customWeakPoolIds = null; duelState = null;
     syncVisibleSubbar();
@@ -104,9 +109,7 @@
       guidedStageDone = [false, false, false, false, false, false, false, false];
       guidedStageSec = [0, 0, 0, 0, 0, 0, 0, 0];
       resetSprintMetrics(); rxResetLessonRuntime();
-      const plan = rxPlanToday();
       rxMemReset();
-      rxMem.s.planSec = plan.sec; rxMem.s.planMins = plan.mins; rxMem.s.parts = plan.parts;
     }
     rxOpenStage("lesson");
     markGuidedActivity();
@@ -143,7 +146,13 @@
 
   function rxBindScreens() {
     rxEl("tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) rxGo(b.dataset.tab); });
-    ["tdStart", "keepGo"].forEach(id => rxEl(id).addEventListener("click", () => rxStartLesson()));
+    ["tdStart", "keepGo"].forEach(id => rxEl(id).addEventListener("click", () => rxGoOn()));
+    rxEl("tdAlso").addEventListener("click", () => { const l = rxLessonNow(); if (l.quiz || (!l.going && rxQuizDue())) rxQuizSkip(); else if (l.done) rxStartLesson(); else rxOpenRead(); });
+    rxEl("tdHow").addEventListener("click", () => { rxHowFrom = "today"; rxGo("how"); });
+    rxEl("howBtn").addEventListener("click", () => { rxHowFrom = "settings"; rxGo("how"); });
+    rxEl("quizBtn").addEventListener("click", () => { if (rxMem.s && !rxMem.s.quiz) { rxToast("Finish today’s lesson first."); return; } rxStartQuiz(); });
+    rxEl("howBox").addEventListener("click", e => { if (e.target.closest("[data-do=back]")) rxGo(rxHowFrom); });
+    rxEl("memNext").addEventListener("click", e => { const b = e.target.closest("[data-next]"); if (b) rxNextDo(b.dataset.next); });
     rxEl("stTabs").addEventListener("click", e => { const b = e.target.closest("[data-st]"); if (b) { rxStTab = b.dataset.st; rxRenderStats(); } });
     rxEl("lookSelect").addEventListener("change", e => { try { if (e.target.value) localStorage.setItem("reflex_look", e.target.value); else localStorage.removeItem("reflex_look"); } catch (_) {} window.rxLook(); rxRenderSettings(); });
     rxEl("stClose").addEventListener("click", () => rxCloseStage());
@@ -291,11 +300,11 @@
   }
   function rxToolSync() {
     const s = rxMem.s, c = rxPlaying === "lesson" && s && s.cur, k = c ? c.kind : "";
-    rxEl("revealBtn").classList.toggle("hidden", k === "warm" || k === "study" || !!(c && rxMemRhythm));
-    rxEl("hearBtn").classList.toggle("hidden", k === "warm");
+    rxEl("revealBtn").classList.toggle("hidden", k === "warm" || k === "study" || !!(c && rxMemRhythm && k !== "quiz"));
+    rxEl("hearBtn").classList.toggle("hidden", k === "warm" || k === "quiz");
     // the big microphone button is for the first question only; after that the small one at the top does
     rxEl("mainMicCta").classList.toggle("hidden", rxHearing() || !!state.showTestStrip || sprintTotalCount > 0);
-    rxEl("revealBtn").lastElementChild.textContent = rxAns && (rxAns.kind === "reveal" || rxAns.kind === "miss") && currentCols.length > 2 ? "Show all" : "Show me";
+    rxEl("revealBtn").lastElementChild.textContent = k === "quiz" ? "I don’t know" : rxAns && (rxAns.kind === "reveal" || rxAns.kind === "miss") && currentCols.length > 2 ? "Show all" : "Show me";
   }
 
   /* ---------- a right answer ----------
@@ -340,20 +349,21 @@
   }
 
   /* ---------- how far through ---------- */
+  // the name of the part you are in and where you are in it, over a bar with a stretch for each part
   function rxLessonBar() {
     const el = rxEl("stProg"), s = rxMem.s; if (!el || !s) return;
-    let parts, done;
-    if (s.only) { parts = [1]; done = rxOnlyDone(s); }
-    else if (s.exam && (s.phase === "exam" || s.phase === "warm") && !s.block) { parts = [1]; done = s.exam.done / Math.max(1, s.exam.n); }
-    else {
-      parts = (s.parts && s.parts.length ? s.parts : [1]);
-      done = s.ending || s.runDone ? 1 : Math.min(0.98, Math.max(s.barAt || 0, rxMemSessionSec() / Math.max(60, s.planSec || rxMemBudgetSec())));
-      s.barAt = done;
+    let parts = [1], done = [0];
+    if (s.only) done = [rxOnlyDone(s)];
+    else if (s.quiz) { const L = s.quiz.ladders, n = L.reduce((a, l) => a + l.ids.length, 0), left = L.reduce((a, l) => a + (rxQuizOpen(s.quiz, l) ? l.ids.length - l.n : 0), 0); done = [s.ending ? 1 : Math.max(s.barAt || 0, 1 - left / Math.max(1, n))]; s.barAt = done[0]; }
+    else if (s.plan) {
+      const f = rxDayDone(s), live = ["exam", "back", "fresh", "songs", "rhythm", "read"].filter(k => s.plan.sec[k] > 0);
+      parts = live.map(k => Math.max(0.08, s.plan.sec[k] / Math.max(1, s.plan.total))); done = live.map(k => s.ending ? 1 : f[k]);
     }
-    const sig = parts.join();
-    if (el.dataset.sig !== sig) { el.dataset.sig = sig; el.innerHTML = parts.map(p => `<span style="flex:${p}"><i></i></span>`).join(""); }
-    let at = 0;
-    Array.from(el.children).forEach((sp, i) => { sp.firstElementChild.style.width = `${Math.round(100 * Math.max(0, Math.min(1, (done - at) / parts[i])))}%`; at += parts[i]; });
+    const [name, count] = rxPlaying === "lesson" ? rxPartNow(s) : ["", ""], sig = parts.map(p => p.toFixed(2)).join();
+    if (el.dataset.sig !== sig) { el.dataset.sig = sig; el.innerHTML = `<p></p><div aria-hidden="true">${parts.map(p => `<span style="flex:${p.toFixed(3)}"><i></i></span>`).join("")}</div>`; }
+    const say = name ? `<b>${rxEsc(name)}</b> ${count}` : ""; if (el.firstElementChild.innerHTML !== say) el.firstElementChild.innerHTML = say;
+    el.classList.toggle("is-new", s.part === "fresh");
+    Array.from(el.lastElementChild.children).forEach((sp, i) => { sp.firstElementChild.style.width = `${Math.round(100 * Math.max(0, Math.min(1, done[i])))}%`; });
   }
 
   /* ---------- rhythm ---------- */
@@ -421,49 +431,7 @@
   // over: its questions are done, and there is nothing left to read in it
   const rxLessonShut = (s) => !!s.ending && !(s.reading && !s.reading.over);
   function rxMemStale() { const s = rxMem.s; return !s || (s.date !== rxMemToday() && rxLessonShut(s)) || rxLessonOld(s); }
-  // what could be new today: the groups open now, and the ones that open once today's reviews are passed
-  function rxNewAhead(due) {
-    const out = [], will = (id) => rxPeak(id) >= 2 || (rxSt(id) && due.has(id));
-    RX_TRACKS.filter(tr => !rxTrackDone(tr) && rxTrackOpen(tr)).forEach(tr => {
-      const seen = new Set();
-      RX_GROUPS.filter(g => g.track === tr).forEach((g, i, all) => {
-        const f = rxFacet(g.items[0]); if (seen.has(f)) return;
-        const left = g.items.filter(id => !rxSt(id)); if (!left.length) return;
-        seen.add(f);
-        const same = all.filter(x => rxFacet(x.items[0]) === f), prev = same[same.indexOf(g) - 1];
-        const needs = g.needs.concat(...g.items.map(rxItemNeeds)).every(([id, s]) => rxNeedMet(id, s));
-        if (rxGroupOpen(g) || (needs && (!prev || prev.items.every(will)))) out.push(...left);
-      });
-    });
-    return out;
-  }
-  /* What today holds, and about how long it takes: what is due, what is new, and the rows and speed work that fill the rest.
-     Early on there may be too little to fill the time, and the page says so rather than promising more. */
-  function rxPlanToday() {
-    const m = rxM(), now = Date.now(), today = rxMemToday(), ex = rxExamToday();
-    const inExam = ex && ex !== "final" ? new Set(rxTrackItems(ex)) : new Set();
-    const due = rxDueIds(now).filter(id => RX_GROUP_OF[id] && !inExam.has(id));
-    const used = (m.daily && m.daily.date === today && m.daily.byBlock) || {};
-    const fresh = {}, ahead = rxNewAhead(new Set(due));
-    RX_BLOCKS.forEach(b => { fresh[b] = Math.min(Math.max(0, rxBlockCap(b, ahead) - (used[b] || 0)), ahead.filter(id => rxBlockOf(id) === b).length); });
-    const news = Math.min(RX_BLOCKS.reduce((a, b) => a + fresh[b], 0), Math.max(0, rxDayCap(true) - rxNewToday()));
-    const each = rxPace(), budget = rxLessonMins() * 60, need = {};
-    let again = 0;
-    RX_BLOCKS.forEach(b => {
-      // whatever is held overnight today joins the practice as well as what is free already
-      const d = due.filter(id => rxBlockOf(id) === b), more = b === "rhythm" ? d.length : 0.4 * d.filter(id => rxStage(id) === 1).length;
-      // new things come back three times with others in between, so even one takes a while
-      const news = !fresh[b] ? 0 : b === "rhythm" ? 7 * fresh[b] : (b === "read" ? 12 : 8) + 4.5 * fresh[b];
-      need[b] = d.length * each[b] * 1.7 + news * each[b] + rxFill(b, more);
-      if (rxRowMax(b) >= 5) again += (RX_ROW_MORE - 1) * rxRowMax(b) * rxRowSec(b);
-    });
-    const run = ex === "final" ? 90 : rxReadMins() * 60, exam = ex ? (ex === "final" ? RX_FINAL_N : rxTrackItems(ex).length) * (ex === "rhythm" || ex === "scales" ? 9 : 4) : 0;
-    const live = RX_BLOCKS.filter(b => need[b] > 0), tot = live.reduce((a, b) => a + RX_BLOCK_SHARE[b], 0) || 1;
-    const sec = Math.min(rxMemBudgetSec(), Math.max(60, live.reduce((a, b) => a + need[b], 0) + again));
-    // an exam runs to its end; the rest of the lesson takes whatever time that leaves
-    const total = Math.max(exam + (exam ? run : 0), Math.min(budget, exam + sec + run));
-    return { ex, due: due.length, news, sec, mins: total >= budget * 0.8 ? Math.max(rxLessonMins(), Math.round(total / 60)) : Math.max(2, Math.round(total / 60)), short: total < budget * 0.8, parts: live.map(b => Math.round(100 * RX_BLOCK_SHARE[b] / tot) / 100) };
-  }
+  const rxPlanToday = () => rxMakePlan(false);
   /* Seven topics, seven white keys. Each fills from its front edge: green for what is memorized, blue for what is on the way. */
   const RX_KEY_NAME = { notes: "Notes", rhythm: "Rhythm", chords: "Chords", scales: "Scales", accidentals: "♯ and ♭", intervals: "Intervals", keys: "Keys" };
   function rxTopicKeys(W, H) {
@@ -531,7 +499,7 @@
         staves.forEach(([, v]) => v.setContext(ctx).draw());
         const join = (kind) => new VF.StaveConnector(T, B).setType(VF.StaveConnector.type[kind]).setContext(ctx).draw();
         if (!i && !one) { ctx.setFillStyle(RX_CLEF); ctx.setStrokeStyle(RX_CLEF); join("BRACE"); join("SINGLE_LEFT"); ctx.setFillStyle(RX_INK); ctx.setStrokeStyle(RX_INK); }
-        ctx.setFillStyle(RX_CLEF); ctx.setStrokeStyle(RX_CLEF); join(b.bi === last ? "BOLD_DOUBLE_RIGHT" : "SINGLE_RIGHT"); ctx.setFillStyle(RX_INK); ctx.setStrokeStyle(RX_INK);
+        ctx.setFillStyle(RX_CLEF); ctx.setStrokeStyle(RX_CLEF); join(b.bi === last && !piece.more ? "BOLD_DOUBLE_RIGHT" : "SINGLE_RIGHT"); ctx.setFillStyle(RX_INK); ctx.setStrokeStyle(RX_INK);
         const from = Math.max(...staves.map(([, v]) => v.getNoteStartX())) + (i ? 4 : 0); staves.forEach(([, v]) => v.setNoteStartX(from));
         b.fmt.format(b.vs, Math.max(20, x + w - from - 20));
         b.vs.forEach((v, j) => v.draw(ctx, staves[j][1]));
@@ -583,7 +551,7 @@
       for (let d = lo - 2; d >= list[0].p.d; d -= 2) { let k = 0; while (k < list.length && list[k].p.d <= d) k++; line(X(0) - 4, X(k - 1) + nw + 4, y0 - d * half, "staff"); }
       for (let d = hi + 2; d <= list[list.length - 1].p.d; d += 2) { const k = list.findIndex(n => n.p.d >= d); line(X(k) - 4, X(list.length - 1) + nw + 4, y0 - d * half, "staff"); }
       list.forEach((n, i) => {
-        const x = X(i), y = y0 - n.p.d * half, st = rxStage(n.id);
+        const x = X(i), y = y0 - n.p.d * half, st = rxShown(n.id);
         heads += `<g data-note="${n.id}">${muHead(x + nw / 2, y, sp, MU_K[st])}</g>`;
         hits.push(`<rect class="hit${rxPicked.has(n.id) ? " is-pick" : ""}" data-note="${n.id}" x="${f(x + nw / 2 - dx / 2)}" y="${f(y - sp * 1.8)}" width="${f(dx)}" height="${f(sp * 3.6)}" rx="${f(dx / 2)}"/>`);
       });
@@ -627,35 +595,39 @@
   // the day's lesson: under way, over, or still to come, and the minutes left of one that is under way
   function rxLessonNow() {
     const s = rxMem.s, going = !!(s && !s.only && !rxMemStale() && !rxLessonShut(s) && s.n > 0 && !s.practice), done = !going && rxLessonOver();
-    // what is left of a lesson left partway: the rest of its questions, then the lines still to read
-    const ask = going ? s.planSec || rxMemBudgetSec() : 0, gone = going ? Math.min(ask, rxMemSessionSec()) : 0, lines = !going ? 0 : s.reading ? (s.reading.n - s.reading.i) * rxReadSec() : rxReadMins() * 60;
-    const left = going ? Math.max(1, Math.round(((s.runDone ? 0 : ask - gone) + lines) / 60)) : 0;
-    return { going, done, left, part: going ? 1 - left / Math.max(left, s.planMins || rxLessonMins()) : 0 };
+    // what is left of a lesson left partway, part by part
+    const sec = !going ? 0 : s.quiz ? 60 : rxDayLeft(s), left = going ? Math.max(1, Math.round(sec / 60)) : 0;
+    return { going, done, left, quiz: going && !!s.quiz, part: !going ? 0 : s.quiz ? 0.3 : Math.max(0.03, 1 - sec / Math.max(sec, s.plan.total)) };
   }
-  // its button is on every page until it is over, so there is never a page to find first
+  // its button is on every page, so there is never a page to find first. Once the lesson is over it goes on to reading
   function rxKeepGo() {
-    const b = rxEl("keepGo"), on = rxView !== "today" && !rxPlaying && rxEl("pickBar").classList.contains("hidden"), l = on ? rxLessonNow() : null, show = !!l && !l.done;
+    const b = rxEl("keepGo"), on = rxView !== "today" && !rxPlaying && rxEl("pickBar").classList.contains("hidden"), l = on ? rxLessonNow() : null, show = !!l && (!l.done || rxReadReady());
     b.classList.toggle("hidden", !show); document.body.classList.toggle("has-keep", show);
-    if (show) b.lastElementChild.innerHTML = l.going ? `Continue <span>${l.left} min left</span>` : "Today’s lesson";
+    if (show) b.lastElementChild.innerHTML = l.done && !rxQuizDue() ? "Keep reading" : l.going ? `Continue <span>${l.left} min left</span>` : "Today’s lesson";
   }
   function rxRenderToday() {
-    const d = new Date(), now = Date.now(), today = rxMemToday(), m = rxM(), { going, done, left, part } = rxLessonNow();
-    const plan = rxPlanToday(), big = rxEl("tdBig"), go = rxEl("tdStart"), n = (k, w) => `${k} ${w}${k === 1 ? "" : "s"}`, played = Math.round(((rxTeacher().practiceLog || {})[today] || 0) / 60);
-    const next = Object.keys(m.items).filter(id => RX_GROUP_OF[id]).map(id => m.items[id].due || Infinity).filter(t => t > now).sort((a, b) => a - b)[0];
-    big.textContent = done ? "Done for today" : n(going ? left : plan.mins, "minute");
-    big.classList.toggle("is-words", done);
-    const parts = [plan.due ? `<span class="c-blue">${plan.due} to review</span>` : "", plan.news ? `<span class="c-new">${plan.news} new</span>` : ""].filter(Boolean).join(", ");
-    rxEl("tdWork").innerHTML = done ? [played ? n(played, "minute") : "", next && next < Infinity ? `${played ? "next" : "Next"} review ${rxWhen(next)}` : ""].filter(Boolean).join(", ") : going ? "left in today’s lesson" : plan.ex ? `Today: the ${rxExamName(plan.ex)}` : parts || (rxReadReady() ? "Nothing due. Rows of chords, then music to read." : "Nothing due. Notes and chords in a row.");
-    rxEl("tdGo").textContent = going ? "Continue" : done ? "Practice more" : "Start";
-    rxEl("tdIcon").setAttribute("href", done ? "#i-check" : "#i-play");
-    go.classList.toggle("is-done", done); go.classList.toggle("is-part", going);
+    const d = new Date(), now = Date.now(), today = rxMemToday(), m = rxM(), { going, done, left, part, quiz } = rxLessonNow(), ask = !going && rxQuizDue(), check = ask || quiz, some = rxHasProgress();
+    const plan = check ? null : going ? rxMem.s.plan : done ? null : rxPlanToday(), big = rxEl("tdBig"), go = rxEl("tdStart"), n = (k, w) => `${k} ${w}${k === 1 ? "" : "s"}`, played = Math.round(((rxTeacher().practiceLog || {})[today] || 0) / 60);
+    big.textContent = ask ? some ? "What else do you know?" : "What do you know already?" : done ? "Done for today" : n(going ? left : plan.mins, "minute");
+    big.classList.toggle("is-words", done || ask);
+    const reads = rxReadReady(), lines = ((rxReadLog().days || {})[today] || [])[1] || 0, chords = plan ? plan.fresh.filter(id => rxFacet(id) === "chy").map(rxChipText) : [];
+    rxEl("tdWork").innerHTML = ask ? some ? "Two minutes of quick questions on what Reflex hasn’t asked you yet, so lessons skip what you know." : "Two minutes of quick questions, so lessons skip what you know." : quiz ? "left of the check" : done ? [played ? n(played, "minute") : "", lines ? `${n(lines, "line")} read` : ""].filter(Boolean).join(", ") : going ? "left in today’s lesson"
+      : plan.ex ? `Today: the ${rxExamName(plan.ex)}` : chords.length ? `<span class="c-new">Today’s chord${chords.length === 1 ? "" : "s"}: ${rxEsc(rxAndList(chords))}</span>` : plan.fresh.length + plan.freshRh.length ? `<span class="c-new">${plan.fresh.length + plan.freshRh.length} new</span>` : plan.due ? `<span class="c-blue">${plan.due} to bring back</span>` : "Nothing due. Rows of chords, then music to read.";
+    rxEl("tdGo").textContent = going ? "Continue" : ask ? "Start" : done ? reads ? "Keep reading" : "Practice more" : "Start";
+    rxEl("tdIcon").setAttribute("href", done && !ask && !reads ? "#i-check" : "#i-play");
+    // the other thing to do: read without doing the lesson first, or, once it is over, more of the notes and chords
+    rxEl("tdAlso").textContent = check ? "Skip the check" : done ? "More notes and chords" : "Just read"; rxEl("tdAlso").classList.toggle("hidden", !reads && !check);
+    go.classList.toggle("is-done", done && !ask && !reads); go.classList.toggle("is-part", going);
     go.style.setProperty("--f", going ? Math.max(0.02, Math.min(0.98, part)).toFixed(3) : 0);
-    // the line: what the lesson holds, or, once it is over, what you played today in the colour it has now
-    const due = rxDueIds(now).filter(id => RX_GROUP_OF[id]), ahead = rxNewAhead(new Set(due)).slice(0, Math.max(plan.news, done ? 0 : 3));
-    const seen = Object.keys(m.items).filter(id => RX_GROUP_OF[id] && m.items[id].lastSeen && formatLocalISODate(new Date(m.items[id].lastSeen)) === today);
+    // the line of music: what the lesson holds, or, once it is over, what you played today in the colour it has now
+    const seen = Object.keys(m.items).filter(id => RX_GROUP_OF[id] && m.items[id].lastSeen && formatLocalISODate(new Date(m.items[id].lastSeen)) === today), back = plan ? plan.back.concat(plan.rh) : [], fresh = plan ? plan.fresh.concat(plan.freshRh) : [];
     // on a day with nothing due the line holds some of the chords and notes the lesson will put in rows
-    const rows = done || due.length || plan.news ? [] : Object.keys(m.items).filter(id => RX_GROUP_OF[id] && /^(chy|chs|note):/.test(id)).sort((a, b) => (m.items[a].lastSeen || 0) - (m.items[b].lastSeen || 0)).slice(0, 24);
-    rxTodayLine(done || rows.length ? rxTodayList(done ? seen : rows, []).map(x => ({ id: x.id, c: MU_K[rxStage(x.id)] })) : rxTodayList(due, ahead));
+    const rows = back.length + fresh.length || !plan ? [] : Object.keys(m.items).filter(id => RX_GROUP_OF[id] && /^(chy|chs|note):/.test(id)).sort((x, y) => (m.items[x].lastSeen || 0) - (m.items[y].lastSeen || 0)).slice(0, 24);
+    rxTodayLine(check ? rxTodayList(RX_QUIZ.flatMap(l => rxQuizIds(l).slice(0, 2)), []) : done || rows.length ? rxTodayList(done ? seen : rows, []).map(x => ({ id: x.id, c: MU_K[rxShown(x.id)] })) : rxTodayList(back, fresh));
+    // the plan, part by part, with the parts that are over ticked off; or, once it is over, what tomorrow brings
+    rxEl("tdPlan").innerHTML = check ? `<div class="plan"><ol><li><b>First, the check</b><p>Notes, chords, rhythm and keys, quickly. What you know isn’t taught.</p></li><li><b>Then your lesson</b><p>A few new chords and notes that go together, rows of chords from songs, and music to read.</p></li></ol></div>`
+      : done ? (rxTomorrowSay() ? `<p class="td-next">${rxEsc(rxTomorrowSay())}</p>` : "") : rxPlanHtml(plan);
+    if (going && plan) { const f = rxDayDone(rxMem.s); rxEl("tdPlan").querySelectorAll("li").forEach(li => { const k = li.dataset.part; li.classList.toggle("is-over", f[k] >= 1); }); }
     const ios = /iPhone|iPad/.test(navigator.userAgent), alone = !!navigator.standalone || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
     rxEl("tdNote").textContent = ios && !alone && !RX_TRIAL && !rxHasProgress() ? "Do you use Reflex from your Home Screen? Your progress is in there. This page keeps its own, and Settings can copy it across." : "";
     rxWeekKeys(rxEl("tdWeek"), rxEl("tdWeekSum"), d, done && rxDayOver); rxDayOver = false;
@@ -743,11 +715,12 @@
   function rxGut() { return parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--gut")) || 20; }
   const RX_TOPICS = ["notes", "rhythm", "chords", "scales", "accidentals", "intervals", "keys"];
   function rxRenderPractice() {
-    const W = document.documentElement.clientWidth, wide = W >= 900, g = wide ? Math.max(7.4, Math.min(12, ((window.innerHeight - 124) / 7 - 39) / 7.5)) : W >= 640 ? 10 : 8.6, m = rxM();   // on a computer all seven fit the window
+    rxEl("memNext").innerHTML = rxNextHtml();
+    const W = document.documentElement.clientWidth, wide = W >= 900, g = wide ? Math.max(6.6, Math.min(12, ((window.innerHeight - 128 - rxEl("memNext").offsetHeight) / 7 - 38) / 7.5)) : W >= 640 ? 10 : 8.6, m = rxM();   // on a computer all seven fit the window
     rxEl("memKey").innerHTML = RX_KEYLINE;
     rxEl("topicCards").innerHTML = RX_TOPICS.map((tr, i) => { const ids = rxTrackItems(tr), met = ids.filter(id => rxSt(id)).length; return `<button type="button" class="sys" data-topic="${tr}"><span class="sys-h"><b>${rxEsc(RX_TRACK_NAME[tr])}</b><span><b>${met}</b> of ${ids.length}${i ? "" : " learned"}</span></span><span class="sys-pic">${muTrack(tr, W, g, { pad: rxGut(), up: 2, down: 1.5 })}</span></button>`; }).join("");
     rxEl("readBtn").classList.toggle("hidden", !rxReadReady());
-    rxEl("readSub").textContent = "Tunes, piano pieces and song chords";
+    rxEl("readSub").textContent = "Tunes, piano pieces and song chords, for as long as you like";
     rxEl("piecesSub").textContent = rxPieceName(state.pieceId);
     const ids = rxLearningNotes(), certs = RX_TRACKS.filter(tr => m.cert[tr]).length, f = rxExam("final");
     rxEl("weakBtn").classList.toggle("hidden", ids.length < 3);
@@ -792,7 +765,7 @@
   /* ---------- Progress ---------- */
   const RX_FIFTHS = ["C", "G", "D", "A", "E", "B", "F#", "Db", "Ab", "Eb", "Bb", "F"];
   function rxStageBar(ids) {
-    const n = [0, 0, 0, 0, 0]; ids.forEach(id => n[rxStage(id)]++);
+    const n = [0, 0, 0, 0, 0]; ids.forEach(id => n[rxShown(id)]++);
     return `<span class="lbar" role="img" aria-label="${n[4]} of ${ids.length} memorized">${[[n[4], "ok"], [n[3], "blue"], [n[2] + n[1], "new"]].map(([k, c]) => k ? `<i style="flex:0 1 ${100 * k / ids.length}%;background:${muV(c)}"></i>` : "").join("")}</span>`;
   }
   function rxGroupLines(groups) {
@@ -806,7 +779,7 @@
     RX_FIFTHS.forEach((k, i) => {
       const a0 = i * A - A / 2 + pad, a1 = i * A + A / 2 - pad;
       rings.forEach(([h, r0, r1]) => {
-        const st = rxStage(`sc:${k}${h}`);
+        const st = rxShown(`sc:${k}${h}`);
         s += `<path d="M${pt(r0, a0)}L${pt(r1, a0)}A${r1} ${r1} 0 0 1 ${pt(r1, a1)}L${pt(r0, a1)}A${r0} ${r0} 0 0 0 ${pt(r0, a0)}Z" data-id="sc:${k}${h}" fill="${st ? RX_K[st] : muV("p1")}"${st ? "" : ` stroke="${muV("later")}" stroke-width="1.4"`}><title>${rxEsc(rxLabel(`sc:${k}${h}`))}: ${RX_STAGE_NAME[st]}</title></path>`;
       });
       const [x, y] = pt(145, i * A).split(" ");
@@ -898,6 +871,16 @@
     mine.unlockedCount = Math.max(mine.unlockedCount || 3, o.unlockedCount || 3);
     const t = mine.teacher || (mine.teacher = {}), u = o.teacher || {};
     if (u.practiceLog) { t.practiceLog = t.practiceLog || {}; Object.keys(u.practiceLog).forEach(d => { t.practiceLog[d] = Math.max(t.practiceLog[d] || 0, u.practiceLog[d] || 0); }); }
+    if (u.read && u.read.lv) {
+      const a = t.read, b = u.read, end = (r) => ((r.log || []).slice(-1)[0] || {}).d || "";
+      if (!a || !a.lv) t.read = b;
+      else {
+        if (end(b) > end(a)) a.lv = b.lv;
+        a.seen = a.seen || {}; Object.keys(b.seen || {}).forEach(k => { a.seen[k] = Math.max(a.seen[k] || 0, b.seen[k]); });
+        a.days = a.days || {}; Object.keys(b.days || {}).forEach(d => { if (!a.days[d] || a.days[d][0] < b.days[d][0]) a.days[d] = b.days[d]; });
+        const have = new Set((a.log || []).map(x => `${x.d}${x.id}${x.h}`)); a.log = (a.log || []).concat((b.log || []).filter(x => !have.has(`${x.d}${x.id}${x.h}`))).sort((x, y) => x.d < y.d ? -1 : x.d > y.d ? 1 : 0).slice(-240);
+      }
+    }
     if (u.takes) { t.takes = t.takes || {}; Object.keys(u.takes).forEach(k => { if (!t.takes[k] || t.takes[k].length < u.takes[k].length) t.takes[k] = u.takes[k]; }); }
     Object.keys(u).forEach(k => { if (t[k] === undefined && k !== "mem2") t[k] = u[k]; });
     if (!u.mem2) return;
@@ -919,7 +902,8 @@
       const a = m.exams[tr] || { attempts: [], passes: [] }, b = n.exams[tr], uniq = (l, key) => { const s = new Set(); return l.filter(x => !s.has(key(x)) && s.add(key(x))); };
       m.exams[tr] = { attempts: uniq((a.attempts || []).concat(b.attempts || []), x => x.d).sort((x, y) => x.d.localeCompare(y.d)).slice(-20), passes: uniq((a.passes || []).concat(b.passes || []), x => x).sort() };
     });
-    ["cert", "opened", "openedTracks", "conf"].forEach(k => { if (n[k]) m[k] = Object.assign({}, n[k], m[k]); });
+    ["cert", "opened", "openedTracks", "conf", "surely"].forEach(k => { if (n[k]) m[k] = Object.assign({}, n[k], m[k]); });
+    if (n.check && (!m.check || (m.check.skip && !n.check.skip))) m.check = n.check;
     if (n.mix) { m.mix = m.mix || {}; Object.keys(n.mix).forEach(k => { const a = m.mix[k], b = n.mix[k]; m.mix[k] = !a ? b : { n: Math.max(a.n, b.n), d: a.d > b.d ? a.d : b.d }; }); }
     if (n.grad && !m.grad) m.grad = n.grad;
   }

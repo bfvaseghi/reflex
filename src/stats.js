@@ -96,7 +96,7 @@
 
   /* ---------- the Stats page ----------
      Six questions, a page to each: the answer in a sentence, one picture, a few figures, and what a study found. The pictures
-     are music too: the five lines are the scale, and each note is a day, a week or a wait. A wide screen shows all six. */
+     are music too: the five lines are the scale, and each note is a day, a week or a wait. A wide screen shows all seven. */
   const RX_STUDY = {
     month: ["words practiced a month apart", "https://www.gwern.net/doc/psychology/spaced-repetition/1987-bahrick.pdf", "Bahrick and Phelps, Journal of Experimental Psychology: Learning, Memory, and Cognition, 1987"],
     three: ["three spaced returns", "https://doi.org/10.1037/a0023956", "Rawson and Dunlosky, Journal of Experimental Psychology: General, 2011"],
@@ -104,6 +104,7 @@
     years: ["one long study", "https://www.psychologicalscience.org/journals/psychological-science/j.1467-9280.1993.tb00571.x/", "Bahrick and others, Psychological Science, 1993"],
     names: ["said its name aloud", "https://sc22231b1184e2bd1.jimcontent.com/download/version/1726342391/module/9918016721/name/LG_PP_&_BPC_QJEP.pdf", "Grégoire, Perruchet and Poulin-Charronnat, Quarterly Journal of Experimental Psychology, 2014"],
     day: ["a 2012 study", "https://doi.org/10.1177/0022429411424798", "Simmons, Journal of Research in Music Education, 2012"],
+    read: ["one study of pianists", "https://doi.org/10.1177/0956797610373933", "Meinz and Hambrick, Psychological Science, 2010"],
     fsrs: ["the memory model in Anki", "https://docs.ankiweb.net/faqs/what-spaced-repetition-algorithm.md", "FSRS, the memory model in Anki"]
   };
   const rxStudy = (k) => { const [t, u, n] = RX_STUDY[k]; return `<a href="${rxEsc(u)}" target="_blank" rel="noopener" title="${rxEsc(n)}">${rxEsc(t)}</a>`; };
@@ -185,10 +186,11 @@
     return `<li class="mix-row no-pic"><span><b>${rxEsc(rxUp(name || ""))}</b> played as ${rxEsc(as)}</span><em>${rxTimes(x.n)}</em></li>`;
   }
   let rxStTab = "mem";
-  const RX_ST_TABS = [["mem", "Memorized"], ["stay", "Staying"], ["spd", "Speed"], ["mix", "Mix-ups"], ["next", "Ahead"], ["time", "Time"]];
+  const RX_ST_TABS = [["mem", "Memorized"], ["stay", "Staying"], ["spd", "Speed"], ["mix", "Mix-ups"], ["read", "Reading"], ["next", "Ahead"], ["time", "Time"]];
   function rxRenderStats() {
-    const box = rxEl("statsBox"), W0 = document.documentElement.clientWidth, wide = W0 >= 900, W = Math.floor(wide ? W0 / (W0 > 1160 ? 3 : 2) : W0), k = wide ? Math.max(0.66, Math.min(1, (window.innerHeight - 300) / 800)) : 1;   // k: how tall the pictures are drawn
+    const box = rxEl("statsBox"), W0 = document.documentElement.clientWidth, wide = W0 >= 900, part = (i) => !wide ? W0 : W0 > 1160 ? i < 4 ? W0 / 4 : W0 / 3 : i < 6 ? W0 / 2 : W0, k = wide ? Math.max(0.66, Math.min(1, (window.innerHeight - 300) / 800)) : 1;   // k: how tall the pictures are drawn
     rxEl("stTabs").innerHTML = RX_ST_TABS.map(([k, t]) => `<button type="button" class="st-tab${k === rxStTab ? " is-on" : ""}" role="tab" aria-selected="${k === rxStTab}" data-st="${k}"><svg><use href="#s-${k}"/></svg><span>${t}</span></button>`).join("");
+    let W = Math.floor(part(1));   // how wide the page being drawn is
     const s = rxStatNumbers(), today = rxMemToday(), full = { month: "long", day: "numeric" };
     rxEl("stTabs").classList.toggle("hidden", !s.learned);
     const fig = (c, n, say) => `<div class="fig" style="--c:${muV(c)}"><b>${n}</b>${say}</div>`, figs = (l) => `<div class="sg-figs is-${l.length}">${l.join("")}</div>`, study = (...l) => `<div class="sg-study">${l.map(x => `<p>${x}</p>`).join(" ")}</div>`, cap = (t) => t ? `<p class="sg-cap">${t}</p>` : "";
@@ -216,12 +218,19 @@
         const weeks = Object.keys(by).sort().slice(-8).map(d => ({ d, s: rxMedian(by[d]) }));
         if (s.note == null || !weeks.length) return sg("spd", "Your speed shows after a few lessons", rxNotesPic(W, 30, [0, 1, 2, 3].map(() => ({ none: true, v: 0, foot: "" })), {}), cap("It’s the time from seeing a note to playing it."));
         return sg("spd", `You play a note in ${s.note.toFixed(1)} seconds`, rxSpeedPic(W, weeks, k), figs([fig("blue-b", `${s.note.toFixed(1)} s`, "a note"), fig("blue-b", s.chord != null ? `${s.chord.toFixed(1)} s` : "–", "a chord"), fig("ok-b", `${RX_PRO_SEC} s`, "trained musicians")])
-          + study(`A note is a week of lessons, and lower is faster. The dotted line is musicians with 12 years of training, who saw the note and ${rxStudy("names")}.`, ...(s.read ? [`In music you hadn’t seen before, you’ve lately had ${s.read.pct}% of the notes right.`] : [])));
+          + study(`A note is a week of lessons, and lower is faster. The dotted line is musicians with 12 years of training, who saw the note and ${rxStudy("names")}.`));
       },
       mix: () => {
         if (!s.mix.length) return sg("mix", "No mix-ups right now", muSvg(W, 150, muLines(100, 15, 0, W, "staff", 1.4) + rxG("gClef", 20, 85, 1.5, muV("clef"))), cap("When you play one thing for another, the pair shows here, and it leaves once you’ve had it right three times running."));
         return sg("mix", s.mix.length === 1 ? "You mix up one pair" : "These are the ones you mix up", `<ul class="mixes">${s.mix.slice(0, wide ? 2 : 3).map(x => rxMixRow(W, x)).join("")}</ul>`, `<div class="sg-act"><button type="button" class="btn-white" data-mix="1">Practice these</button></div>`
           + study("Blue is what was asked and red is what you played. A pair leaves once you’ve had it right three times running."));
+      },
+      read: () => {
+        const r = s.read; if (!r) return sg("read", "Your reading shows after a few lines", rxNotesPic(W, 30, [0, 1, 2, 3].map(() => ({ none: true, v: 0, foot: "" })), {}), cap("It keeps how long you’ve read, how hard the music was and how much of it was right."));
+        const time = (sec) => sec < 3570 ? `${Math.max(1, Math.round(sec / 60))}m` : `${Math.round(sec / 360) / 10}h`, h = Math.floor(r.sec / 3600 + 1e-9), m = Math.round(r.sec / 60) - 60 * h, now = r.weeks[r.weeks.length - 1], n = (k, w) => `${k} ${w}${k === 1 ? "" : "s"}`;
+        const pic = rxNotesPic(W, 34 * k, r.weeks.map((w, i) => ({ v: Math.max(0, Math.min(4.4, (w.hard - 1) / 1.5)), none: !w.lines, top: w.lines ? time(w.sec) : "", foot: w === now ? "now" : r.weeks.length > 5 && i % 2 ? "" : rxDate(w.d), on: w === now })), { up: 44, topSize: 18, head: 20, size: 15, pad: W * 0.035 });
+        return sg("read", `You’ve read music for ${h ? `${n(h, "hour")}${m && h < 20 ? ` ${n(m, "minute")}` : ""}` : n(Math.max(1, m), "minute")}`, pic, figs([fig("blue-b", r.lines.toLocaleString("en-US"), r.lines === 1 ? "line" : "lines"), fig("blue-b", `${Math.round(now.sec / 60)} min`, "this week"), fig("ok-b", `${r.pct}%`, "of the notes right lately")])
+          + study("A note is a week, and higher is harder music. The bottom line is “Mary Had a Little Lamb” and the top one a Bach minuet with both hands.", `In ${rxStudy("read")}, practice explained nearly half of the difference between strong and weak sight readers.`));
       },
       next: () => {
         const hi = Math.max(1, ...s.ahead.map(x => x.n)), a = s.ahead[0].n, b = s.ahead[1].n;
@@ -238,6 +247,6 @@
           + study(`A note is a day, and its stem is the minutes. Musicians in ${rxStudy("day")} made fewer mistakes with a day between practices than with hours.`));
       }
     };
-    box.innerHTML = wide ? `<div class="sgs">${RX_ST_TABS.map(([k]) => pages[k]()).join("")}</div>` : pages[rxStTab]();
+    box.innerHTML = wide ? `<div class="sgs">${RX_ST_TABS.map(([k], i) => { W = Math.floor(part(i)); return pages[k](); }).join("")}</div>` : pages[rxStTab]();
     const go = box.querySelector("[data-mix]"); if (go) go.onclick = () => { rxMem.from = "progress"; rxStartOnly(RX_GROUP_OF[s.mix[0].id].track, "test", [...new Set(s.mix.slice(0, 12).map(x => x.id))], "Mix-ups"); };
   }

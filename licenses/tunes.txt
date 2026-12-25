@@ -1,0 +1,18 @@
+The tunes in src/tunes-data.js
+
+The music is out of copyright. It was taken from these collections, cut into lines, moved to other keys and written in Reflex's own short form.
+
+Essen Folksong Collection
+  Begun by Helmut Schaffrath, continued by Ewa Dahlig-Turek, who has given permission for non-commercial distribution and use of the
+  files in music21. ABC version by Seymour Shlien, distributed with music21 by his permission. https://www.esac-data.org
+
+Ryan's Mammoth Collection (Boston, 1883), O'Neill's Music of Ireland (Chicago, 1903), Aird's Airs (Glasgow, 1782 on)
+  Typed in as ABC by volunteers, among them Ray Davies, Norbert Paap and Jack Campin (campin.me.uk), and distributed with music21.
+
+Popular songs published in 1930 or before
+  From the lead sheets of OpenEWLD (see openewld-MIT.txt).
+
+J. S. Bach, four-part chorales
+  From the collection that comes with music21.
+
+Reflex is free and is not sold. If that ever changes, leave the Essen songs out or ask first.

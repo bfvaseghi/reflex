@@ -109,7 +109,7 @@
   };
   // so many of N in each colour, by the largest remainder, and at least one wherever there is any
   function muShare(ids, N) {
-    const n = [0, 0, 0, 0, 0]; ids.forEach(id => n[rxStage(id)]++);
+    const n = [0, 0, 0, 0, 0]; ids.forEach(id => n[rxShown(id)]++);
     const by = { ok: n[4], blue: n[3], new: n[2] + n[1], later: n[0] }, out = {}, tot = ids.length; let left = N;
     const rem = Object.keys(by).map(k => { const v = by[k] / tot * N; out[k] = by[k] ? Math.max(1, Math.floor(v)) : 0; left -= out[k]; return [k, v - Math.floor(v)]; }).filter(([k]) => by[k]).sort((a, b) => b[1] - a[1]);
     for (let i = 0; left > 0 && rem.length; i++, left--) out[rem[i % rem.length][0]]++;

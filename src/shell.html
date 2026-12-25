@@ -59,6 +59,7 @@
   <symbol id="s-stay" viewBox="0 0 28 28"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.300" d="M4 5.500q2.500 13 10.500 14.300 5 .8 9.500 1.200"/><circle cx="4.500" cy="6" r="2.800" fill="currentColor"/><circle cx="14" cy="19.600" r="2.800" fill="currentColor"/></symbol>
   <symbol id="s-spd" viewBox="0 0 28 28"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.300" d="M4.500 21.300a11.400 11.400 0 1 1 19 0"/><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.400" d="M14 16.200l5-6"/><circle cx="14" cy="16.200" r="2.500" fill="currentColor"/></symbol>
   <symbol id="s-mix" viewBox="0 0 28 28"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.300" d="M4 9.300h18M17.500 4.800L22 9.300l-4.500 4.500M24 18.700H6M10.500 14.200L6 18.700l4.500 4.500"/></symbol>
+  <symbol id="s-read" viewBox="0 0 28 28"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.200" d="M14 7.600C11.600 5.800 8.200 5.300 4 5.600v15.600c4.200-.3 7.600.2 10 2 2.400-1.800 5.800-2.300 10-2V5.600c-4.200-.3-7.600.2-10 2zM14 7.600v15.600"/></symbol>
   <symbol id="s-next" viewBox="0 0 28 28"><rect x="3.500" y="5.500" width="21" height="18" rx="4.200" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.200"/><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.200" d="M4 11.700h20M9 3v4M19 3v4"/></symbol>
   <symbol id="s-time" viewBox="0 0 28 28"><circle cx="14" cy="14" r="10.500" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.200"/><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.300" d="M14 8.200V14l4 2.600"/></symbol>
 </svg>
@@ -76,7 +77,7 @@
 
 <main class="pages" id="pages">
 
-  <!-- Today: how long, what is in it, and the button; the week is an octave, a key to a day -->
+  <!-- Today: how long, the button, and what the lesson holds, part by part; the week is an octave, a key to a day -->
   <section class="page" data-page="today" id="pageToday">
     <p id="tdTrial" class="td-trial hidden"></p>
     <div class="td-top">
@@ -86,14 +87,18 @@
     <div class="td-line" id="tdLine">
       <div class="td-music" id="tdMusic" aria-hidden="true"></div>
       <button type="button" class="go" id="tdStart"><span class="go-dot"><svg><use href="#i-play" id="tdIcon"/></svg></span><span class="go-say" id="tdGo">Start</span></button>
+      <button type="button" class="td-also" id="tdAlso"></button>
     </div>
+    <div class="td-plan" id="tdPlan"></div>
+    <button type="button" class="td-how" id="tdHow">How a lesson works</button>
     <p class="td-note" id="tdNote"></p>
     <div class="td-week-h" id="tdWeekSum"></div>
     <div id="tdWeek" class="week"></div>
   </section>
 
-  <!-- Memorize: a line of music for each topic. Open one to learn what is next in it or be tested on what you have -->
+  <!-- Memorize: which chords and notes to work on now, then a line of music for each topic. Open one to learn what is next in it or be tested on what you have -->
   <section class="page" data-page="practice" id="pagePractice" hidden>
+    <div id="memNext"></div>
     <div class="keyline" id="memKey"></div>
     <div id="topicCards"></div>
     <div class="col rows-col">
@@ -108,6 +113,9 @@
   </section>
   <section class="page" data-page="topic" id="pageTopic" hidden>
     <div id="topicBox"></div>
+  </section>
+  <section class="page" data-page="how" id="pageHow" hidden>
+    <div class="col" id="howBox"></div>
   </section>
   <div class="pickbar hidden" id="pickBar"></div>
   <button type="button" class="keep hidden" id="keepGo"><svg><use href="#i-play"/></svg><b></b></button>
@@ -133,10 +141,19 @@
             <option value="20">20 minutes</option>
             <option value="30">30 minutes</option>
           </select></label>
+        <button type="button" class="row row-btn" id="howBtn"><span><b>How a lesson works</b><small>What it does, and the studies behind it</small></span><svg class="chev"><use href="#i-next"/></svg></button>
+        <div class="row"><span><b>What you know already</b><small id="quizHelp"></small></span>
+          <button id="quizBtn" type="button" class="btn-soft">Check</button></div>
         <div class="row"><span><b>Answer on the screen</b><small>Tap the keys here instead of playing your piano</small></span>
           <button id="optTestStripBtn" type="button" class="switch" role="switch">Off</button></div>
         <div class="row"><span><b>Daily reminder</b><small id="remHelp">Repeats in your calendar</small></span>
           <span class="row-group"><input type="time" class="rx-remtime" value="19:30" data-rx-time="1" aria-label="Reminder time"><button type="button" class="btn-soft" data-rx-act="remind">Add</button></span></div>
+      </div>
+
+      <h2 class="set-h">Reading</h2>
+      <div class="rows">
+        <label class="row"><span><b>Hands</b><small>When you keep reading after the lesson</small></span>
+          <select id="readHandsSelect"><option value="">Take turns</option><option value="t">Right hand</option><option value="b">Left hand</option><option value="2">Both together</option></select></label>
       </div>
 
       <h2 class="set-h">Look</h2>
@@ -205,7 +222,7 @@
 <section class="stage" id="stage" hidden aria-label="Playing">
   <header class="st-top">
     <button type="button" class="icon-btn" id="stClose" aria-label="Close"><svg><use href="#i-close"/></svg></button>
-    <div class="st-prog" id="stProg" aria-hidden="true"></div>
+    <div class="st-prog" id="stProg"></div>
     <div id="sprintBarWrap" class="st-bar"><i id="sprintBarFill" style="width:0%"></i></div>
     <span id="hudTimer" class="st-time hidden"></span>
     <button type="button" class="icon-btn hidden" id="stOptions" aria-label="Options"><svg><use href="#i-options"/></svg></button>

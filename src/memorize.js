@@ -18,8 +18,11 @@
     if (f === "sc" && /\|b$/.test(key)) return !!rxSt("sc:" + key.slice(0, -2)) && !!rxSt(`sc:${key.slice(0, -2)}|l`);
     return true;
   }
-  // the next few in the order the course teaches them
-  function rxTopicNext(tr, n) { return rxTrackItems(tr).filter(id => !rxSt(id) && rxTopicReady(id)).slice(0, n || RX_TOPIC_N[tr]); }
+  // the next few in the order the course teaches them; of the chords, the next ones by name first
+  function rxTopicNext(tr, n) {
+    const all = rxTrackItems(tr).filter(id => !rxSt(id) && rxTopicReady(id)), named = (id) => tr === "chords" && rxFacet(id) === "chy";
+    return all.filter(named).concat(all.filter(id => !named(id))).slice(0, n || RX_TOPIC_N[tr]);
+  }
 
   /* ---------- names short enough for a small key ---------- */
   function rxChipLabel(id) {
@@ -36,7 +39,7 @@
     return rxEsc(rxShortLabel(id));
   }
   function rxUp(x) { return x.charAt(0).toUpperCase() + x.slice(1); }
-  function rxChip(id, cls) { const st = rxStage(id); return `<button type="button" class="${cls || "tag"} t${st}${rxPicked.has(id) ? " is-pick" : ""}" data-id="${rxEsc(id)}" aria-pressed="${rxPicked.has(id)}" aria-label="${rxEsc(rxLabel(id))}: ${RX_STAGE_NAME[st]}">${rxChipLabel(id)}</button>`; }
+  function rxChip(id, cls) { const st = rxShown(id); return `<button type="button" class="${cls || "tag"} t${st}${rxPicked.has(id) ? " is-pick" : ""}" data-id="${rxEsc(id)}" aria-pressed="${rxPicked.has(id)}" aria-label="${rxEsc(rxLabel(id))}: ${RX_STAGE_NAME[st]}">${rxChipLabel(id)}</button>`; }
 
   /* ---------- the map of a topic ---------- */
   function rxTopicMap(tr) {
@@ -83,7 +86,7 @@
       <p class="tp-say">${say} ${next.length ? "Or tap the ones you want." : "Tap any to go over it."}</p>`, more = [line && met ? line : "", wait].filter(Boolean).join(" ");
     const map = `<div class="tp-map${W >= 900 && tr !== "notes" ? " tp-wide" : ""}" id="tpMap">${rxTopicMap(tr)}</div>`, groups = RX_GROUPS.filter(g => g.track === tr);
     rxEl("topicBox").innerHTML = `<header class="tp-head"><button type="button" class="icon-btn" data-do="back" aria-label="Back to Memorize"><svg><use href="#i-prev"/></svg></button><h1>${rxEsc(RX_TRACK_NAME[tr])}</h1><p><b>${met}</b> of ${ids.length}</p></header>
-      ${tr === "notes" ? map + go : `<div class="tp-line">${muTrack(tr, W, W >= 900 ? 15 : 12.5, { pad: rxGut(), up: 3.9, down: 1.9 })}</div>` + go + map}
+      ${tr === "notes" ? map + go : `<div class="tp-line">${muTrack(tr, W, W >= 900 ? 15 : 12.5, { pad: rxGut(), up: 3.9, down: 1.9 })}</div>` + go + (tr === "chords" ? rxPathHtml() : "") + map}
       <div class="keyline tp-key">${RX_KEYLINE}</div>${more ? `<p class="tp-say tp-wait">${rxEsc(more)}</p>` : ""}
       ${groups.length > 1 ? `<details class="tp-more"><summary>See every group</summary>${tr === "rhythm" ? rxRhythmLines(groups) : rxGroupLines(groups)}</details>` : ""}
       ${RX_FREE[tr].length ? `<div class="rows">${RX_FREE[tr].map(([mode, t]) => `<button type="button" class="row row-btn" data-free="${mode}"><span><b>${t}</b><small>${rxEsc(rxFreeSay(mode))}</small></span><svg class="chev"><use href="#i-next"/></svg></button>`).join("")}</div>` : ""}`;
@@ -152,6 +155,7 @@
   function rxTopicDo(act) {
     const tr = rxTopic, pick = [...rxPicked];
     if (act === "back") { rxGo("practice"); return; }
+    if (act === "path") { rxPathAll = true; rxRenderTopic(); return; }
     if (act === "clear") { rxPicked.clear(); rxRenderTopic(); return; }
     if (act === "row") { rxMem.from = "topic"; rxPicked.clear(); rxStartOnly(tr, "row", []); return; }
     const ids = act === "learn" ? (pick.length ? pick.filter(id => !rxSt(id) && rxTopicReady(id)) : rxTopicNext(tr)) : pick.length ? pick.filter(id => rxSt(id)) : rxTopicTest(tr);
@@ -180,7 +184,7 @@
     guidedStage = 7; guidedStageStep = 0; guidedStageSec = [0, 0, 0, 0, 0, 0, 0, 0];
     resetSprintMetrics(); rxResetLessonRuntime(); rxAllowance();
     const learn = mode === "learn" ? more ? ids.concat(rxTopicNext(tr, 60).filter(id => !ids.includes(id))) : ids.slice() : [], want = mode === "learn" ? ids.length : 0;
-    rxMemReset(false, { tr, mode, name: name || "", learn, want, fresh: [], knew: [], rows: mode === "row" ? RX_ONLY_ROWS : 0, rowsDone: 0, queue, rest, n: queue.length, got: [], slow: [], miss: [], total: want * 4 + queue.length + (mode === "row" ? RX_ONLY_ROWS : 0) });
+    rxMemReset(false, { tr, mode, name: name || "", learn, want, fresh: [], knew: [], rows: mode === "row" ? RX_ONLY_ROWS : 0, rowsDone: 0, queue, rest, n: queue.length, got: [], slow: [], miss: [], total: want * 3 + queue.length + (mode === "row" ? RX_ONLY_ROWS : 0) });
     rxMem.s.block = tr === "rhythm" ? "" : rxBlockOf(rxTrackItems(tr)[0]);
     rxOpenStage("lesson");
     markGuidedActivity();
@@ -190,13 +194,12 @@
   function rxOnlyLeave() {
     const k = rxMem.kept; rxMem.kept = null; rxRhythmBeat(false);
     if (!k) { rxMem.s = null; return; }
-    const due = new Set(rxDueIds(Date.now()));   // what was just tested is no longer waiting in the lesson
-    ["tests", "checks", "rhythm"].forEach(l => { k.s[l] = k.s[l].filter(id => due.has(id)); });
+    if (!k.s.quiz) rxDayTidy(k.s);   // what was just learned or tested is no longer waiting in the lesson
     rxMem.s = k.s; guidedStageSec = k.sec; guidedStageStep = k.step;
   }
   function rxOnlyDone(s) {
     const o = s.only; if (s.ending) return 1;
-    const c = s.cur && !s.cur.done ? s.cur.kind : "", left = Math.min(o.learn.length, Math.max(0, o.want - o.fresh.length)) * 4 + Math.max(0, o.rows - o.rowsDone) + o.queue.length + s.steps.length + (c === "study" ? 4 : c === "own" || c === "test" ? 1 : 0);
+    const c = s.cur && !s.cur.done ? s.cur.kind : "", left = Math.min(o.learn.length, Math.max(0, o.want - o.fresh.length)) * 3 + Math.max(0, o.rows - o.rowsDone) + o.queue.length + s.steps.length + (c === "study" ? 3 : c === "own" || c === "test" ? 1 : 0);
     return Math.max(0, Math.min(0.98, 1 - left / Math.max(o.total, left, 1)));
   }
   // something you already know, to go between a new thing's returns
@@ -221,7 +224,7 @@
     const step = (x) => ({ id: x.id, kind: "step", step: x });
     const due = s.steps.filter(x => x.at <= s.n && x.id !== s.lastId);
     if (due.length) return step(due[Math.floor(Math.random() * due.length)]);
-    if (o.learn.length && o.fresh.length < o.want && new Set(s.steps.map(x => x.id)).size < 3) {
+    if (o.learn.length && o.fresh.length < o.want && new Set(s.steps.map(x => x.id)).size < 5) {
       // a family you turn out to know is gone through first
       const k = Math.max(0, o.learn.findIndex(id => (s.hot[rxFamily(id)] || 0) >= 2));
       return rxNewPick(o.learn.splice(k, 1)[0]);
@@ -249,7 +252,7 @@
       title = o.fresh.length ? `${o.fresh.length} learned` : o.knew.length === 1 ? "You knew it" : `You knew all ${o.knew.length}`;
       sub = o.fresh.length ? "They come back tomorrow, after a week, and after four." : "Asked again in a week, to be sure.";
       if (o.fresh.length) lists.push(["New", uniq(o.fresh), "t1"]);
-      if (o.knew.length) { if (o.fresh.length) stats.push([o.knew.length, "you knew"]); lists.push(["You knew already", uniq(o.knew), "t2"]); }
+      if (o.knew.length) { if (o.fresh.length) stats.push([o.knew.length, "you knew"]); lists.push(["You knew already", uniq(o.knew), "t3"]); }
       if (next.length) { again = `Learn ${next.length} more`; go = () => rxStartOnly(o.tr, "learn", next, "", true); }
     } else if (o.mode === "row") {
       const rows = log.filter(x => x.kind === "row"), clean = rows.filter(x => x.ok).length;
@@ -267,5 +270,5 @@
     stats.push([mins, mins === 1 ? "minute" : "minutes"]);
     showStageOverlay(name, title, sub, () => rxCloseStage(), again, go, stats, rxTagLists(lists));
     document.getElementById("ovPrimaryBtn").textContent = "Done";
-    rxFinishLine(o.mode === "row" ? [] : o.mode === "learn" ? uniq(o.fresh.concat(o.knew)).map(id => ({ id, c: "new" })) : uniq(o.miss).map(id => ({ id, c: "no" })).concat(uniq(o.got.concat(o.slow)).filter(id => !o.miss.includes(id)).map(id => ({ id, c: MU_K[rxStage(id)] }))));
+    rxFinishLine(o.mode === "row" ? [] : o.mode === "learn" ? uniq(o.fresh.concat(o.knew)).map(id => ({ id, c: MU_K[rxShown(id)] })) : uniq(o.miss).map(id => ({ id, c: "no" })).concat(uniq(o.got.concat(o.slow)).filter(id => !o.miss.includes(id)).map(id => ({ id, c: MU_K[rxShown(id)] }))));
   }

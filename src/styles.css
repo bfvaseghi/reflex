@@ -89,7 +89,7 @@ svg{display:block;fill:currentColor} svg[fill=none]{fill:none} svg text{font-fam
 .td-work{font-size:21px;font-weight:500;margin-top:8px;color:var(--mute);text-wrap:balance}
 .td-work .c-blue{color:var(--blue)} .td-work .c-new{color:var(--new)} .td-work .c-ok{color:var(--ok)}
 .td-line{position:relative;display:grid;justify-items:center;margin:auto 0;padding:22px 0 14px;--dot:112px}
-.td-music{position:absolute;left:0;right:0;top:22px;height:var(--dot);display:grid;place-items:center;overflow:visible}
+.td-music{position:absolute;left:0;right:0;top:22px;height:var(--dot);display:grid;place-items:center;overflow:visible;pointer-events:none}   /* its stems reach over the button under it */
 .td-music svg{position:absolute;left:0;overflow:visible}
 .go{position:relative;display:grid;justify-items:center;border-radius:60px}
 .go-dot{position:relative;width:var(--dot);height:var(--dot);border-radius:50%;background:var(--blue-b);color:var(--on);display:grid;place-items:center;box-shadow:0 10px 24px var(--glow);transition:transform .12s}
@@ -99,12 +99,27 @@ svg{display:block;fill:currentColor} svg[fill=none]{fill:none} svg text{font-fam
 .go.is-part .go-dot::before{content:"";position:absolute;inset:-13px;border-radius:50%;background:conic-gradient(var(--blue) calc(var(--f)*1turn),var(--blue-p) 0);-webkit-mask:radial-gradient(closest-side,transparent calc(100% - 7.5px),#000 calc(100% - 6.5px));mask:radial-gradient(closest-side,transparent calc(100% - 7.5px),#000 calc(100% - 6.5px))}
 .go.is-done .go-dot{background:var(--ok-b);box-shadow:none}
 .go.is-done .go-say{color:var(--blue);font-size:19px}
+.td-also{margin-top:14px;padding:0 20px;min-height:44px;border-radius:22px;background:var(--seg);color:var(--blue);font-size:17px;font-weight:600}
 .td-note{color:var(--mute);text-align:center;font-size:16px;text-wrap:balance;padding:0 var(--gut) 12px}
 .td-note:empty{display:none}
+/* the plan: a line for each part, its name, its minutes and what is in it */
+.td-plan{padding:4px var(--gut) 0;width:100%;max-width:640px;margin:0 auto}
+.plan ol{list-style:none;margin:0;padding:0}
+.plan h3{font-size:20px;margin:0 0 4px}
+.plan li{display:grid;grid-template-columns:1fr auto;gap:0 14px;padding:11px 0 12px;border-top:1px solid var(--line)}
+.plan li:first-child{border-top:0}
+.plan b{font-size:18.5px;font-weight:650;letter-spacing:-.005em;white-space:nowrap}
+.plan li > span{color:var(--mute);font-size:16.5px;align-self:baseline;white-space:nowrap}
+.plan p{grid-column:1/-1;color:var(--mute);font-size:16.5px;line-height:1.34;text-wrap:pretty}
+.plan em{font-style:normal;color:var(--new)}
+.plan li[data-part=fresh] b{color:var(--new)}
+.plan li.is-over b{color:var(--ok)} .plan li.is-over span,.plan li.is-over p{opacity:.6}
+.td-next{text-align:center;color:var(--mute);font-size:17.5px;line-height:1.38;text-wrap:balance;padding:6px 0}
+.td-how{align-self:center;min-height:44px;padding:0 16px;color:var(--blue);font-weight:600;font-size:16.5px}
 .td-week-h{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;padding:0;margin-top:10px}
 .wk-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:0 var(--gut);white-space:nowrap}
 .wk-h b{font-size:20px;font-weight:650;letter-spacing:-.01em} .wk-h span{color:var(--mute);font-size:18px} .wk-h span b{font-size:18px;color:var(--ink)}
-.week{height:calc(clamp(136px,29dvh,268px) + var(--bot));margin-top:13px}
+.week{height:calc(clamp(128px,21dvh,220px) + var(--bot));margin-top:13px}
 .week svg{width:100%;height:100%}
 .week [data-day]{cursor:pointer} .week .kf{transition:transform .09s} .week .is-down .kf{transform:translateY(4px)}
 
@@ -149,8 +164,10 @@ kbd{font:600 14px var(--font);background:var(--seg);border-radius:7px;padding:2p
 /* ---- playing: the score above, the keyboard below ---- */
 .stage{position:fixed;z-index:20;inset:0;background:linear-gradient(var(--p1),var(--p2));display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 .st-top{display:flex;align-items:center;gap:10px;padding:calc(var(--top) + 10px) 14px 0 10px}
-.st-prog{flex:1;display:flex;gap:5px}
-.st-prog span,.st-bar{height:8px;border-radius:4px;background:var(--blue-p);overflow:hidden}
+.st-prog{flex:1;min-width:0;display:grid;gap:5px}
+.st-prog p{font-size:16px;line-height:1.1;color:var(--mute);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .st-prog p b{color:var(--ink);font-weight:650;margin-right:3px} .st-prog.is-new p b{color:var(--new)}
+.st-prog > div{display:flex;gap:5px}
+.st-prog span,.st-bar{height:7px;border-radius:4px;background:var(--blue-p);overflow:hidden}
 .st-prog i,.st-bar i{display:block;height:100%;border-radius:4px;background:var(--blue-b);transition:width .4s}
 .st-bar{flex:1}
 .st-time{font-weight:500;color:var(--mute);font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
@@ -285,7 +302,8 @@ kbd{font:600 14px var(--font);background:var(--seg);border-radius:7px;padding:2p
 /* playing it through */
 .take{position:absolute;z-index:6;inset:0;background:linear-gradient(var(--p1),var(--p2));display:flex;flex-direction:column;overflow-y:auto}
 .take-in{width:100%;max-width:1040px;margin:0 auto;padding:calc(var(--top) + 12px) 18px calc(var(--bot) + 12px);display:flex;flex-direction:column;gap:10px;min-height:100%}
-.take-in > .rx-take-bars{margin:auto 0}
+.take-roll{display:contents} #rxTakePast:empty{display:none}
+.take-roll > .rx-take-bars{margin:auto 0}
 .take-foot{display:flex;flex-direction:column;gap:10px;text-align:center}
 .rx-take-status{color:var(--mute);min-height:24px}
 .take-btns{display:flex;gap:10px;min-height:54px}   /* the same room with a button or without, so the music never moves as you begin */
@@ -294,14 +312,34 @@ kbd{font:600 14px var(--font);background:var(--seg);border-radius:7px;padding:2p
 .rx-take-report .rx-take-head{font-size:19px} .rx-take-report .rx-take-head b{font-size:32px;font-weight:650}
 .rx-take-report ul{margin:8px 0 0;padding-left:20px} .rx-take-report p{margin-top:6px}
 .rx-take-key{color:var(--mute);font-size:15px} .rx-k{display:inline-block;white-space:nowrap;margin-right:7px}
-/* the next line comes by itself: the button fills while it waits */
+/* reading: what has been played moves up in its colours, and the next line stands under it. Only the music scrolls */
+.take.is-line{overflow:hidden}
+.take.is-line .take-in{height:100%;min-height:0;gap:0}
+.take.is-line .sheet-head{padding-bottom:6px;margin:0}
+.take.is-line .sheet-head p{font-variant-numeric:tabular-nums}
+.take.is-line .take-roll{display:block;flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;margin:0 -18px;padding:0 18px;-webkit-mask:linear-gradient(transparent,#000 22px);mask:linear-gradient(transparent,#000 22px)}
+.take-roll::-webkit-scrollbar{display:none}
+.take.is-line .rx-take-bars{margin:0;padding:3px 0}
+.read-pic{display:flex;flex-direction:column;gap:14px;padding:3px 0}
+.read-say{padding:9px 0 26px;font-size:16.5px;line-height:1.36;color:var(--mute)}
+.read-more p{margin-top:3px}
+.read-one{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-variant-numeric:tabular-nums} .read-one b{color:var(--ink);font-size:19px;font-weight:650}
+.read-one > span{flex:none;display:flex;gap:18px;font-size:16.5px} .read-one .link{padding:9px 0;margin:-9px 0}
+.is-tight .read-say{padding:5px 0 14px} .is-tight .read-more{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden} .is-low .read-more{-webkit-line-clamp:2} .is-tight .read-more p{display:inline;margin:0 5px 0 0}
+.read-name b{color:var(--ink);font-weight:600} .read-pace{margin-left:7px;white-space:nowrap}
+.take.is-line .take-foot{flex-direction:row;align-items:center;justify-content:space-between;gap:14px;text-align:left;padding-top:8px}
+.take.is-line .rx-take-status{flex:1;min-height:0;line-height:1.3}
+.take.is-line .take-btns{flex:none;min-height:50px} .take.is-line .take-btns > *{flex:none;min-height:50px;min-width:112px;border-radius:25px}
+/* at the end of a lesson the button fills while it waits */
 .take-btns .btn-main.is-quiet{background:var(--seg);color:var(--blue);font-size:16px}
+#revealBtn.is-wait{position:relative;overflow:hidden}
+#revealBtn.is-wait::after{content:"";position:absolute;inset:0;background:var(--blue);opacity:.16;transform-origin:left;transform:scaleX(var(--gone,0));transition:transform .12s linear;pointer-events:none}
 .btn-main.is-next{position:relative;overflow:hidden}
 .btn-main.is-next::after{content:"";position:absolute;inset:0;background:var(--on);opacity:.22;transform-origin:left;transform:scaleX(calc(1 - var(--left,1)));transition:transform .1s linear;pointer-events:none}
 
 /* ---- stats: a page to a question, with one picture ---- */
-.st-tabs{display:grid;grid-template-columns:repeat(6,1fr);padding:6px max(6px,calc(var(--gut) - 12px)) 0;border-bottom:1px solid var(--line)}
-.st-tab{position:relative;display:grid;justify-items:center;gap:6px;padding:4px 0 15px;color:var(--faint);font-size:clamp(11.4px,3.2vw,13px);font-weight:500;white-space:nowrap}
+.st-tabs{display:flex;justify-content:space-between;padding:6px max(7px,calc(var(--gut) - 10px)) 0;border-bottom:1px solid var(--line)}
+.st-tab{position:relative;display:grid;justify-items:center;gap:6px;padding:4px 0 15px;min-width:30px;color:var(--faint);font-size:clamp(10.4px,3.1vw,13px);font-weight:500;white-space:nowrap}
 .st-tab svg{width:28px;height:28px;fill:none} .st-tab span{color:var(--mute)}
 .st-tab.is-on,.st-tab.is-on span{color:var(--blue);font-weight:650}
 .st-tab.is-on::after{content:"";position:absolute;bottom:5px;width:26px;height:4px;border-radius:2px;background:var(--blue)}
@@ -331,6 +369,26 @@ kbd{font:600 14px var(--font);background:var(--seg);border-radius:7px;padding:2p
 .tp-say{padding:12px var(--gut) 0;color:var(--mute);font-size:17px;line-height:1.35;text-wrap:pretty} .tp-say b{color:var(--ink);font-weight:550}
 .tp-map{padding:0 var(--gut)}
 .tp-sub{font-size:20px;margin:26px 0 11px}
+/* the way through the chords, a step to a set */
+.path{padding:0 var(--gut)} .path ol{list-style:none;margin:0;padding:0}
+.path li{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:0 10px;min-height:50px;border-top:1px solid var(--line);color:var(--mute)}
+.path li i{font-style:normal;font-size:16px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center} .path li i svg{width:20px;height:20px}
+.path li b{font-size:21px;font-weight:600;letter-spacing:-.01em;color:var(--mute)} .path li b s{display:inline-block;width:16px;text-decoration:none} .path li span{font-size:16px}
+.path .is-done i{color:var(--ok)} .path .is-done b{color:var(--ink)}
+.path .is-now i{background:var(--new-b);color:var(--on);font-weight:650} .path .is-now b{color:var(--new)} .path .is-now span{color:var(--ink)}
+.path .link{min-height:44px;font-size:16.5px} .path .tp-say{padding:8px 0 0;font-size:16px}
+.path sup,.next-ch sup{font-size:.62em;vertical-align:.42em;line-height:0} .path sub,.next-ch sub{font-size:.8em;vertical-align:baseline;line-height:0} .path sub.w,.next-ch sub.w{font-size:.62em}
+/* what to work on now, at the top of Memorize */
+.next{padding:6px var(--gut) 4px;max-width:680px;margin:0 auto}
+.next-in{text-align:center;padding:4px 0 18px} .next-in h2{font-size:20px} .next-in p{color:var(--mute);font-size:17px;line-height:1.35;text-wrap:balance}
+.next-in .next-ch{color:var(--new);font-size:52px;line-height:1.18;letter-spacing:-.02em;display:flex;justify-content:center;gap:.52em;margin:2px 0 4px} .next-ch b{font-weight:650}
+.next-in .btn-main{margin-top:14px}
+.next .row{border-top:1px solid var(--line)}
+.res-read{color:var(--mute);font-size:17px;line-height:1.38;text-wrap:pretty}
+/* how a lesson works */
+.how{list-style:none;margin:6px 0 0;padding:0} .how li{padding:15px 0 16px;border-top:1px solid var(--line)} .how li:first-child{border-top:0}
+.how b{font-size:20px;font-weight:650;letter-spacing:-.01em} .how p{color:var(--mute);font-size:17.5px;line-height:1.42;margin-top:3px;text-wrap:pretty} .how a{color:var(--blue);font-weight:600;white-space:nowrap;text-decoration:none}
+#howBox .tp-head{padding-left:0;margin-left:-12px} .how-not{padding:14px 0 0;border-top:1px solid var(--line)}
 .grid-ch{display:grid;grid-template-columns:repeat(6,1fr);gap:7px} .grid-ch + .tags{margin-top:9px}
 .sq{height:48px;border-radius:16px;display:grid;place-items:center;font-weight:650;font-size:clamp(16px,4.8vw,19px);letter-spacing:-.01em}
 button.sq,button.tag{cursor:pointer}
@@ -390,7 +448,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   .ask b{font-size:clamp(150px,31dvh,240px)} .ask b.is-long{font-size:clamp(130px,27dvh,210px)}
   .td-big{font-size:clamp(64px,11dvh,104px)} .td-big.is-words{font-size:clamp(54px,9dvh,84px)} .td-work{font-size:clamp(22px,3dvh,28px)}
   .td-line{--dot:clamp(112px,17dvh,156px)} .go-say{font-size:24px}
-  .week{height:calc(clamp(140px,28dvh,290px) + var(--bot))}
+  .week{height:calc(clamp(104px,18.5dvh,240px) + var(--bot))}
   .wk-h{padding:0 16px} .wk-h:first-child{padding-left:var(--gut)} .wk-h:last-child{padding-right:var(--gut)}
   /* the words sit on the left and the buttons on the right */
   .panel-in{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:10px var(--gut) 16px;min-height:88px}
@@ -407,7 +465,11 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   .brand{display:block;font-size:24px;font-weight:650;letter-spacing:-.02em} .gear{justify-self:end}
   .nav .seg-btn{padding:0 24px;font-size:17.5px;min-height:40px}
   .page-head h1{font-size:40px}
-  .td-top{padding-top:clamp(0px,1.6dvh,18px)}
+  .td-top{padding-top:clamp(0px,1.4dvh,16px)}
+  /* the parts of the plan stand side by side, the way they come */
+  .td-plan{max-width:1280px;padding-top:0} .td-line{padding:16px 0 10px} .td-music{top:16px} .td-also{margin-top:10px} .td-how{min-height:38px} .plan ol{display:flex} .plan li,.plan li:first-child{display:block;flex:1 1 0;border-top:0;border-left:1px solid var(--line);padding:0 20px 0 18px} .plan li:first-child{border-left:0;padding-left:0} .plan li[data-part=fresh]{flex-grow:2.1}
+  .plan b{font-size:19px;margin-right:9px} .plan p{margin-top:3px} .plan h3{margin-bottom:12px} .res-more .plan{margin-bottom:22px}
+  .next{max-width:none} .next-in{display:flex;align-items:center;gap:8px 30px;text-align:left;padding:2px 0 14px} .next-in h2{font-size:22px;white-space:nowrap} .next-in .next-ch{font-size:44px;margin:0} .next-in p:not(.next-ch){flex:1 1 0;font-size:18px;text-wrap:pretty} .next-in .btn-main{margin:0;min-height:48px} .next .row{min-height:54px;padding:6px 0}
   .wk-h{justify-content:flex-start;gap:12px}
   .keyline{justify-content:center;font-size:16px;gap:4px 26px}
   .sys{margin-top:clamp(6px,1.5dvh,18px)} .sys-h{justify-content:flex-start;gap:14px} .sys-h > b{font-size:22px} .sys-h span,.sys-h span b{font-size:19px}
@@ -419,15 +481,15 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   .btn-tool{min-height:50px;border-radius:25px;font-size:18px;padding:0 24px 0 20px}
   .toast{bottom:34px}
   .st-tabs{display:none}
-  .sgs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0}
-  .sg{padding:26px 0 30px;border-bottom:1px solid var(--line);min-width:0}
-  .sg:not(:nth-child(3n+1)){border-left:1px solid var(--line)} .sg:nth-last-child(-n+3){border-bottom:0}
-  .sg h2{font-size:clamp(23px,1.95vw,29px)} .sgs{--gut:30px}
+  .sgs{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:0}   /* four, and three under them */
+  .sg{padding:26px 0 30px;min-width:0;grid-column:span 4} .sg:nth-child(-n+4){grid-column:span 3;border-bottom:1px solid var(--line)}
+  .sg:not(:nth-child(1)):not(:nth-child(5)){border-left:1px solid var(--line)}
+  .sg h2{font-size:clamp(22px,1.8vw,29px)} .sgs{--gut:clamp(20px,1.9vw,30px)}
   .sg-figs{margin-top:auto;padding-top:18px} .sg-pic{margin-bottom:18px} .sg-study{margin-top:16px;padding-top:0;border:0;font-size:15px} .sg-study p{display:inline} .sg-act{margin-top:auto} .sg-act .btn-white{width:auto;min-height:46px;font-size:17px}
   .tp-head{padding-top:0} .tp-head h1{font-size:40px;flex:none;margin-right:12px}
   .tp-wide{display:grid;grid-template-columns:1fr 1fr;gap:0 56px} .tp-wide .grid-ch{grid-template-columns:repeat(6,1fr)} .tp-wide .is-full{grid-column:1/-1} .tp-wide .is-full .grid-ch{grid-template-columns:repeat(12,1fr)} .tp-key{justify-content:flex-start}
 }
-@media (min-width:900px) and (max-width:1160px){.sgs{grid-template-columns:repeat(2,minmax(0,1fr))} .sg:nth-child(n){border-left:0;border-bottom:1px solid var(--line)} .sg:nth-child(2n){border-left:1px solid var(--line)} .sg:nth-last-child(-n+2){border-bottom:0}}
+@media (min-width:900px) and (max-width:1160px){.plan li,.plan li:first-child{padding:0 8px 0 13px} .plan li:first-child{padding-left:0} .plan b{font-size:17px;margin-right:6px} .plan li > span{font-size:15px} .plan p{font-size:15.5px} .sgs{grid-template-columns:repeat(2,minmax(0,1fr))} .sg:nth-child(n){grid-column:auto;border-left:0;border-bottom:1px solid var(--line)} .sg:nth-child(2n){border-left:1px solid var(--line)} .sg:nth-child(7){grid-column:1/-1;border-bottom:0}}
 /* a phone too short for everything at full size */
 @media (max-height:700px) and (max-width:639px){
   .td-top{padding-top:2px} .td-big{font-size:clamp(42px,14vw,56px)} .td-work{font-size:19px;margin-top:4px} .td-line{--dot:92px;padding:12px 0 6px} .td-music{top:12px} .go-say{font-size:20px;margin-top:9px} .td-week-h{margin-top:4px}
@@ -435,6 +497,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   .panel-say{min-height:56px;padding-bottom:8px} .say{font-size:23px} .say-more{font-size:16.5px} .st-head{min-height:36px;padding-top:6px} .st-title{font-size:23px} .st-cue{font-size:16px}
   .panel-tools{padding:2px 10px 10px}
 }
+@media (max-height:600px) and (max-width:420px){.ask b{font-size:clamp(84px,32vw,124px)} .ask b.is-long{font-size:clamp(66px,24vw,96px)} .ask span{margin-top:8px;font-size:19px}}
 /* three buttons stay on one line on the narrower phones */
 @media (max-width:410px){.panel-tools{gap:7px;padding-left:10px;padding-right:10px;flex-wrap:nowrap} .btn-tool{padding:0 13px 0 11px;gap:6px;font-size:16px} .btn-tool svg{width:20px;height:20px} .panel-tools:has(.btn-mic:not(.hidden)){flex-wrap:wrap}}
 @media (max-width:460px){body:not(.is-lesson) .panel-tools:has(#rxMicUndoBtn:not(.hidden)):has(#pulseBtn:not(.hidden)){flex-wrap:nowrap;gap:6px} body:not(.is-lesson) .panel-tools:has(#rxMicUndoBtn:not(.hidden)):has(#pulseBtn:not(.hidden)) .btn-tool{padding:0 13px;font-size:16px} body:not(.is-lesson) .panel-tools:has(#rxMicUndoBtn:not(.hidden)):has(#pulseBtn:not(.hidden)) .btn-tool svg{display:none}}
@@ -445,7 +508,8 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
 @media (max-height:520px) and (orientation:landscape) and (max-width:1000px){
   :root{--keys:clamp(92px,29dvh,130px);--bar:calc(var(--top) + 54px);--gut:max(20px,env(safe-area-inset-left,0px),env(safe-area-inset-right,0px))}
   .bar{display:flex;padding-top:calc(var(--top) + 8px);padding-bottom:2px} .brand{display:none} .nav .seg-btn{min-height:34px} .gear{width:40px;height:40px}
-  .page[data-page=today]{display:grid;grid-template:"top line" 1fr "note note" auto "wh wh" auto "wk wk" auto/minmax(0,38%) minmax(0,1fr);align-items:center}
+  .page[data-page=today]{display:grid;grid-template:"top line" 1fr "plan plan" auto "how how" auto "note note" auto "wh wh" auto "wk wk" auto/minmax(0,38%) minmax(0,1fr);align-items:center}
+  .td-plan{grid-area:plan;max-width:none;padding-top:8px} .td-how{grid-area:how;justify-self:center} .plan ol{display:flex} .plan li,.plan li:first-child{display:block;flex:1 1 0;border-top:0;border-left:1px solid var(--line);padding:0 10px 0 12px} .plan li:first-child{border-left:0;padding-left:0} .plan li[data-part=fresh]{flex-grow:1.9} .plan b{font-size:17px;margin-right:6px} .plan p{font-size:15px}
   .td-trial{grid-column:1/-1} .td-top{grid-area:top;padding:0 0 0 var(--gut);text-align:left} .td-big{font-size:48px} .td-big.is-words{font-size:40px} .td-line{grid-area:line;--dot:84px;padding:8px 0 4px} .td-music{top:8px;clip-path:inset(-90px 0)} .go-say{font-size:18px;margin-top:6px} .td-note{grid-area:note} .td-week-h{grid-area:wh;margin-top:0} .week{grid-area:wk;height:calc(clamp(96px,30dvh,130px) + var(--bot));margin-top:6px}
   .stage{display:grid;grid-template:auto auto minmax(0,1fr) auto auto/minmax(0,1fr) 312px}
   .st-top{grid-area:1/1/2/3;padding:6px max(12px,env(safe-area-inset-right,0px)) 0 max(10px,env(safe-area-inset-left,0px))} .st-head{grid-area:2/1/3/2;min-height:0;padding-top:0} .st-title{font-size:21px} .st-score{grid-area:3/1/4/2}
@@ -455,7 +519,9 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   .ask b{font-size:104px} .ask span{margin-top:8px;font-size:19px}
   .result-in{padding-top:20px} .result h2{font-size:34px}
   .take-in{gap:4px;padding:calc(var(--top) + 6px) var(--gut) calc(var(--bot) + 8px)} .take .sheet-head{margin-bottom:0}
-  .take.is-line .sheet-head h2{display:inline;font-size:21px} .take.is-line .sheet-head p{display:inline;margin-left:10px} .take.is-line .rx-take-report{padding:0;border:0} .take.is-line .rx-take-report p{display:inline;margin:0 8px 0 0} .take.is-line .rx-take-head{font-size:16px} .take.is-line .rx-take-head b{font-size:20px} .take.is-line .rx-take-key{font-size:14px}
+  .take.is-line .sheet-head{padding-bottom:0} .take.is-line .sheet-head h2{display:inline;font-size:20px} .take.is-line .sheet-head p{display:inline;margin-left:10px}
+  .take.is-line .take-roll{margin:0 calc(-1*var(--gut));padding:0 var(--gut)} .take.is-line .take-foot{padding-top:2px} .take.is-line .take-btns,.take.is-line .take-btns > *{min-height:42px}
+  .read-say{font-size:15px} .read-one b{font-size:17px} .read-one > span{font-size:15px}
 }
 /* today's key goes down as the lesson ends */
 .week .just .kf path{animation:keyin .5s .5s both} .week .just .kf text{animation:keysay .3s .8s both}

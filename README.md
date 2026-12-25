@@ -1,10 +1,10 @@
 # Reflex
 
-A piano trainer that listens through the microphone. It teaches the fundamentals until they are known by heart: the notes of the staff, chords, scales in both hands, sharps and flats, intervals, key signatures and rhythm. A short lesson each day brings back what is due, adds a little that is new, puts notes and chords in rows the way music has them, and ends with a few lines of real music to read.
+A piano trainer that listens through the microphone. It teaches the fundamentals until they are known by heart: the notes of the staff, chords, scales in both hands, sharps and flats, intervals, key signatures and rhythm. It starts by finding out what you know. Then a short lesson each day brings back what is due, teaches a few new things that belong together, puts them into the chord rows of songs, and ends with music you haven’t seen.
 
-- **Today** is the lesson. It decides what to practise.
-- **Memorize** is for choosing: pick a topic, learn the next few things in it, be tested on what you have, play notes or chords in a row, or tap exactly the ones you want. “Read something new” gives one line of music after another. It all goes on the same record as the lesson.
-- **Stats** answers six questions: how much is memorized, how much stays, how fast you are, what you mix up, what is coming, and how long you have played. Each has one picture and the study behind it.
+- **Today** is the lesson. It says what the lesson holds before you start, part by part, and which chords are new and what they bring.
+- **Memorize** is for choosing. At the top are the chords to work on now; under them each topic, where you can learn the next few things, be tested on what you have, play notes or chords in a row, or tap exactly the ones you want. “Read something new” gives one line of music after another. It all goes on the same record as the lesson.
+- **Stats** answers seven questions: how much is memorized, how much stays, how fast you are, what you mix up, what is coming, how long you have played, and how your reading is going. Each has one picture and the study behind it.
 
 Live at https://bfvaseghi.github.io/reflex/
 
@@ -23,28 +23,41 @@ Everything is drawn as music. Today’s lesson is a line of what is due and what
 
 ## What counts as memorized
 
-An item is memorized once it has been right and fast on three later days: the next day, a week after that, and after four weeks. The 24 notes on the two staves also have to come in about a second, a typical sight-reader's 0.7 s and an estimated 0.3 to reach the key. After that each item is asked every eight weeks. A miss or a slow answer sends it back to learning. New tracks open once the items they need have held a week.
+An item is memorized once it has been right and fast on three later days: the next day, a week after that, and after four weeks. The 24 notes on the two staves also have to come in about a second, a typical sight-reader's 0.7 s and an estimated 0.3 to reach the key. After that each item is asked every eight weeks. A miss sends it back to learning. A right answer that comes slowly doesn’t: the item keeps its place, moves no further, and is asked every few days until it is quick (`rxSlow`). New tracks open once the items they need have held a week, or were known before Reflex asked.
 
 You can test yourself whenever you like, so the last gap is measured from the last time the item was asked: asking for it early starts its four weeks again. "Test me" therefore goes round the ones that are waiting, and a track's exam opens once everything in it is memorized. Meeting a note in a piece or in a line you read doesn't count as being asked.
 
 The spacing follows Rawson and Dunlosky (2011), Bahrick and Phelps (1987) and Bahrick and others (1993), and the speed Waters, Townsend and Underwood (1998). The Piano page of the Anki dashboard uses the same rule, so change both together. The numbers are `RX_NEXT_DUE_H`, `RX_REST_D`, `RX_GAP_H` and `RX_SIGHT` in `src/app.js`.
 
-## How new things are asked
+## What you know already
 
-If you can play C, G and A major you can work out the other nine, because every major chord is built the same way. So a new thing is asked before it is shown whenever something like it has been met: the second major chord, the third note on a staff, the scales that share their fingers. What counts as alike is `rxFamily` in `src/app.js`.
+Before the first lesson there is a check of about two minutes (`src/quiz.js`). Each kind of thing is a ladder, from what nearly everyone knows to what fewer do, and the ladders take turns: notes on each staff, major, minor and seventh chords, key signatures, scales, rhythm. Two misses end a ladder. Nothing is asked twice, and a question left alone for a few seconds counts as not known and moves on. What was right and quick is never taught; it counts as held overnight and is asked again in a week to ten days. A ladder climbed to the top without a miss says the rest of its kind is known too, and lessons ask those a few at a time to be sure.
 
-- Right and quick means you knew it already. It counts as held overnight, is asked again in a week to ten days, and takes none of the day’s room for new things. After two known in a row, the rest of that family is asked there and then.
-- Right but slow, or missed, or “Show me”: it is learned like anything new. Three right answers that day at growing gaps are enough, quick or not, and the next day’s check comes after that. Having tried first is no loss (Richland, Kornell and Kao 2009).
+In a lesson a new thing is asked before it is shown whenever it can be worked out from something already met: the second major chord, the third note on a staff, the scales that share their fingers. What counts as alike is `rxFamily` in `src/app.js`. Somebody who knew none of a kind at the check is shown the first three of it instead. Right and quick means you knew it, and it takes none of the day’s room. Having tried first is no loss (Richland, Kornell and Kao 2009).
 
-## In a row
+## The day’s lesson
 
-Known notes come back in short rows that move the way tunes do, and known chords in the orders songs and piano pieces put them in, set as a lead sheet: C G Am F, then Dm G7 C. A row never holds anything new, and being met in one doesn’t count as being asked. A slip brings the one that was missed back on its own, and again tomorrow if it had been passed. The rows, how common each is, and the keys are in `src/rows.js`.
+It is worked out from the record before it starts, so what Today says is what it holds (`rxWorkOut` in `src/lesson.js`). There are five parts, and each is over when its list is done:
+
+1. **Bring back.** What is due, all kinds mixed, each asked once. A miss is asked again a few questions later.
+2. **New today.** Eight to ten things in sets with a name: three chords, four notes, a scale. Each is shown or tried, then asked twice more with at least four others in between.
+3. **In songs.** Chords in the rows songs use, the new ones first, each row with a song that has it, and notes in a row. No row comes twice.
+4. **Rhythm.** Patterns due and new, with the beat.
+5. **Read.** Lines of music you haven’t seen, for the time that is left.
+
+Nothing is asked more than five times in a lesson, however it goes, and time left over goes to reading and never to repeats. The reasons:
+
+- Once a thing has been right a time or two, more of it the same day does next to nothing for a month from now (Rohrer and others 2005; Vaughn, Dunlosky and Rawson 2016). Right once in each of three sessions beat right three times in one, 68% to 26% a week later (Rawson and Dunlosky 2022).
+- One big pile gone through a few times beat four small ones for nine people in ten (Kornell 2009), so everything new is learned together with some of what is due mixed in.
+- Pianists played melodies faster two days later when they had practised them in mixed order, though one at a time felt better to them (Abushanab and Bishara 2013).
+
+A row never holds anything new that hasn’t been right on its own first, and being met in one doesn’t count as being asked. A slip brings the one that was missed back on its own, and again tomorrow if it had been passed. The rows, how common each is, the keys and the songs are in `src/rows.js`.
 
 ## Reading at the end of a lesson
 
-A lesson keeps about a fifth of its time for lines of real music that haven’t been seen before: 113 tunes, four bars at a time, from folk songs and carols to Berlin and Gershwin, the 65 piano pieces, and the chords of songs with the bottom note in the left hand. A line uses only the notes, keys and rhythms that have been met. It is moved to any key and octave where that holds, and written with sharps and flats when its key hasn’t been met. Right hand, left hand and both take turns, each with a level of its own that rises when a line goes well and falls when it doesn’t. A line doesn’t come back for months, carols come around Christmas, and the name of a tune comes after it has been played, so that it is read and not remembered.
+A lesson ends with lines of real music that haven’t been seen before: tunes, four bars at a time, from folk songs and carols to Berlin and Gershwin, the 65 piano pieces, and the chords of songs with the bottom note in the left hand. Afterwards “Keep reading” goes on for as long as you like. One line follows another by itself with nothing to press, a tune is taken to its end before the next one comes, and there are about 6,000 of them, enough for some seventy hours before anything comes round again within four months. A line uses only the notes, keys and rhythms that have been met. It is moved to any key and octave where that holds, and written with sharps and flats when its key hasn’t been met. Right hand, left hand and both take turns, each with a level of its own that rises when a line goes well and falls when it doesn’t. A line doesn’t come back for months, carols come around Christmas, and the name of a tune comes after it has been played, so that it is read and not remembered.
 
-How much someone has practised accounts for nearly half of the difference between one sight reader and another (Meinz and Hambrick 2010), which is why a lesson spends time on it. A note missed at least twice in one lesson’s reading, and at least half the times it came, is asked alone the next day. The choosing is in `src/lines.js` and the tunes are in `src/songs-data.js`, where a line looks like `"G4e A4e|B4 D5 D5 E5"`.
+How much someone has practised accounts for nearly half of the difference between one sight reader and another (Meinz and Hambrick 2010), which is why a lesson spends time on it. A note missed at least twice in one lesson’s reading, and at least half the times it came, is asked alone the next day. The choosing is in `src/lines.js`. The tunes most people know are in `src/songs-data.js`, where a line looks like `"G4e A4e|B4 D5 D5 E5"`, and the thousands of others, packed small, in `src/tunes-data.js`.
 
 ## How it listens
 
@@ -66,7 +79,9 @@ After every answer and every line the state of the lesson is written to the brow
 
 ## The order of the chords
 
-It comes from counting every chord in 890 hit songs (the McGill Billboard set, 1958 to 1991) and 607 piano pieces from Bach to Debussy (the DCML scores), each weighed equally. The first 9 cover about 46% of the chords in them, 24 cover 73%, and all 52 cover 88%; the best order possible would cover 48%, 73% and 89%. Read on the staff, chords on the white keys come first. The common rows of four come from the same two collections, with four loops of newer pop beside them, since C G Am F is the most used row of four in Hooktheory’s count of 1,300 songs.
+It comes from counting every chord in the McGill Billboard set, 739 different songs from the American charts of 1958 to 1991 (890 with the ones that were drawn twice), and in 607 piano pieces from Bach to Debussy (the DCML scores), each weighed equally. The first 9 cover about 46% of the chords in them, 24 cover 73%, and all 52 cover 88%; the best order possible would cover 48%, 73% and 89%. Read on the staff, chords on the white keys come first. The common rows of four come from the same two collections, with four loops of newer pop beside them, since C G Am F is the most used row of four in Hooktheory’s count of 1,300 songs.
+
+What a set of chords brings is counted in songs: how many of the 739 use nothing else, each moved to its easiest key and with sevenths and other extras played as plain chords. C F G is enough for 71, Am Dm Em takes it to 178, and D A E to 393. `src/path.js` works it out for whatever chords you know.
 
 ## Building
 
@@ -99,6 +114,8 @@ Versions 8, 9 and 10 keep the same record; an older one passes over the chords i
 | [Salamander Grand Piano](https://archive.org/details/SalamanderGrandPianoV3) by Alexander Holm | the piano that Listen plays (CC BY 3.0), and one of those the listener learned from |
 | [VCSL](https://github.com/sgossner/VCSL) (a Steinway B, a Yamaha and a Knight upright), [Upright Piano KW](https://github.com/freepats/upright-piano-KW), [old piano FB](https://github.com/freepats/old-piano-FB), [Splendid Grand Piano](https://github.com/sfzinstruments/SplendidGrandPiano), and the FluidR3, MusyngKite and FatBoy pianos of [midi-js-soundfonts](https://github.com/gleitz/midi-js-soundfonts) | the other nine the listener learned from; none of their sound is in the page |
 | [OpenEWLD](https://github.com/00sapo/OpenEWLD) | the lead sheets that most of the popular songs and carols were cut from (MIT); every song was published in 1930 or before |
-| [music21](https://github.com/cuthbertLab/music21) | the lead sheet of Alexander’s Ragtime Band, from its collection (BSD) |
+| [music21](https://github.com/cuthbertLab/music21) | the lead sheet of Alexander’s Ragtime Band and Bach’s chorales, from its collection (BSD) |
+| The Essen Folksong Collection, begun by Helmut Schaffrath and kept by Ewa Dahlig-Turek, in Seymour Shlien’s ABC; Ryan’s Mammoth Collection (1883), O’Neill’s Music of Ireland and Aird’s Airs, typed in by their volunteers | the thousands of folk songs and dance tunes to read (`licenses/tunes.txt`) |
+| [The McGill Billboard Project](https://ddmal.music.mcgill.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/) | the chords of 739 songs, for which chords come first and which songs they open (CC0) |
 | [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) | the memory model behind the stats (MIT) |
 | [Pitchy](https://github.com/ianprime0509/pitchy), [Tonal](https://github.com/tonaljs/tonal), [@tonejs/midi](https://github.com/Tonejs/Midi) | pitch from the microphone, note names, MIDI files |

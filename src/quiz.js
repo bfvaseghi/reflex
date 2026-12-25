@@ -100,7 +100,7 @@
     const no = {}; q.no.forEach(id => { no[id] = 1; });
     // the kinds of which nothing at all was known
     const none = {}; q.ladders.forEach(l => { if (!l.hit && l.n) none[rxFamily(l.ids[0])] = 1; });
-    m.check = { d: rxMemToday(), no, none, n: q.knew.length + q.slow.length + q.no.length + q.miss.length };
+    m.check = { d: rxMemToday(), no, none, n: q.knew.length + q.slow.length + q.no.length + q.miss.length, got: q.knew.length + q.slow.length };
     // a ladder climbed to the top without a miss: the rest of its kind is asked, not taught
     q.ladders.forEach(l => { const d = RX_QUIZ[l.i]; if (d.all && l.hit >= l.all) rxMarkSure(Object.keys(RX_GROUP_OF).filter(d.all)); });
     // a rhythm played right says the ones before it on the ladder are known

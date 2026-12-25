@@ -12,9 +12,9 @@ Live at https://bfvaseghi.github.io/reflex/
 
 | | |
 |---|---|
-| `index.html`, `sw.js`, `manifest.webmanifest`, fonts, icons, libraries, `piano.bin` | the live page, version 9 since the evening of December 23, 2026 |
-| `new/` | where a version is tried before it goes live, version 10 since that same night; when nothing is on trial it leads to the live page |
-| `src/`, `build.py` | version 10’s parts, which the trial is built from (version 9’s are at commit 8dbe3f6) |
+| `index.html`, `sw.js`, `manifest.webmanifest`, fonts, icons, libraries, `piano.bin` | the live page, version 10 since December 25, 2026 |
+| `new/` | where a version is tried before it goes live; nothing is on trial now, so it leads to the live page |
+| `src/`, `build.py` | the live page’s parts (version 9’s are at commit 8dbe3f6) |
 | `licenses/` | the licenses of the type, the icons, the piano and the lead sheets |
 
 ## How it looks
@@ -90,7 +90,7 @@ What a set of chords brings is counted in songs: how many of the 739 use nothing
     python3 build.py            the live page
     python3 build.py --trial    a copy to try, into new/, leaving the live page alone
 
-Commit and push to `main`. An open copy of the page notices the new build and reloads itself. A trial copy starts from the progress already in the browser and keeps its own record; whatever was practised in it joins the live record the first time the live page opens after the trial ends.
+Commit and push to `main`. An open copy of the page notices the new build and reloads itself. A trial copy starts from the progress already in the browser and keeps its own record; whatever was practised in it joins the live record the first time the live page opens after the trial ends, except a check of what you know that found nothing, which the live page offers again.
 
 ## Going back
 

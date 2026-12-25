@@ -22,6 +22,9 @@ self.addEventListener("fetch", (event) => {
   if (req.method !== "GET") return;
   const url = new URL(req.url);
 
+  // an open page asks this file which version is the live one, so the answer always comes from the site
+  if (url.origin === self.location.origin && url.pathname.endsWith("/sw.js")) return;
+
   if (url.origin === self.location.origin) {
     const isPage = req.mode === "navigate" || url.pathname.endsWith("/") || url.pathname.endsWith("/index.html");
     if (isPage) {

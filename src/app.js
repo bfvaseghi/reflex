@@ -1782,6 +1782,8 @@
   if (!RX_TRIAL) try {
     ["reflex_trial_v1", "reflex_trial_v9", RX_TRIAL_KEY].forEach(key => {
       const t = JSON.parse(localStorage.getItem(key) || "null"); localStorage.removeItem(key + "_open");
+      // a check that was skipped there, or that found nothing, may only have been looked at, so this page offers its own
+      const mem = ((t || {}).teacher || {}).mem2 || {}, c = mem.check; if (c && !((c.got != null ? c.got : (c.n || 0) - Object.keys(c.no || {}).length) > 0)) delete mem.check;
       if (t && !t.sample) { rxMergeInto(state, t); saveState(); loadState(); }
       if (t) localStorage.removeItem(key);
     });

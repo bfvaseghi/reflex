@@ -99,6 +99,7 @@
     if (rxMem.s && rxMem.s.only) rxOnlyLeave();
     // once the day's lesson is over, whether or not the page has been closed since, this is extra practice
     if (rxMem.s && rxMem.s.quiz && rxMem.s.ending) rxMem.s = null;
+    if (rxMem.s && rxMem.s.quiz) rxMem.s.quiz.idle = 0;
     if (!rxLessonNow().going && rxQuizDue()) { rxStartQuiz(); return; }
     if (rxMem.s ? rxLessonShut(rxMem.s) && rxMem.s.date === rxMemToday() : rxLessonOver()) { activeMode = "daily"; syncVisibleSubbar(); rxMemPractice(); rxMicOn(); return; }
     activeMode = "daily"; customWeakPoolIds = null; duelState = null;

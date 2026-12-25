@@ -20,10 +20,11 @@
   // the chords you can play from their names: learned, or known before they were taught
   function rxChordsKnown() { return Object.keys(rxM().items).concat(rxSureIds()).filter(id => rxFacet(id) === "chy").map(rxKey); }
   // what a set of new chords would open: “from 178 to 393 of 739 hit songs”
-  function rxSongsSay(ids) {
+  function rxSongsSay(ids, plan) {
     const add = ids.filter(id => rxFacet(id) === "chy").map(rxKey), had = rxChordsKnown().filter(c => !add.includes(c)); if (!add.length) return "";
     const a = rxSongsOpen(had), b = rxSongsOpen(had.concat(add));
-    return b - a < 5 ? "" : a ? `With ${add.length === 1 ? "it" : "them"} you could play ${b} of ${RX_SONGS_ALL} hit songs, up from ${a}.` : `Those alone are enough for ${b} of ${RX_SONGS_ALL} hit songs.`;
+    const one = add.length === 1, all = plan ? `the new chord${one ? "" : "s"}` : one ? "it" : "them";   // in a plan there are notes and scales beside them
+    return b - a < 5 ? "" : a ? `With ${all} you could play ${b} of ${RX_SONGS_ALL} hit songs, up from ${a}.` : `${plan ? rxUp(all) : one ? "That one" : "Those"} alone ${one ? "is" : "are"} enough for ${b} of ${RX_SONGS_ALL} hit songs.`;
   }
 
   /* ---------- the way through the chords ----------

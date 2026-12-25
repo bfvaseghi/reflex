@@ -120,7 +120,7 @@
     if (ex === "final") p.sec.read = 90;
     else if (reads || (fresh.some(id => /^note:/.test(id)) && rxReadWith(fresh))) { p.lines = more ? 2 : Math.max(2, Math.min(rxLinesMost(nNo), Math.round(0.5 * T / rxReadSec()), Math.round((T - spent) / rxReadSec()))); p.sec.read = p.lines * rxReadSec(); }
     p.total = spent + p.sec.read; p.mins = Math.max(1, Math.round(p.total / 60));
-    p.songs = p.fresh.length ? rxSongsSay(p.fresh) : "";   // said once, before the lesson, so it doesn't change halfway through
+    p.songs = p.fresh.length ? rxSongsSay(p.fresh, true) : "";   // said once, before the lesson, so it doesn't change halfway through
     return p;
   }
 

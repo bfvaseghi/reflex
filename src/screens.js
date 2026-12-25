@@ -308,32 +308,6 @@
     rxEl("revealBtn").lastElementChild.textContent = k === "quiz" ? "I don’t know" : rxAns && (rxAns.kind === "reveal" || rxAns.kind === "miss") && currentCols.length > 2 ? "Show all" : "Show me";
   }
 
-  /* ---------- a right answer ----------
-     The lines are strings. When you play what was asked, the staff it stands on rings for half a second and settles. */
-  let rxRingAt = 0;
-  function rxRing() {
-    cancelAnimationFrame(rxRingAt);
-    if (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    const svg = document.querySelector("#vexStage svg"), col = currentCols[activeColIdx]; if (!svg || !col || document.getElementById("vexStage").classList.contains("hidden")) return;
-    const on = new Set(col.notes.map(n => n.pos && n.pos.clef)), v = svg.viewBox.baseVal, strings = [];
-    svg.querySelectorAll(".vf-stave").forEach((s, i) => { if (!on.has(i ? "bass" : "treble")) return; s.querySelectorAll("path").forEach((p, j) => { const d = p.getAttribute("d"), m = d.match(/^M([-\d.]+) ([-\d.]+)L([-\d.]+) /); if (m) strings.push({ p, d, j, x0: Number(m[1]), y: Number(m[2]), x1: Number(m[3]) }); }); });
-    if (!strings.length) return;
-    // timed from the first picture it draws: a frame's own clock can run behind the page's on a busy device, and time never runs backwards here
-    let t0 = -1; const N = 36;
-    const step = (t) => {
-      if (t0 < 0) t0 = t;
-      const k = Math.max(0, t - t0) / 1000, over = k > 0.56;
-      strings.forEach(q => {
-        if (over) { q.p.setAttribute("d", q.d); return; }
-        const a = Math.max(q.x0, v.x - 2), b = Math.min(q.x1, v.x + v.width + 2), amp = 2.1 * Math.exp(-6.2 * k) * Math.cos(2 * Math.PI * (10.5 + q.j * 1.15) * k); let d = `M${q.x0} ${q.y}L${a} ${q.y}`;
-        for (let i = 1; i < N; i++) d += `L${(a + (b - a) * i / N).toFixed(1)} ${(q.y + amp * Math.sin(Math.PI * 3 * i / N)).toFixed(2)}`;
-        q.p.setAttribute("d", d + `L${b} ${q.y}L${q.x1} ${q.y}`);
-      });
-      if (!over && strings[0].p.isConnected) rxRingAt = requestAnimationFrame(step);
-    };
-    rxRingAt = requestAnimationFrame(step);
-  }
-
   /* ---------- a chord asked for by name ---------- */
   function rxAskHtml() {
     const c = rxPlaying === "lesson" && rxMem.s && rxMem.s.cur, box = rxEl("scoreCard");

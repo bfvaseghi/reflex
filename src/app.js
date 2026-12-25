@@ -6753,8 +6753,22 @@
   // Heights in the drawing: the treble staff's lines run from 68 to 108 and the bass staff's from 192 to 232.
   const RX_VIEW = [47, 253];   // always in view: from the top of the treble clef to a little below the bass staff
   function rxNoteY(p) { return p.clef === "treble" ? 108 - (p.d - 2) * 5 : 232 - (p.d + 10) * 5; }
+  /* In a lesson the staff keeps one size and one place from the first question to the last: there is room from the start for the highest and the
+     lowest note it may ask for, as far as two ledger lines out. Worked out once, and kept for the lesson. */
+  function rxSteadySpan() {
+    const s = rxMem.s; if (rxPlaying !== "lesson" || !s) return RX_VIEW.slice();
+    if (!s.view) {
+      let [top, bottom] = RX_VIEW; const p = s.plan || {}, o = s.only || {};
+      Object.keys(rxM().items).concat(p.fresh || [], p.back || [], p.off || [], o.learn || [], o.queue || []).forEach(id => {
+        if (!/^(note|acc):/.test(id)) return; const q = POS_BY_ID[rxKey(id).split(":")[0]]; if (!q || q.d > 14 || q.d < -14) return;
+        const y = rxNoteY(q); top = Math.min(top, y - 19); bottom = Math.max(bottom, y + 19);
+      });
+      s.view = [top, bottom];
+    }
+    return s.view.slice();
+  }
   function rxSpan(cols) {
-    let [top, bottom] = RX_VIEW;
+    let [top, bottom] = rxSteadySpan();
     cols.forEach(c => c.notes.forEach(n => { if (!n.pos || n.pos.id === "rx_rest") return; const y = rxNoteY(n.pos); top = Math.min(top, y - 13); bottom = Math.max(bottom, y + 13); }));
     return [top, bottom];
   }
@@ -7322,7 +7336,8 @@
       const svg = container.querySelector("svg");
       if (svg) {
         let [top, bottom] = span, k = layout.scale;
-        try { const b = svg.getBBox(); if (b.height > 0) { top = Math.min(top, b.y - 3); bottom = Math.max(bottom, b.y + b.height + 3); } } catch (_) {}
+        // a letter a hair past the edge is no reason for the whole page to move
+        try { const b = svg.getBBox(); if (b.height > 0) { const over = top - (b.y - 1), under = b.y + b.height + 1 - bottom; if (over > 5) top -= over; if (under > 5) bottom += under; } } catch (_) {}
         k = Math.min(k, layout.boxH / (bottom - top));
         const w = layout.boxW / k, h = layout.boxH / k, left = staveX - (oneStaff ? 4 : closed ? 14 : 1);
         const mid = currentCols.length === 1 && !closed ? vexPrimaryNotes[0].getAbsoluteX() + 7 : closed ? (left + staveX + staveW) / 2 : (left + width) / 2;
@@ -7621,7 +7636,12 @@
     vt.textContent = message || "";
     vt.className = tone === "neutral" ? "say is-quiet" : "say";
     document.getElementById("sayMore").textContent = more || "";
-    rxPanel();
+    rxFit(vt); rxPanel();
+  }
+  // a line of words too long for its place is set smaller, so it never pushes the page about
+  function rxFit(el) {
+    el.style.fontSize = ""; if (rxPlaying !== "lesson" || !el.textContent) return;
+    const W = el.clientWidth, w = el.scrollWidth; if (W && w > W + 1) el.style.fontSize = `${Math.max(0.62, W / w * 0.985) * parseFloat(getComputedStyle(el).fontSize)}px`;
   }
 
   function completeSimultaneousChordFromMic(keys) {
@@ -8052,7 +8072,6 @@
       const second = rxRow && rxRow.solo && rxRow.shut ? Math.min(400, performance.now() - rxRow.shut) : 0, hold = Math.max(380, rxMemClose() - second);
       updateHudAndStrips();
       renderVexFlowScore();
-      if (!(rxRow && rxRow.rung)) rxRing();
       advancingTimer = setTimeout(() => { advancingTimer = null; rxMemNext(); }, hold);
       return;
     }
@@ -8100,7 +8119,6 @@
       return;
     }
 
-    rxRing();
     advancingTimer = setTimeout(() => {
       advancingTimer = null;
       advanceAfterMeasureComplete();
@@ -10723,8 +10741,8 @@
     }
 
     const badge = document.getElementById("hudContextBadge"), ruleEl = document.getElementById("scaleRuleHeader");
-    badge.textContent = title; badge.classList.toggle("hidden", !title);
-    ruleEl.textContent = cue; ruleEl.classList.toggle("hidden", !cue);
+    badge.textContent = title; badge.classList.toggle("hidden", !title); rxFit(badge);
+    ruleEl.textContent = cue; ruleEl.classList.toggle("hidden", !cue); rxFit(ruleEl);
     document.getElementById("sprintBarWrap").style.visibility = bar ? "" : "hidden";
     document.getElementById("sprintBarFill").style.width = `${Math.max(0, Math.min(100, pct))}%`;
 

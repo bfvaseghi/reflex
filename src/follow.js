@@ -125,7 +125,7 @@
   // the last column is green. One more look at the whole of it decides the marks
   function rxRowClose() {
     const f = rxRow; if (f.closing) return; f.closing = true; f.shut = f.c.at = performance.now(); f.all = f.all && f.seen >= f.on.length && !f.asking;
-    updateHudAndStrips(); renderVexFlowScore(); rxRing();
+    updateHudAndStrips(); renderVexFlowScore();
     if (advancingTimer) clearTimeout(advancingTimer);
     advancingTimer = setTimeout(() => { advancingTimer = null; if (rxRow === f) rxRowEnd(); }, micActive && f.on.length && !f.all ? 1500 : 0);
   }
@@ -161,7 +161,7 @@
     if (!micActive || !f.on.length || f.tapped) return false;
     if (f.at) { f.c.at = f.at; return false; }   // it was the second look that heard it
     f.closing = true; f.go = go; f.shut = f.c.at = performance.now();   // its time is measured to here, however long the second look takes
-    f.due = Math.max(f.shut + 40, (f.shut - rxmOnsetTs < 600 ? rxmOnsetTs : f.shut - 200) + RX_SETTLE); rxRing(); f.rung = true;
+    f.due = Math.max(f.shut + 40, (f.shut - rxmOnsetTs < 600 ? rxmOnsetTs : f.shut - 200) + RX_SETTLE);
     advancingTimer = setTimeout(() => { if (rxRow === f) rxSoloEnd(); }, 900);
     return true;
   }

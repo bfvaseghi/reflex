@@ -137,9 +137,9 @@
   /* ---------- piano keys ---------- */
   function muKeyShape(x, w, h, r) { return `M${muN(x)} 0h${muN(w)}v${muN(h - r)}a${r} ${r} 0 0 1-${r} ${r}h${muN(2 * r - w)}a${r} ${r} 0 0 1-${r}-${r}z`; }
   // the five black keys of an octave standing on seven white ones, each ww wide
-  function muBlacks(x0, ww, H, part) {
+  function muBlacks(x0, ww, H, part, whites) {
     const bw = ww * 0.58, bh = H * (part || 0.5), r = Math.min(9, bw * 0.24), in_ = Math.max(6, bh * 0.07);
-    return [0, 1, 3, 4, 5].map(i => { const x = x0 + (i + 1) * ww - bw / 2; return `<path d="${muKeyShape(x - 1.5, bw + 3, bh + 4, r + 1)}" fill="${muV("bkey")}" opacity=".15"/><path d="${muKeyShape(x, bw, bh, r)}" fill="${muV("bkey")}"/><path d="${muKeyShape(x + bw * 0.15, bw * 0.7, bh - in_, r * 0.66)}" fill="${muV("bkey2")}"/>`; }).join("");
+    return [0, 1, 3, 4, 5].filter(i => i + 1 < (whites || 7)).map(i => { const x = x0 + (i + 1) * ww - bw / 2; return `<path d="${muKeyShape(x - 1.5, bw + 3, bh + 4, r + 1)}" fill="${muV("bkey")}" opacity=".15"/><path d="${muKeyShape(x, bw, bh, r)}" fill="${muV("bkey")}"/><path d="${muKeyShape(x + bw * 0.15, bw * 0.7, bh - in_, r * 0.66)}" fill="${muV("bkey2")}"/>`; }).join("");
   }
   // the part of the screen under the home bar: the keys run on beneath it, and their names stand clear
   function muFoot() { const e = document.getElementById("safeFoot"); return e ? e.offsetHeight : 0; }

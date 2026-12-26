@@ -138,7 +138,7 @@
         return { clef: pos.clef, duration: "q", rxRow: true, guidedSubCue: "", notes: [a ? tupleToStaveNoteItem(pos.clef, rxNoteTuple(pos.letter, pos.octave, up, pos.naturalMidi + up), null) : buildSingleNoteItem(pos, how, false, null)] };
       });
     }
-    if (kind === "s") return l.map(c => Object.assign(rxBuild("chs:" + c, false, { clef: "treble" })[0], { rxRow: true }));
+    if (kind === "s") return l.map(c => Object.assign(rxBuild("chs:" + c, false, { clef: how === "b" ? "bass" : "treble" })[0], { rxRow: true }));
     pk.hand = how;
     return l.map(x => { const [c, n] = x.split("/"), col = rxBuild(n ? `inv:${c}|${n}` : "chy:" + c, false, { hand: how })[0]; return Object.assign(col, { duration: "h", rxRow: true, rxName: n ? rxShortLabel(`inv:${c}|${n}`) : RX_CHORD[c].symbol }); });
   }

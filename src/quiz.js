@@ -10,10 +10,12 @@
      A ladder climbed to the top without a slip says the rest of its kind is known as well, and lessons ask those a few at a time to be sure.
      ===================================================================== */
   const RX_QUIZ = [
-    { key: "treble", w: 1.5, ids: "note:G4 note:E4 note:C5 note:F5 note:A4 note:D5", all: (id) => /^N[1-4]$/.test(RX_GROUP_OF[id].id) && POS_BY_ID[rxKey(id)].clef === "treble" },
-    { key: "bass", w: 1.5, ids: "note:F3 note:C3 note:A3 note:G2 note:E3 note:B2", all: (id) => /^N[1-4]$/.test(RX_GROUP_OF[id].id) && POS_BY_ID[rxKey(id)].clef === "bass" },
+    { key: "treble", w: 1.5, ids: "note:G4 note:E4 note:C5 note:F5 note:A4 note:D5", all: (id) => rxOnStaves(id) && POS_BY_ID[rxKey(id)].clef === "treble" },
+    { key: "bass", w: 1.5, ids: "note:F3 note:C3 note:A3 note:G2 note:E3 note:B2", all: (id) => rxOnStaves(id) && POS_BY_ID[rxKey(id)].clef === "bass" },
     { key: "major", w: 1.1, ids: "chy:C chy:G chy:F chy:D chy:Bb chy:E", all: (id) => rxFacet(id) === "chy" && rxChordKind(rxKey(id)) === "" },
     { key: "minor", w: 1, after: ["major", 2], ids: "chy:Am chy:Em chy:Gm chy:Bm", all: (id) => rxFacet(id) === "chy" && rxChordKind(rxKey(id)) === "m" },
+    // on the page as well: four of them played from the staff say that the rest can be read in the same way
+    { key: "page", w: 0.9, after: ["treble", 3], ids: "chs:C chs:G chs:Am chs:D", all: (id) => rxFacet(id) === "chs" && /^m?$/.test(rxChordKind(rxKey(id))) },
     { key: "seventh", w: 0.8, after: ["major", 4], ids: "chy:G7 chy:C7 chy:E7", all: (id) => rxFacet(id) === "chy" && rxChordKind(rxKey(id)) === "7" },
     { key: "above", w: 0.8, after: ["treble", 5], ids: "note:A5 note:C6", all: (id) => id === "note:A5" || id === "note:B5" || id === "note:C6" },
     { key: "below", w: 0.8, after: ["bass", 5], ids: "note:E2 note:C2", all: (id) => id === "note:E2" || id === "note:D2" || id === "note:C2" },
@@ -22,7 +24,7 @@
     { key: "scale", late: true, once: true, ids: "sc:C sc:C|l sc:F" },
     { key: "beat", late: true, once: true, ids: "rh:1|q_q_h rh:6|8_8_q_h rh:7|qd_8_h rh:8|8_q_8_h" }
   ];
-  const RX_QUIZ_SEC = { note: 7, chy: 9, ks: 10, sc: 9, rh: 16 };   // how long a question waits for an answer, or for the next note of one
+  const RX_QUIZ_SEC = { note: 7, chy: 9, chs: 9, ks: 10, sc: 9, rh: 16 };   // how long a question waits for an answer, or for the next note of one
   const rxQuizIds = (l) => l.ids.split(" ").map(x => x.replace(/_/g, " ")).filter(id => RX_GROUP_OF[id]);
   // the ladders as they stand for this record: what is on it already isn't asked, and counts as known if it has held overnight
   function rxQuizSet() {

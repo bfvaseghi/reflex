@@ -8,28 +8,33 @@
   let rxTopic = "notes", rxPicked = new Set();
   function rxOpenTopic(tr) { if (tr === "pieces") { rxOpenDrill("pieces"); return; } rxTopic = tr; rxPicked.clear(); const at = rxView === "practice" ? window.scrollY : 0; rxGo("topic"); rxFromTopic = at; }
 
-  // what a thing is built from has to be met first: a chord on the staff needs its notes, a position needs its chord
+  // what a thing is built from has to be met first: a sharp needs its note, a position needs its chord
   function rxTopicReady(id) {
     const f = rxFacet(id), key = rxKey(id);
-    if (f === "chs") { const c = RX_CHORD[key]; return !!c && c.tones.every(tp => { const p = rxPosForKey(`treble:${tp[0]}${tp[1]}`); return !p || !!rxSt("note:" + p.id); }); }
     if (f === "acc") return !!rxSt("note:" + key.split(":")[0]);
     if (f === "inv") return !!rxSt("chy:" + key.split("|")[0]);
+    if (f === "ivs") return !!rxSt("chs:" + key.split("|")[0]);
     if (f === "ksr") return !!rxSt("ks:" + key);
     if (f === "sc" && /\|b$/.test(key)) return !!rxSt("sc:" + key.slice(0, -2)) && !!rxSt(`sc:${key.slice(0, -2)}|l`);
     return true;
   }
-  // the next few in the order the course teaches them; of the chords, the next ones by name first
-  function rxTopicNext(tr, n) {
-    const all = rxTrackItems(tr).filter(id => !rxSt(id) && rxTopicReady(id)), named = (id) => tr === "chords" && rxFacet(id) === "chy";
-    return all.filter(named).concat(all.filter(id => !named(id))).slice(0, n || RX_TOPIC_N[tr]);
+  // the next few in the order the program teaches them: of the chords the next set, by name and on the page together, and of the notes the next set
+  function rxTopicNext(tr) {
+    if (tr === "chords") { const l = rxNextChordIds(null); if (l.length) return l; }
+    if (tr === "notes") { const l = rxNextNoteIds(null); if (l.length) return l; }
+    const all = rxTrackItems(tr).filter(id => !rxSt(id) && rxTopicReady(id)); if (!all.length) return [];
+    if (tr === "chords") return rxWithTwins(all.filter(id => rxFacet(id) === rxFacet(all[0])).slice(0, 3));
+    const g = RX_GROUP_OF[all[0]]; return all.filter(id => RX_GROUP_OF[id] === g).slice(0, tr === "accidentals" ? 5 : RX_TOPIC_N[tr]);
   }
+  // a chord is learned both ways at once, so picking it one way brings the other
+  function rxWithTwins(ids) { return [...new Set(ids.flatMap(id => [id, rxTwin(id)].filter(x => x && !rxSt(x) && rxTopicReady(x))))]; }
 
   /* ---------- names short enough for a small key ---------- */
   function rxChipLabel(id) {
     const f = rxFacet(id), key = rxKey(id);
     if (f === "rh") return rxRhythmGlyphs(key.split("|")[1]);
     if (f === "chs" || f === "chy") return rxEsc((RX_CHORD[key] || {}).symbol || key);
-    if (f === "inv") return rxEsc(rxShortLabel(id));
+    if (f === "inv" || f === "ivs") return rxEsc(rxShortLabel(id));
     if (f === "ear") return key === "maj" ? "Major" : key === "min" ? "Minor" : rxEsc(rxUp(RX_EAR_NAME[String(Math.abs(Number(key)))].replace(/^an? /, "")));
     if (f === "inm") return rxEsc(rxUp(RX_INT[key][2]));
     if (f === "rd") return rxEsc(rxUp(RX_SIZE_NAME[key]));
@@ -51,7 +56,7 @@
     if (tr === "notes") return `<div id="tpStaff" class="map-staff"></div>`;
     if (tr === "chords") return part("Major", grid(have("chy", roots))) + part("Minor", grid(have("chy", minors))) + part("Sevenths", grid(have("chy", sevens)))
       + part("Minor and major sevenths", tags(have("chy", more.concat(majs)))) + part("Diminished", tags(have("chy", dims.concat(dim7s))))
-      + part("Inversions", tags(G(g => rxFacet(g.items[0]) === "inv"))) + part("Read from the staff", grid(have("chs", roots.concat(minors, sevens))) + tags(have("chs", more.concat(majs, dims, dim7s))), true) + part("By ear", tags(G(g => rxFacet(g.items[0]) === "ear")));
+      + part("Inversions", tags(G(g => rxFacet(g.items[0]) === "inv"))) + part("Inversions on the page", tags(G(g => rxFacet(g.items[0]) === "ivs"))) + part("On the page", grid(have("chs", roots.concat(minors, sevens))) + tags(have("chs", more.concat(majs, dims, dim7s))), true) + part("By ear", tags(G(g => rxFacet(g.items[0]) === "ear")));
     if (tr === "intervals") return part("Read from the staff", tags(["2", "3", "4", "5", "6", "7", "8"].map(k => "rd:" + k))) + part("Played above a note", tags(["m2", "M2", "m3", "M3", "P4", "TT", "P5", "m6", "M6", "m7", "M7", "P8"].map(k => "inm:" + k)))
       + part("By ear, going up", tags(G(g => /^ear:\+/.test(g.items[0])).sort((a, b) => Number(rxKey(a)) - Number(rxKey(b))))) + part("By ear, going down", tags(G(g => /^ear:-/.test(g.items[0]))));
     if (tr === "scales") return `<section>${rxScaleRing()}</section>` + part("Harmonic minors", tags(G(g => /_harm/.test(g.items[0]))));
@@ -86,7 +91,7 @@
       <p class="tp-say">${say} ${next.length ? "Or tap the ones you want." : "Tap any to go over it."}</p>`, more = [line && met ? line : "", wait].filter(Boolean).join(" ");
     const map = `<div class="tp-map${W >= 900 && tr !== "notes" ? " tp-wide" : ""}" id="tpMap">${rxTopicMap(tr)}</div>`, groups = RX_GROUPS.filter(g => g.track === tr);
     rxEl("topicBox").innerHTML = `<header class="tp-head"><button type="button" class="icon-btn" data-do="back" aria-label="Back to Memorize"><svg><use href="#i-prev"/></svg></button><h1>${rxEsc(RX_TRACK_NAME[tr])}</h1><p><b>${met}</b> of ${ids.length}</p></header>
-      ${tr === "notes" ? map + go : `<div class="tp-line">${muTrack(tr, W, W >= 900 ? 15 : 12.5, { pad: rxGut(), up: 3.9, down: 1.9 })}</div>` + go + (tr === "chords" ? rxPathHtml() : "") + map}
+      ${tr === "notes" ? map + go : `<div class="tp-line">${muTrack(tr, W, W >= 900 ? 15 : 12.5, { pad: rxGut(), up: 3.9, down: 1.9 })}</div>` + go + (tr === "chords" ? `<button type="button" class="row row-btn tp-prog" data-do="path"><span><b>The order they come in</b><small>${rxEsc(rxProgramSay("chords"))}</small></span><svg class="chev"><use href="#i-next"/></svg></button>` : "") + map}
       <div class="keyline tp-key">${RX_KEYLINE}</div>${more ? `<p class="tp-say tp-wait">${rxEsc(more)}</p>` : ""}
       ${groups.length > 1 ? `<details class="tp-more"><summary>See every group</summary>${tr === "rhythm" ? rxRhythmLines(groups) : rxGroupLines(groups)}</details>` : ""}
       ${RX_FREE[tr].length ? `<div class="rows">${RX_FREE[tr].map(([mode, t]) => `<button type="button" class="row row-btn" data-free="${mode}"><span><b>${t}</b><small>${rxEsc(rxFreeSay(mode))}</small></span><svg class="chev"><use href="#i-next"/></svg></button>`).join("")}</div>` : ""}`;
@@ -105,7 +110,7 @@
 
   /* ---------- learn, or be tested ---------- */
   // "D, A and E, from the staff": the names once, and once what is being asked of them
-  const RX_ASKED = { chs: ", from the staff", chy: "", inm: " above a note", ear: ", by ear", rd: ", on the staff", ks: " major", ksm: "", ksr: ", reading in the key" };
+  const RX_ASKED = { chs: ", on the page", ivs: ", on the page", chy: "", inm: " above a note", ear: ", by ear", rd: ", on the staff", ks: " major", ksm: "", ksr: ", reading in the key" };
   function rxNames(ids) {
     const f = rxFacet(ids[0] || ""), one = ids.every(id => rxFacet(id) === f);
     if (!ids.length || f === "rh") return "";
@@ -155,21 +160,26 @@
   function rxTopicDo(act) {
     const tr = rxTopic, pick = [...rxPicked];
     if (act === "back") { rxGo("practice"); return; }
-    if (act === "path") { rxPathAll = true; rxRenderTopic(); return; }
+    if (act === "path") { rxOpenLeaf("program", "topic"); return; }
     if (act === "clear") { rxPicked.clear(); rxRenderTopic(); return; }
     if (act === "row") { rxMem.from = "topic"; rxPicked.clear(); rxStartOnly(tr, "row", []); return; }
-    const ids = act === "learn" ? (pick.length ? pick.filter(id => !rxSt(id) && rxTopicReady(id)) : rxTopicNext(tr)) : pick.length ? pick.filter(id => rxSt(id)) : rxTopicTest(tr);
+    const ids = act === "learn" ? (pick.length ? rxWithTwins(pick.filter(id => !rxSt(id) && rxTopicReady(id))) : rxTopicNext(tr)) : pick.length ? pick.filter(id => rxSt(id)) : rxTopicTest(tr);
     if (ids.length) { rxMem.from = "topic"; rxPicked.clear(); rxStartOnly(tr, act, ids, "", act === "learn" && !pick.length); }
   }
 
   /* ---------- a session on just that ----------
-     Learn: each new thing is asked for, or shown if it is the first of its kind, then asked for again with other things in between.
-     What you turn out to know is passed over for the next one, until there are as many to learn as were offered.
+     Learn: the same as in the day's lesson. Each new thing is shown, then asked for without help, and then met on the page in among a few you
+     know already. Rhythms are asked for first, and shown only if they aren't known.
      Test me: everything you have here, the ones most likely to have slipped first. A miss comes back a few questions later.
      In a row: ten rows of what you know. */
   const RX_ONLY_CAP = { scales: 12, rhythm: 10, chords: 30, notes: 50 }, RX_ONLY_ROWS = 10;
   function rxSeenToday(st) { return !!st.lastSeen && formatLocalISODate(new Date(st.lastSeen)) === rxMemToday(); }
-  function rxStartOnly(tr, mode, ids, name, more) {
+  // things already known that stand on the page, for new ones to be mixed with
+  function rxOldPage(but, n) {
+    const items = rxM().items, l = Object.keys(items).filter(id => /^(chs|note|ivs):/.test(id) && RX_GROUP_OF[id] && !but.includes(id) && !rxResting(id) && !rxIsDue(items[id]));
+    return rxMix(l.filter(id => !rxIsRh(id))).sort((a, b) => /^ch/.test(b) - /^ch/.test(a)).slice(0, n);
+  }
+  function rxStartOnly(tr, mode, ids, name, more, rows) {
     const s = rxMem.s;
     // a daily lesson left half done is put aside and picked up again afterwards
     if (s && !s.only) rxMem.kept = !rxMemStale() && !rxLessonShut(s) && s.n > 0 ? { s, sec: guidedStageSec.slice(), step: guidedStageStep } : null;
@@ -183,9 +193,13 @@
     syncVisibleSubbar();
     guidedStage = 7; guidedStageStep = 0; guidedStageSec = [0, 0, 0, 0, 0, 0, 0, 0];
     resetSprintMetrics(); rxResetLessonRuntime(); rxAllowance();
-    const learn = mode === "learn" ? more ? ids.concat(rxTopicNext(tr, 60).filter(id => !ids.includes(id))) : ids.slice() : [], want = mode === "learn" ? ids.length : 0;
-    rxMemReset(false, { tr, mode, name: name || "", learn, want, fresh: [], knew: [], rows: mode === "row" ? RX_ONLY_ROWS : 0, rowsDone: 0, queue, rest, n: queue.length, got: [], slow: [], miss: [], total: want * 3 + queue.length + (mode === "row" ? RX_ONLY_ROWS : 0) });
-    rxMem.s.block = tr === "rhythm" ? "" : rxBlockOf(rxTrackItems(tr)[0]);
+    const beat = tr === "rhythm", learn = mode === "learn" && beat ? ids.slice() : [], want = mode === "learn" ? ids.length : 0, nRows = rows ? rows.length : mode === "row" ? RX_ONLY_ROWS : 0;
+    rxMemReset(false, { tr, mode, ids, name: name || "", learn, want, fresh: [], knew: [], rows: nRows, rowsDone: 0, songs: rows || null, queue, rest, n: queue.length, got: [], slow: [], miss: [], total: want * 3 + queue.length + nRows });
+    rxMem.s.block = beat ? "" : rxBlockOf(rxTrackItems(tr)[0]);
+    if (mode === "learn" && !beat) {
+      const s2 = rxMem.s, page = ids.filter(id => RX_PAGE.test(id)); s2.learn = rxLearnScript(ids); s2.spot = page.length ? rxSpotScript(page, [], rxOldPage(ids, Math.min(6, page.length + 1))) : [];
+      s2.only.len = s2.only.total = s2.learn.length + s2.spot.length;
+    }
     rxOpenStage("lesson");
     markGuidedActivity();
     rxMicOn();
@@ -199,6 +213,7 @@
   }
   function rxOnlyDone(s) {
     const o = s.only; if (s.ending) return 1;
+    if (o.mode === "learn" && o.tr !== "rhythm") return Math.max(0, Math.min(0.98, 1 - (s.learn.length + s.spot.length + s.steps.length + (s.cur && !s.cur.done ? 1 : 0)) / Math.max(1, o.len + s.steps.length)));
     const c = s.cur && !s.cur.done ? s.cur.kind : "", left = Math.min(o.learn.length, Math.max(0, o.want - o.fresh.length)) * 3 + Math.max(0, o.rows - o.rowsDone) + o.queue.length + s.steps.length + (c === "study" ? 3 : c === "own" || c === "test" ? 1 : 0);
     return Math.max(0, Math.min(0.98, 1 - left / Math.max(o.total, left, 1)));
   }
@@ -222,14 +237,16 @@
     s.drill = [];
     if (s.teach) { const id = s.teach; s.teach = ""; if (!rxSt(id)) return { id, kind: "study" }; }
     const step = (x) => ({ id: x.id, kind: "step", step: x });
-    const due = s.steps.filter(x => x.at <= s.n && x.id !== s.lastId);
-    if (due.length) return step(due[Math.floor(Math.random() * due.length)]);
+    const due = s.steps.filter(x => x.at <= s.n && x.id !== s.lastId), midSet = s.learn[0] && s.learn[0].k === "card" && s.lastKind === "study";
+    if (due.length && !midSet) return step(due[Math.floor(Math.random() * due.length)]);
+    for (const from of ["learn", "spot"]) { const p = rxScriptPick(s, from); if (p) return p; }
     if (o.learn.length && o.fresh.length < o.want && new Set(s.steps.map(x => x.id)).size < 5) {
       // a family you turn out to know is gone through first
       const k = Math.max(0, o.learn.findIndex(id => (s.hot[rxFamily(id)] || 0) >= 2));
       return rxNewPick(o.learn.splice(k, 1)[0]);
     }
-    if (o.rowsDone < o.rows) { s.rows = {}; const r = rxRowPick(s, s.block); if (r) return r; o.rows = o.rowsDone; }
+    if (o.songs && o.songs.length) { const e = o.songs.shift(); return { id: e.id, kind: "row", block: "play", hit: e.hit, hand: rxKey(e.id).split("|")[1] }; }
+    if (!o.songs && o.rowsDone < o.rows) { s.rows = {}; const r = rxRowPick(s, s.block); if (r) return r; o.rows = o.rowsDone; }
     if (o.queue.length) {
       const k = o.queue.slice(0, 4).findIndex(rxNoteOk), id = o.queue.splice(Math.max(0, k), 1)[0], st = rxSt(id);
       return { id, kind: rxIsDue(st) ? "test" : "own" };
@@ -257,7 +274,7 @@
     } else if (o.mode === "row") {
       const rows = log.filter(x => x.kind === "row"), clean = rows.filter(x => x.ok).length;
       title = `${clean} of ${rows.length}`; sub = rows.length ? clean === rows.length ? "Every row right the first time." : "rows right the first time" : "";
-      again = `${RX_ONLY_ROWS} more`; go = () => rxStartOnly(o.tr, "row", []);
+      if (o.name) { again = "Ten songs"; go = rxStartTen; } else { again = `${RX_ONLY_ROWS} more`; go = () => rxStartOnly(o.tr, "row", []); }
     } else {
       const all = o.got.length + o.slow.length + o.miss.length;
       title = `${o.got.length} of ${all}`; sub = o.got.length === all ? "Every one, straight away." : "";

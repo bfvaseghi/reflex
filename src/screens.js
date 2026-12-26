@@ -27,7 +27,7 @@
     if (view !== "topic" || rxView !== "topic") rxPicked.clear();
     rxView = view;
     document.body.dataset.view = view;
-    const tab = view === "topic" ? "practice" : view === "how" ? rxHowFrom : view, back = view === "practice" && rxFromTopic ? rxFromTopic : 0; rxFromTopic = 0;
+    const tab = view === "topic" ? "practice" : view === "how" ? (rxHowFrom === "topic" ? "practice" : rxHowFrom) : view, back = view === "practice" && rxFromTopic ? rxFromTopic : 0; rxFromTopic = 0;
     document.querySelectorAll("#tabs [data-tab]").forEach(b => { const on = b.dataset.tab === tab; b.classList.toggle("is-on", on); if (on) b.setAttribute("aria-current", "page"); else b.removeAttribute("aria-current"); });
     document.querySelectorAll("#pages [data-page]").forEach(p => { p.hidden = p.dataset.page !== view; });
     // off the stage nothing that is heard counts; on Today, middle C starts the lesson if the microphone is still on
@@ -43,7 +43,7 @@
     else if (view === "topic") rxRenderTopic();
     else if (view === "progress") rxRenderProgress();
     else if (view === "settings") rxRenderSettings();
-    else if (view === "how") rxEl("howBox").innerHTML = rxHowHtml();
+    else if (view === "how") rxEl("howBox").innerHTML = rxLeafHtml();
     rxKeepGo();
   }
   function rxSheetOpen() { return ["optSheet", "landmarksGuideModal", "fullSheetModal"].some(id => !rxEl(id).classList.contains("hidden")); }
@@ -75,7 +75,7 @@
     rxUndoSync();   // nothing has been heard yet, so nothing can have been misheard
   }
   function rxCloseStage() {
-    rxRowShut();
+    rxRowShut(); rxCardEnd(true);
     if (rxTake) { rxTake.onClose = () => {}; rxRead = null; rxCloseTake(); }
     if (advancingTimer) { clearTimeout(advancingTimer); advancingTimer = null; }
     rxRhythmBeat(false);
@@ -112,6 +112,7 @@
       resetSprintMetrics(); rxResetLessonRuntime();
       rxMemReset();
     }
+    rxMem.s.shown = "";   // coming back to a lesson, the card says which step you are in
     rxOpenStage("lesson");
     markGuidedActivity();
     rxMicOn();
@@ -131,6 +132,7 @@
   let rxParkTimer = null;
   function rxHearing() { return micActive || !!(midiAccess && midiAccess.inputs && midiAccess.inputs.size > 0); }
   function rxTapping() { return !!state.showTestStrip || !rxHearing(); }
+  const rxBigKeys = () => !!state.showTestStrip || (rxMicNo && !rxHearing());   // the keys on the screen are the ones being played
   function rxMicOn() {
     clearTimeout(rxParkTimer);
     ensureAudioContext();
@@ -149,20 +151,25 @@
     rxEl("tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) rxGo(b.dataset.tab); });
     ["tdStart", "keepGo"].forEach(id => rxEl(id).addEventListener("click", () => rxGoOn()));
     rxEl("tdAlso").addEventListener("click", () => { const l = rxLessonNow(); if (l.quiz || (!l.going && rxQuizDue())) rxQuizSkip(); else if (l.done) rxStartLesson(); else rxOpenRead(); });
-    rxEl("tdHow").addEventListener("click", () => { rxHowFrom = "today"; rxGo("how"); });
-    rxEl("howBtn").addEventListener("click", () => { rxHowFrom = "settings"; rxGo("how"); });
+    [["tdHow", "how", "today"], ["howBtn", "how", "settings"], ["tdProg", "program", "today"], ["progBtn", "program", "practice"], ["songsBtn", "songs", "practice"]].forEach(([id, name, from]) => rxEl(id).addEventListener("click", () => rxOpenLeaf(name, from)));
     rxEl("quizBtn").addEventListener("click", () => { if (rxMem.s && !rxMem.s.quiz) { rxToast("Finish today’s lesson first."); return; } rxStartQuiz(); });
-    rxEl("howBox").addEventListener("click", e => { if (e.target.closest("[data-do=back]")) rxGo(rxHowFrom); });
+    rxEl("howBox").addEventListener("click", rxLeafTap);
     rxEl("memNext").addEventListener("click", e => { const b = e.target.closest("[data-next]"); if (b) rxNextDo(b.dataset.next); });
     rxEl("stTabs").addEventListener("click", e => { const b = e.target.closest("[data-st]"); if (b) { rxStTab = b.dataset.st; rxRenderStats(); } });
     rxEl("lookSelect").addEventListener("change", e => { try { if (e.target.value) localStorage.setItem("reflex_look", e.target.value); else localStorage.removeItem("reflex_look"); } catch (_) {} window.rxLook(); rxRenderSettings(); });
     rxEl("stClose").addEventListener("click", () => rxCloseStage());
+    rxEl("stepCard").addEventListener("click", () => rxCardEnd());
     rxEl("micBtn").addEventListener("click", () => toggleMicrophone());
     rxEl("stOptions").addEventListener("click", () => { rxOptionStrips(); rxEl("optSheet").classList.remove("hidden"); });
     rxEl("optDone").addEventListener("click", () => rxEl("optSheet").classList.add("hidden"));
     rxEl("optSheet").addEventListener("pointerdown", e => { if (e.target === rxEl("optSheet")) rxEl("optSheet").classList.add("hidden"); });
     rxEl("weakBtn").addEventListener("click", () => rxPracticeLearning());
     rxEl("readBtn").addEventListener("click", () => rxOpenRead());
+    // a button that has nothing to do at the moment says why, and does not come and go
+    ["rxMicUndoBtn", "revealBtn", "hearBtn"].forEach(id => rxEl(id).addEventListener("click", (e) => {
+      if (rxPlaying !== "lesson" || !rxEl(id).classList.contains("hidden")) return; e.stopImmediatePropagation(); const c = rxMem.s && rxMem.s.cur, k = c ? c.kind : "";
+      rxToast(k === "warm" ? "Play middle C to begin." : id === "rxMicUndoBtn" ? rxUndoLeft() > 0 ? "There’s no answer to take back." : "That’s as many as one lesson allows." : id === "hearBtn" ? "This one isn’t played for you." : rxMemRhythm ? "Press Listen to hear how it goes." : "The answer is on the page.");
+    }, true));
     rxEl("panelKeys").addEventListener("pointerdown", e => {
       const k = e.target.closest("[data-midi]"); if (!k || !rxTapping()) return;
       e.preventDefault();
@@ -173,7 +180,7 @@
     rxBindMemorize();
     // a click leaves a button focused, and the space bar would then press it again instead of showing the answer
     rxEl("stage").addEventListener("click", e => { const b = e.target.closest("button"); if (b && e.detail > 0) b.blur(); });
-    window.addEventListener("resize", () => { if (rxPlaying) rxPanel(); else rxRenderPage(rxView); });
+    window.addEventListener("resize", () => { if (rxPlaying) { rxPanel(); if (rxTakeOn) rxTakeFit(); } else rxRenderPage(rxView); });
     // back after a while, it opens where the day's button is; a lesson from another day that was still on the screen is put away
     let gone = 0;
     document.addEventListener("visibilitychange", () => {
@@ -192,8 +199,14 @@
   }
   const RX_WHITE = [0, 2, 4, 5, 7, 9, 11];
   function rxIsWhite(m) { return RX_WHITE.includes(((m % 12) + 12) % 12); }
-  // Whole octaves, from C to C. A phone shows two, moved to where the question is; a wider screen shows up to five, and
-  // those stay put, so a key is always in the same place.
+  /* One keyboard from the first question to the last, so a key is always in the same place, as it is on the piano: the four octaves of the two
+     staves, from the C below the bass to the C above the treble, and a fifth where there is room. A lesson that asks for notes further out has a few
+     keys more, and has them from the start. */
+  function rxKeySpan(midis) {
+    const far = rxPlaying === "lesson" ? rxSteady().slice(3) : [], all = midis.concat(far), wide = (rxEl("panelKeys").clientWidth || 390) >= 1000;
+    const lo = Math.min(36, ...all), hi = Math.max(wide ? 96 : 84, ...all); return [rxIsWhite(lo) ? lo : lo - 1, rxIsWhite(hi) ? hi : hi + 1];
+  }
+  // Where the keys are tapped with a finger they have to be large, so a phone shows two octaves of them, whole ones, moved to where the question is.
   function rxKeyRange(midis) {
     const wide = Math.max(2, Math.min(5, Math.floor((rxEl("panelKeys").clientWidth || 390) / 266)));
     const lo = Math.min(...midis), hi = Math.max(...midis);
@@ -222,20 +235,31 @@
     const size = Math.max(12.5, Math.min(17, ww * 0.5)), fr = Math.max(8.6, Math.min(14, ww * 0.37)), bs = Math.max(11.5, Math.min(14, bw * 0.62)), bfr = Math.max(8, Math.min(11.5, bw * 0.47));
     // when answers are tapped each key is a button with a name, for VoiceOver and anything else that presses by name
     const as = (m) => tap ? ` role="button" aria-label="${m === 60 ? "middle C" : rxNice(formatMidiNoteName(m, false))}"` : "";
-    let x = 0, whites = "", blacks = "";
+    // on narrow keys a letter stands on a round tag of its own, as wide as two of them
+    const thin = ww < 22, tag = (m, at, w, y, s, r, more) => `<g transform="translate(${at.toFixed(2)} 0)"><g class="tag" data-for="${m}" data-x="${(w / 2).toFixed(2)}" data-y="${y.toFixed(1)}" data-s="${s.toFixed(1)}" data-r="${r.toFixed(1)}"${more || ""}></g></g>`;
+    let x = 0, whites = "", blacks = "", tags = "";
     for (let m = lo; m <= hi; m++) {
       if (rxIsWhite(m)) {
         const w = ww - gap;
         whites += `<g class="w" data-midi="${m}"${as(m)} transform="translate(${(x + gap / 2).toFixed(2)} 0)"><path class="edge" d="${rxKeyShape(0, w, H, r)}"/><path class="face" d="${rxKeyShape(0, w, H - lip, r)}" style="--dn:${((H - lip * 0.3) / (H - lip)).toFixed(4)}"/>`
-          + (m === 60 ? `<circle class="mid" cx="${(w / 2).toFixed(1)}" cy="${(H - lip - 13 - foot).toFixed(1)}" r="3"/>` : "")
-          + `<g class="tag" data-x="${(w / 2).toFixed(2)}" data-y="${(H - lip - size * 0.72 - foot).toFixed(1)}" data-s="${size.toFixed(1)}" data-r="${fr.toFixed(1)}"></g></g>`;
+          + (m === 60 ? `<circle class="mid" cx="${(w / 2).toFixed(1)}" cy="${(H - lip - 13 - foot).toFixed(1)}" r="${thin ? 2.6 : 3}"/>` : "") + "</g>";
+        tags += thin ? tag(m, x + gap / 2, w, H - lip - 16 - foot, 15.5, 12, ` data-thin="1"`) : tag(m, x + gap / 2, w, H - lip - size * 0.72 - foot, size, fr);
         x += ww;
       } else {
         blacks += `<g class="b" data-midi="${m}"${as(m)} transform="translate(${(x - bw / 2).toFixed(2)} 0)"><path class="cast" d="${rxKeyShape(-1.4, bw + 2.8, bh + 3.5, br + 1)}"/><path class="edge" d="${rxKeyShape(0, bw, bh, br)}"/><path class="face" d="${rxKeyShape(bw * 0.16, bw * 0.68, bh - Math.max(7, bh * 0.07), br * 0.62)}" style="--dn:1.03"/>`
-          + `<g class="tag" data-x="${(bw / 2).toFixed(2)}" data-y="${(bh - Math.max(7, bh * 0.075) - bs * 0.62).toFixed(1)}" data-s="${bs.toFixed(1)}" data-r="${bfr.toFixed(1)}" data-w="${(bw - 1.5).toFixed(1)}"></g></g>`;
+          + "</g>";
+        tags += thin ? tag(m, x - bw / 2, bw, bh - 14, 13.5, 11.5, ` data-thin="2"`) : tag(m, x - bw / 2, bw, bh - Math.max(7, bh * 0.075) - bs * 0.62, bs, bfr, ` data-w="${(bw - 1.5).toFixed(1)}"`);
       }
     }
-    return `<svg class="kb${tap ? " is-tap" : ""}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="${tap ? "group" : "img"}">${whites}${blacks}</svg>`;
+    return `<svg class="kb${tap ? " is-tap" : ""}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="${tap ? "group" : "img"}">${whites}${blacks}${tags}</svg>`;
+  }
+  // the letter on its tag with the finger over it; set side by side, the letter alone, and on a black key its sharp or flat under it
+  function rxThinTag(mk, x, y, size, r, black, close) {
+    const n = mk.name || "", two = n.length > 1;
+    if (close) return black ? [...n].map((c, i) => `<text class="nm" x="${x}" y="${(y - 1 + i * 9.5).toFixed(1)}" font-size="10.5">${c}</text>`).join("") + (mk.fg ? `<text class="fg" x="${x}" y="${(y - 14).toFixed(1)}" font-size="10.5">${mk.fg}</text>` : "")
+      : `<text class="nm" x="${x}" y="${(y + 9).toFixed(1)}" font-size="12.5">${n}</text>` + (mk.fg ? `<text class="fg" x="${x}" y="${(y - 6).toFixed(1)}" font-size="11">${mk.fg}</text>` : "");
+    return `<circle class="bd" cx="${x}" cy="${y}" r="${r}"/>` + (n ? `<text class="nm" x="${x}" y="${(y + size * 0.355).toFixed(1)}" font-size="${two ? size * 0.92 : size}">${n}</text>` : "")
+      + (mk.fg ? `<text class="fg" x="${x}" y="${(y - r - 3.5).toFixed(1)}" font-size="${black ? 11.5 : 13}">${mk.fg}</text>` : "");
   }
   function rxKeysDraw(box, range, marks, tap) {
     const W = box.clientWidth, H = box.clientHeight; if (!W || !H) return;
@@ -243,13 +267,17 @@
     if (box.dataset.sig !== sig || !box.firstElementChild || !box.firstElementChild.classList.contains("kb")) { box.innerHTML = rxKeysSvg(range, W, H, tap); box.dataset.sig = sig; }
     const svg = box.firstElementChild;
     svg.setAttribute("aria-label", marks.size ? `Keys: ${[...marks].filter(([m]) => m >= range[0] && m <= range[1]).map(([, k]) => k.name).join(", ")}` : "Piano keys");
+    // names side by side, as in a scale, have no room for tags and are set small
+    const ww = W / Math.max(1, svg.querySelectorAll(".w").length), lit = [...marks.keys()].filter(m => m >= range[0] && m <= range[1]).sort((a, b) => a - b), close = lit.some((m, i) => lit.slice(i + 1).some(n => rxIsWhite(n) === rxIsWhite(m) && (n - m) * ww * 7 / 12 < 23));
     svg.querySelectorAll("[data-midi]").forEach(k => {
-      const mk = marks.get(Number(k.dataset.midi)), is = mk ? [mk.tone, mk.name || "", mk.fg || ""].join("|") : "";
+      const mk = marks.get(Number(k.dataset.midi)), is = mk ? [mk.tone, mk.name || "", mk.fg || "", close ? 1 : ""].join("|") : "";
       if ((k.dataset.is || "") === is) return;
       k.dataset.is = is; k.dataset.tone = mk ? mk.tone : "";
       k.classList.toggle("is-down", !!mk && mk.tone !== "pale" && mk.tone !== "soon");
-      const t = k.querySelector(".tag"), d = t.dataset, x = d.x, y = Number(d.y), size = Number(d.s), r = Number(d.r);
+      const t = svg.querySelector(`.tag[data-for="${k.dataset.midi}"]`), d = t.dataset, x = d.x, y = Number(d.y), size = Number(d.s), r = Number(d.r);
+      d.tone = k.dataset.tone; t.classList.toggle("is-down", !!d.w === false && k.classList.contains("is-down") && k.classList.contains("w"));
       if (!mk) { t.innerHTML = ""; return; }
+      if (d.thin) { t.innerHTML = rxThinTag(mk, Number(x), y, size, r, d.thin === "2", close); return; }
       const fit = d.w && mk.name && mk.name.length > 1 ? ` textLength="${Math.min(Number(d.w), size * 1.12).toFixed(1)}" lengthAdjust="spacingAndGlyphs"` : "", cy = y - size * 0.92 - r;
       t.innerHTML = (mk.name ? `<text class="nm" x="${x}" y="${y}" font-size="${size}"${fit}>${mk.name}</text>` : "")
         + (mk.fg ? `<circle class="fd" cx="${x}" cy="${cy.toFixed(1)}" r="${r}"/><text class="fn" x="${x}" y="${(cy + r * 0.5).toFixed(1)}" font-size="${(r * 1.42).toFixed(1)}">${mk.fg}</text>` : "");
@@ -265,7 +293,8 @@
   }
   function rxKeyMarks() {
     const marks = new Map(), col = currentCols[activeColIdx];
-    if (!col) return marks;
+    if (!col || rxCard) return marks;   // under the card at the start of a step the keys are at rest
+    if (rxPlaying === "lesson" && rxMemRhythm) { const c = rxMem.s && rxMem.s.cur; marks.set(67, { tone: c && c.kind === "study" && !c.done ? "new" : "blue", name: "G", fg: null }); return marks; }   // a rhythm is played on one key, and it stays lit
     const lit = (n, tone) => marks.set(n.midi, { tone, name: rxNoteName(n), fg: n.fg || n.finger || null });
     const given = currentCols.find(c => c.rxGiven);
     if (given) given.notes.forEach(n => lit(n, "pale"));
@@ -280,24 +309,20 @@
   }
   function rxPanel() {
     const box = rxEl("panelKeys"); if (!box || !rxPlaying) return;
-    rxToolSync();
+    document.body.classList.toggle("is-tapping", rxBigKeys()); rxToolSync();
     if (!currentCols.length) { box.innerHTML = ""; box.dataset.sig = ""; return; }
-    if (rxPlaying === "lesson" && rxMemRhythm) {
-      box.dataset.sig = "";
-      box.classList.toggle("is-rhythm", !!(rxAns && rxAns.rhythm) || rxTapping());
-      if (rxAns && rxAns.rhythm) { box.innerHTML = rxAns.rhythm; box.dataset.kind = "strip"; return; }
-      const kind = rxTapping() ? "tap" : "beat";
-      if (box.dataset.kind !== kind || !box.firstElementChild || box.firstElementChild.dataset.beats !== String(rxBeatsShown()) || (kind === "beat" && Number(box.firstElementChild.getAttribute("width")) !== box.clientWidth)) {
-        box.innerHTML = kind === "tap" ? `<button type="button" class="tap-pad" data-midi="67" data-beats="${rxBeatsShown()}"><span>Tap the rhythm here</span></button>` : rxBeatsHtml();
-      }
-      box.dataset.kind = kind;
-      return;
+    const c = rxPlaying === "lesson" && rxMemRhythm && rxMem.s && rxMem.s.cur;
+    document.body.classList.toggle("is-beat", !!c && !c.done); if (c && !c.done) rxBeatRow();
+    if (c && rxBigKeys()) {
+      if (box.dataset.kind !== "tap" || !box.firstElementChild) { box.dataset.sig = ""; box.classList.add("is-rhythm"); box.innerHTML = `<button type="button" class="tap-pad" data-midi="67"><span>Tap the rhythm here</span></button>`; }
+      box.dataset.kind = "tap"; return;
     }
     box.dataset.kind = ""; box.classList.remove("is-rhythm");
-    let midis = currentCols.flatMap(c => c.isLookaheadCol ? [] : c.notes.map(n => n.midi));
+    let midis = currentCols.flatMap(c => c.isLookaheadCol || (c.rxRest && !c.rxGiven) ? [] : c.notes.map(n => n.midi)); if (!midis.length) midis = [60];
+    if (!rxBigKeys()) { rxKeysDraw(box, rxKeySpan(midis), rxKeyMarks(), rxTapping()); return; }
     midis.push(...rxHeardKeys().filter(m => Math.abs(m - midis[0]) <= 24));
     if (Math.max(...midis) - Math.min(...midis) > 43) midis = (currentCols[activeColIdx] || currentCols[0]).notes.map(n => n.midi);
-    rxKeysDraw(box, rxKeyRange(midis), rxKeyMarks(), rxTapping());
+    rxKeysDraw(box, rxKeyRange(midis), rxKeyMarks(), true);
   }
   function rxToolSync() {
     const s = rxMem.s, c = rxPlaying === "lesson" && s && s.cur, k = c ? c.kind : "";
@@ -323,6 +348,32 @@
     return String(name).split("/").map(p => { const m = p.match(/^([A-G])([♯♭]?)(maj|dim|m)?(.*)$/); return m ? `${m[1]}${m[2] ? `<sup class="ac">${m[2]}</sup>` : ""}${m[3] ? `<sub${m[3] === "m" ? "" : ' class="w"'}>${m[3]}</sub>` : ""}${m[4] ? `<sup>${rxEsc(m[4])}</sup>` : ""}` : rxEsc(p); }).join("<i>/</i>");
   }
 
+  /* ---------- the card at the start of a step ----------
+     It lies over the page between the bar at the top and the keys, stays for as long as it takes to read, and goes by itself. A tap on it, or a
+     key from a cable, goes straight on. Nothing is listened to while it is up. */
+  let rxCard = null;
+  function rxStepCard(s, pk) {
+    if (!s || s.only || s.quiz || !s.plan || !s.part || s.ending || pk.kind === "warm" || (s.exam && s.phase === "exam") || s.shown === s.part) return 0;
+    s.shown = s.part; return rxCardShow(rxStepSay(s, s.part));
+  }
+  function rxCardShow(x) {
+    const el = rxEl("stepCard"), st = rxEl("stage").getBoundingClientRect(), top = document.querySelector("#stage .st-top").getBoundingClientRect().bottom, foot = rxEl("felt").getBoundingClientRect().top, ms = rxStepMs(x);
+    rxCardEnd(true);
+    el.innerHTML = `<span class="step-n">Step ${x.at} of ${x.of}</span><b>${rxEsc(x.name)}</b>${x.what ? `<span class="step-w">${rxEsc(x.what)}</span>` : ""}<span class="step-y">${rxEsc(x.say)}</span>`;
+    el.style.top = `${Math.round(top - st.top)}px`; el.style.height = `${Math.round(foot - top)}px`; el.hidden = false; el.classList.remove("is-out");
+    rxCard = { then: [], timer: setTimeout(() => rxCardEnd(), ms) }; return ms;
+  }
+  // when it has gone; at once if there is none
+  function rxAfterCard(fn) { if (rxCard) rxCard.then.push(fn); else fn(); }
+  function rxCardEnd(drop) {
+    const c = rxCard, el = rxEl("stepCard"); if (!c) return; rxCard = null; clearTimeout(c.timer);
+    if (drop) { el.hidden = true; return; }
+    el.classList.add("is-out"); setTimeout(() => { if (!rxCard) el.hidden = true; }, 180);
+    ignoreMicUntilTs = performance.now() + 350; if (rxMem.s && rxMem.s.cur && !rxMem.s.cur.done) rxMem.s.cur.t0 = ignoreMicUntilTs;
+    if (rxPlaying === "lesson") rxPanel();
+    c.then.forEach(fn => { try { fn(); } catch (e) { console.error(e); } });
+  }
+
   /* ---------- how far through ---------- */
   // the name of the part you are in and where you are in it, over a bar with a stretch for each part
   function rxLessonBar() {
@@ -334,7 +385,7 @@
       done = [s.ending ? 1 : Math.max(s.barAt || 0, had / Math.max(1, had + left))]; s.barAt = done[0];
     }
     else if (s.plan) {
-      const f = rxDayDone(s), live = ["exam", "back", "fresh", "songs", "rhythm", "read"].filter(k => s.plan.sec[k] > 0);
+      const f = rxDayDone(s), live = ["exam", "back", "fresh", "spot", "songs", "rhythm", "read"].filter(k => s.plan.sec[k] > 0);
       parts = live.map(k => Math.max(0.08, s.plan.sec[k] / Math.max(1, s.plan.total))); done = live.map(k => s.ending ? 1 : f[k]);
     }
     const [name, count] = rxPlaying === "lesson" ? rxPartNow(s) : ["", ""], sig = parts.map(p => p.toFixed(2)).join();
@@ -346,37 +397,31 @@
 
   /* ---------- rhythm ---------- */
   function rxBeatsShown() { return rxCompound ? 6 : rxAccentEvery(); }
-  // the beats of the bar take the keyboard's place: one wide key each, going down with the click
-  function rxBeatsHtml() {
-    const n = rxBeatsShown(), box = rxEl("panelKeys"), W = box.clientWidth || 390, H = box.clientHeight || 180, w = W / n, r = Math.min(16, w * 0.14), lip = 5, foot = muFoot() * 0.85, size = Math.max(28, Math.min(52, (H - foot) * 0.24));
-    const keys = Array.from({ length: n }, (_, i) => `<g class="w" data-beat="${i}" transform="translate(${(i * w + 1.5).toFixed(2)} 0)"><path class="edge" d="${rxKeyShape(0, w - 3, H, r)}"/><path class="face" d="${rxKeyShape(0, w - 3, H - lip, r)}" style="--dn:${((H - lip * 0.3) / (H - lip)).toFixed(4)}"/><text class="bn${i === 0 || (rxCompound && i === 3) ? " is-strong" : ""}" x="${((w - 3) / 2).toFixed(1)}" y="${(H - lip - size * 0.6 - foot).toFixed(1)}" font-size="${size.toFixed(1)}">${i + 1}</text></g>`).join("");
-    return `<svg class="kb beats" data-beats="${n}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="img" aria-label="${n} beats">${keys}</svg>`;
+  /* The beats of the bar are counted where the words are, a number to a beat, and light up as they sound. Under them it says whose turn it is. */
+  function rxBeatRow() {
+    const el = rxEl("beatRow"), n = rxBeatsShown(); if (el.childElementCount !== n) el.innerHTML = Array.from({ length: n }, (_, i) => `<i>${i + 1}</i>`).join("");
+    rxBeatSay();
   }
-  // called on every click of the beat: the keys count along, and count in first
+  function rxBeatSay() {
+    const c = rxMem.s && rxMem.s.cur, el = rxEl("sayMore"); if (!c || c.done || !rxMemRhythm || rxPlaying !== "lesson") return;
+    const say = activeColIdx > 0 ? "" : pulseCountInLeft > 0 || !lastPulseTickTs ? "Counting in" : rxSound.busy > performance.now() ? "Listen" : c.kind === "study" ? "Your turn. Start on any 1." : "Start on any 1."; if (el.textContent !== say) el.textContent = say;
+  }
+  // called on every click of the beat
   function rxBeatShow(k, countIn) {
-    const keys = document.querySelectorAll("#panelKeys [data-beat]"); if (!keys.length) return;
-    const n = keys.length;
-    keys.forEach((d, i) => { const on = i === ((k % n) + n) % n; d.classList.toggle("is-down", on); d.dataset.tone = on ? (countIn ? "pale" : "blue") : ""; });
+    const l = rxEl("beatRow").children, n = l.length; if (!n || !document.body.classList.contains("is-beat")) return;
+    for (let i = 0; i < n; i++) l[i].className = i === ((k % n) + n) % n ? countIn ? "is-in" : "is-on" : "";
+    rxBeatSay();
   }
-  // where each note fell against where it belonged: rings on the beat, dots as played
-  function rxRhythmStrip(pattern, times, ok) {
-    if (!times || times.length < 2) return "";
-    const beats = []; let at = 0;
-    pattern.forEach(d => { const b = RX_BEATS[d] || 1; if (!/r$/.test(d)) beats.push(at); at += b; });
-    beats.push(at);
-    const n = Math.min(beats.length, times.length), click = PULSE_PRESETS[pulsePresetIdx] && PULSE_PRESETS[pulsePresetIdx].bpm > 0 ? 60000 / PULSE_PRESETS[pulsePresetIdx].bpm : 0;
-    const own = (times[n - 1] - times[0]) / Math.max(0.5, beats[n - 1]), beat = click && Math.abs(own - click) / click <= 0.16 ? click : own;
-    const W = 500, pad = 22, X = (b) => pad + (W - 2 * pad) * b / Math.max(1, at);
-    let s = `<line x1="${pad}" x2="${W - pad}" y1="36" y2="36" stroke="var(--edge)" stroke-width="3" stroke-linecap="round"/>`;
-    for (let b = 0; b <= at + 0.01; b++) s += `<line x1="${X(b)}" x2="${X(b)}" y1="24" y2="48" stroke="var(--edge)" stroke-width="3" stroke-linecap="round"/>`;
-    for (let i = 0; i < n; i++) {
-      const played = (times[i] - times[0]) / beat, off = Math.abs(played - beats[i]), good = off <= 0.2;
-      s += `<circle cx="${X(beats[i])}" cy="36" r="11" fill="var(--p1)" stroke="var(--blue)" stroke-width="3"/>`
-        + `<circle cx="${Math.max(8, Math.min(W - 8, X(played)))}" cy="36" r="7" fill="${good ? RX_OK : RX_NO}"/>`;
-    }
-    return `<svg viewBox="0 0 ${W} 72" class="r-strip" role="img" aria-label="${ok ? "Every note close to its beat" : "Some notes away from their beat"}">${s}</svg>`;
+  /* Where each note fell against where it belonged, written under the note itself: right on the beat it turns green, and otherwise it says which way
+     it was off. */
+  function rxRhythmMark(pattern, times, ok) {
+    currentCols.forEach(c => { c.rxCount = ""; c.rxMiss = false; }); let first = null; if (ok || !times || times.length < 2) return "";
+    const beats = [], cols = []; let at = 0;
+    pattern.forEach((d, i) => { if (!/r$/.test(d)) { beats.push(at); cols.push(i); } at += RX_BEATS[d] || 1; }); beats.push(at); cols.push(pattern.length);
+    const n = Math.min(beats.length, times.length), bpm = PULSE_PRESETS[pulsePresetIdx].bpm, click = bpm > 0 ? 60000 / bpm : 0, own = (times[n - 1] - times[0]) / Math.max(0.5, beats[n - 1]), beat = click && Math.abs(own - click) / click <= 0.16 ? click : own;
+    for (let i = 1; i < n; i++) { const off = (times[i] - times[0]) / beat - beats[i]; if (Math.abs(off) > 0.2) { currentCols[cols[i]].rxMiss = true; currentCols[cols[i]].rxCount = off > 0 ? "late" : "early"; first = first || [i, off]; } }
+    const by = first && Math.abs(first[1]); return first ? `${first[0] === n - 1 && n === beats.length ? "The last note" : `Note ${first[0] + 1}`} came ${by >= 0.75 ? "about a beat" : by >= 0.38 ? "half a beat" : "a little"} ${first[1] > 0 ? "late" : "early"}.` : "";
   }
-  // a rhythm written small, for lists
   function rxRhythmGlyphs(pattern) {
     const k = 0.62; let x = 2, s = "";
     pattern.split(" ").forEach(d => {
@@ -399,8 +444,11 @@
     const rh = rxFacet(id) === "rh";
     return `<span class="tag ${cls}" title="${rxEsc(rxLabel(id))}">${rh ? rxRhythmGlyphs(rxKey(id).split("|")[1]) : rxEsc(rxShortLabel(id))}</span>`;
   }
+  // a chord known both ways, or missed both ways, is one thing in a list
+  function rxOnce(ids) { const has = new Set(ids); return ids.filter(id => !(/^(chs|ivs):/.test(id) && has.has(rxTwin(id)))); }
   function rxTagLists(lists) {
     if (!lists.length) return "";
+    lists = lists.map(([label, ids, cls]) => [label, rxOnce(ids), cls]);
     return `<div class="lists">${lists.map(([label, ids, cls]) => `<div><h3>${rxEsc(label)}</h3><div class="tags">${ids.slice(0, 24).map(id => rxTag(id, cls)).join("")}${ids.length > 24 ? `<span class="tag t0">and ${ids.length - 24} more</span>` : ""}</div></div>`).join("")}</div>`;
   }
 
@@ -556,13 +604,14 @@
   }
   // the same order all day, another tomorrow; no two of a kind together while there is a choice, and something new early on
   function rxByTurns(ids, mix) {
-    const kind = (id) => { const f = rxFacet(id); return f === "chy" || f === "chs" || f === "inv" ? "ch" : f === "rd" || f === "inm" || f === "ear" ? "in" : /^ks/.test(f) ? "ks" : f; }, by = {};
+    const kind = (id) => { const f = rxFacet(id); return /^(chy|chs|inv|ivs)$/.test(f) ? "ch" : f === "rd" || f === "inm" || f === "ear" ? "in" : /^ks/.test(f) ? "ks" : f; }, by = {};
     ids.forEach(id => { (by[kind(id)] = by[kind(id)] || []).push(id); });
     const ks = mix ? mix(Object.keys(by)) : Object.keys(by), out = [];
     while (ks.some(k => by[k].length)) ks.forEach(k => { if (by[k].length) out.push(by[k].shift()); });
     return out;
   }
   function rxTodayList(due, fresh) {
+    due = rxOnce(due); fresh = rxOnce(fresh);
     let seed = 0; for (const ch of rxMemToday()) seed = (seed * 31 + ch.charCodeAt(0)) >>> 0;
     const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; }, mix = (l) => l.map(x => [rnd(), x]).sort((a, b) => a[0] - b[0]).map(x => x[1]);
     const turn = (ids) => rxByTurns(mix(ids), mix);
@@ -588,9 +637,9 @@
     const plan = check ? null : going ? rxMem.s.plan : done ? null : rxPlanToday(), big = rxEl("tdBig"), go = rxEl("tdStart"), n = (k, w) => `${k} ${w}${k === 1 ? "" : "s"}`, played = Math.round(((rxTeacher().practiceLog || {})[today] || 0) / 60);
     big.textContent = ask ? some ? "What else do you know?" : "What do you know already?" : done ? "Done for today" : n(going ? left : plan.mins, "minute");
     big.classList.toggle("is-words", done || ask);
-    const reads = rxReadReady(), lines = ((rxReadLog().days || {})[today] || [])[1] || 0, chords = plan ? plan.fresh.filter(id => rxFacet(id) === "chy").map(rxChipText) : [];
+    const reads = rxReadReady(), lines = ((rxReadLog().days || {})[today] || [])[1] || 0, chords = plan ? [...new Set(plan.fresh.filter(id => /^ch[ys]:/.test(id)).map(id => RX_CHORD[rxKey(id)].symbol))] : [];
     rxEl("tdWork").innerHTML = ask ? some ? "Two minutes of quick questions on what Reflex hasn’t asked you yet, so lessons skip what you know." : "Two minutes of quick questions, so lessons skip what you know." : quiz ? "left of the check" : done ? [played ? n(played, "minute") : "", lines ? `${n(lines, "line")} read` : ""].filter(Boolean).join(", ") : going ? "left in today’s lesson"
-      : plan.ex ? `Today: the ${rxExamName(plan.ex)}` : chords.length ? `<span class="c-new">Today’s chord${chords.length === 1 ? "" : "s"}: ${rxEsc(rxAndList(chords))}</span>` : plan.fresh.length + plan.freshRh.length ? `<span class="c-new">${plan.fresh.length + plan.freshRh.length} new</span>` : plan.due ? `<span class="c-blue">${plan.due} to bring back</span>` : "Nothing due. Rows of chords, then music to read.";
+      : plan.ex ? `Today: the ${rxExamName(plan.ex)}` : chords.length ? `<span class="c-new">Today: ${rxEsc(rxAndList(chords))}</span>` : plan.fresh.length + plan.freshRh.length ? `<span class="c-new">${plan.fresh.length + plan.freshRh.length} new</span>` : plan.due ? `<span class="c-blue">${plan.due} to bring back</span>` : "Nothing due. Rows of chords, then music to read.";
     rxEl("tdGo").textContent = going ? "Continue" : ask ? "Start" : done ? reads ? "Keep reading" : "Practice more" : "Start";
     rxEl("tdIcon").setAttribute("href", done && !ask && !reads ? "#i-check" : "#i-play");
     // the other thing to do: read without doing the lesson first, or, once it is over, more of the notes and chords
@@ -603,9 +652,10 @@
     const rows = back.length + fresh.length || !plan ? [] : Object.keys(m.items).filter(id => RX_GROUP_OF[id] && /^(chy|chs|note):/.test(id)).sort((x, y) => (m.items[x].lastSeen || 0) - (m.items[y].lastSeen || 0)).slice(0, 24);
     rxTodayLine(check ? rxTodayList(RX_QUIZ.flatMap(l => rxQuizIds(l).slice(0, 2)), []) : done || rows.length ? rxTodayList(done ? seen : rows, []).map(x => ({ id: x.id, c: MU_K[rxShown(x.id)] })) : rxTodayList(back, fresh));
     // the plan, part by part, with the parts that are over ticked off; or, once it is over, what tomorrow brings
-    rxEl("tdPlan").innerHTML = check ? `<div class="plan"><ol><li><b>First, the check</b><p>Notes, chords, rhythm and keys, quickly. What you know isn’t taught.</p></li><li><b>Then your lesson</b><p>A few new chords and notes that go together, rows of chords from songs, and music to read.</p></li></ol></div>`
+    rxEl("tdProgSub").textContent = rxProgramSay(); rxEl("tdProg").classList.toggle("hidden", check && !some);
+    rxEl("tdPlan").innerHTML = check ? `<div class="plan"><ol><li><b>First, the check</b><p>Notes, chords, rhythm and keys, quickly. What you know isn’t taught.</p></li><li><b>Then your lesson</b><p>Three new chords and a few notes, first from their names, then on the page, then in songs, and music to read.</p></li></ol></div>`
       : done ? (rxTomorrowSay() ? `<p class="td-next">${rxEsc(rxTomorrowSay())}</p>` : "") : rxPlanHtml(plan);
-    if (going && plan) { const f = rxDayDone(rxMem.s); rxEl("tdPlan").querySelectorAll("li").forEach(li => { const k = li.dataset.part; li.classList.toggle("is-over", f[k] >= 1); }); }
+    if (going && plan) { const f = rxMem.s.len ? rxDayDone(rxMem.s) : {}; rxEl("tdPlan").querySelectorAll("li").forEach(li => { const k = li.dataset.part; li.classList.toggle("is-over", f[k] >= 1); }); }
     const ios = /iPhone|iPad/.test(navigator.userAgent), alone = !!navigator.standalone || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
     rxEl("tdNote").textContent = ios && !alone && !RX_TRIAL && !rxHasProgress() ? "Do you use Reflex from your Home Screen? Your progress is in there. This page keeps its own, and Settings can copy it across." : "";
     rxWeekKeys(rxEl("tdWeek"), rxEl("tdWeekSum"), d, done && rxDayOver); rxDayOver = false;
@@ -697,7 +747,8 @@
     const W = document.documentElement.clientWidth, wide = W >= 900, g = wide ? Math.max(6.6, Math.min(12, ((window.innerHeight - 128 - rxEl("memNext").offsetHeight) / 7 - 38) / 7.5)) : W >= 640 ? 10 : 8.6, m = rxM();   // on a computer all seven fit the window
     rxEl("memKey").innerHTML = RX_KEYLINE;
     rxEl("topicCards").innerHTML = RX_TOPICS.map((tr, i) => { const ids = rxTrackItems(tr), met = ids.filter(id => rxSt(id)).length; return `<button type="button" class="sys" data-topic="${tr}"><span class="sys-h"><b>${rxEsc(RX_TRACK_NAME[tr])}</b><span><b>${met}</b> of ${ids.length}${i ? "" : " learned"}</span></span><span class="sys-pic">${muTrack(tr, W, g, { pad: rxGut(), up: 2, down: 1.5 })}</span></button>`; }).join("");
-    rxEl("readBtn").classList.toggle("hidden", !rxReadReady());
+    rxEl("readBtn").classList.toggle("hidden", !rxReadReady()); const songs = rxHitCount(rxHitKnow().names); rxEl("songsBtn").classList.toggle("hidden", !songs);
+    rxEl("songsSub").textContent = `${songs} of them, four chords from each`; rxEl("progSub").textContent = rxProgramSay();
     rxEl("readSub").textContent = "Tunes, piano pieces and song chords, for as long as you like";
     rxEl("piecesSub").textContent = rxPieceName(state.pieceId);
     const ids = rxLearningNotes(), certs = RX_TRACKS.filter(tr => m.cert[tr]).length, f = rxExam("final");

@@ -177,7 +177,7 @@
   // a key played by mistake is named with flats where what was asked for has them: E♭, not D♯, in place of the E of C major
   function rxFlatSide(id) {
     const f = rxFacet(id), key = rxKey(id), c = RX_CHORD[key.split("|")[0]];
-    return f === "acc" ? /:b$/.test(id) : /^(chy|chs|inv)$/.test(f) ? !!c && !c.tones.some(t => t[2] > 0) : /^ks/.test(f) && (KEY_SIGS[f === "ksm" ? RX_MINOR_OF[key] : key] || {}).type === "flat";
+    return f === "acc" ? /:b$/.test(id) : /^(chy|chs|inv|ivs)$/.test(f) ? !!c && !c.tones.some(t => t[2] > 0) : /^ks/.test(f) && (KEY_SIGS[f === "ksm" ? RX_MINOR_OF[key] : key] || {}).type === "flat";
   }
   function rxMixRow(W, x) {
     const midi = Number(x.heard), num = x.heard !== "" && !isNaN(midi), f = rxFacet(x.id), pic = num && (f === "note" || f === "acc") ? rxMixPic(W, x.id, midi, rxTimes(x.n)) : "", flat = rxFlatSide(x.id);
@@ -218,7 +218,7 @@
         const weeks = Object.keys(by).sort().slice(-8).map(d => ({ d, s: rxMedian(by[d]) }));
         if (s.note == null || !weeks.length) return sg("spd", "Your speed shows after a few lessons", rxNotesPic(W, 30, [0, 1, 2, 3].map(() => ({ none: true, v: 0, foot: "" })), {}), cap("It’s the time from seeing a note to playing it."));
         return sg("spd", `You play a note in ${s.note.toFixed(1)} seconds`, rxSpeedPic(W, weeks, k), figs([fig("blue-b", `${s.note.toFixed(1)} s`, "a note"), fig("blue-b", s.chord != null ? `${s.chord.toFixed(1)} s` : "–", "a chord"), fig("ok-b", `${RX_PRO_SEC} s`, "trained musicians")])
-          + study(`A note is a week of lessons, and lower is faster. The dotted line is musicians with 12 years of training, who saw the note and ${rxStudy("names")}.`));
+          + study(`A note is a week of lessons, and lower is faster. The dotted line is musicians with over 12 years of training, who saw the note and ${rxStudy("names")}.`));
       },
       mix: () => {
         if (!s.mix.length) return sg("mix", "No mix-ups right now", muSvg(W, 150, muLines(100, 15, 0, W, "staff", 1.4) + rxG("gClef", 20, 85, 1.5, muV("clef"))), cap("When you play one thing for another, the pair shows here, and it leaves once you’ve had it right three times running."));
@@ -244,7 +244,7 @@
         for (let k = 3; k >= 0; k--) { const d = rxShiftDay(mon(today), -7 * k), days = Array.from({ length: 7 }, (_, j) => { const x = rxShiftDay(d, j); return x > today || x < first ? null : (log[x] || 0) / 60; }); weeks.push({ d, days, min: Math.round(days.reduce((a, v) => a + (v || 0), 0)) }); }
         const span = Math.min(28, rxDayNo(today) - rxDayNo(first) + 1), last = Array.from({ length: span }, (_, k) => (log[rxShiftDay(today, -k)] || 0) / 60), on = last.filter(v => v >= 1).length, all = Object.values(log).reduce((a, v) => a + v, 0) / 60, avg = on ? last.reduce((a, v) => a + v, 0) / on : 0;
         return sg("time", span < 3 ? "You’ve begun" : on === span ? `You’ve played every one of the last ${span} days` : `You’ve played ${on} of the last ${span} days`, rxTimePic(W, weeks), figs([fig("blue-b", all >= 100 ? `${(all / 60).toFixed(1)} h` : `${Math.round(all)} min`, "in all"), fig("blue-b", `${weeks[3].min} min`, "this week"), fig("blue-b", `${Math.round(avg)} min`, "on a day you play")])
-          + study(`A note is a day, and its stem is the minutes. Musicians in ${rxStudy("day")} made fewer mistakes with a day between practices than with hours.`));
+          + study(`A note is a day, and its stem is the minutes. In ${rxStudy("day")}, only the musicians who left a day between practices, rather than minutes or hours, made fewer mistakes the next time.`));
       }
     };
     box.innerHTML = wide ? `<div class="sgs">${RX_ST_TABS.map(([k], i) => { W = Math.floor(part(i)); return pages[k](); }).join("")}</div>` : pages[rxStTab]();

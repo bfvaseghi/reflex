@@ -18,7 +18,7 @@
   --font:Jost,"Reflex Marks","Avenir Next",system-ui,sans-serif;
   --score:"Reflex Score",Georgia,serif;
   --top:env(safe-area-inset-top,0px); --bot:env(safe-area-inset-bottom,0px);
-  --gut:20px; --bar:calc(var(--top) + 68px); --keys:clamp(112px,24dvh,206px); --head:70px; --th:33px; --ch:24px; --say:90px;
+  --gut:20px; --bar:calc(var(--top) + 68px); --keys:clamp(104px,calc(58px + 14.4vw),24dvh); --head:70px; --th:33px; --ch:24px; --say:90px;
   color-scheme:light;
 }
 :root[data-look=night]{
@@ -173,7 +173,7 @@ kbd{font:600 14px var(--font);background:var(--seg);border-radius:7px;padding:2p
 .st-time{font-weight:500;color:var(--mute);font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .st-time small{display:none}
 .mic-btn{background:var(--seg);color:var(--faint);width:42px;height:42px}
-.mic-btn i{position:absolute;left:50%;top:50%;width:0;max-width:100%;aspect-ratio:1;border-radius:50%;background:var(--blue-s);transform:translate(-50%,-50%);transition:width .06s linear}
+.mic-btn i{position:absolute;inset:0;border-radius:50%;background:var(--blue-s);opacity:0;transition:opacity .16s linear}
 .mic-btn.is-on{color:var(--blue)}
 .st-head{padding:14px var(--gut) 0;text-align:center;min-height:48px}
 .st-title{font-size:27px;text-wrap:balance}
@@ -188,8 +188,6 @@ kbd{font:600 14px var(--font);background:var(--seg);border-radius:7px;padding:2p
 #vexStage{width:100%;height:100%}
 #vexStage svg,.page-line svg{fill:initial}
 /* the lines stay where they are, and the notes appear where they belong */
-.st-score.is-new .vf-stavenote,.st-score.is-new .vf-beam,.st-score.is-new .askable,.st-score.is-new .ask{animation:next .16s ease-out}
-@keyframes next{from{opacity:0}}
 .vf-clef path{fill:var(--clef)} #vexStage .vf-stavebarline rect{fill:var(--staff2)} .vf-keysignature path,.vf-timesignature path{fill:var(--ink)}
 .ask{text-align:center}
 .ask b{display:block;font-weight:600;font-size:clamp(124px,43vw,178px);line-height:.95;letter-spacing:-.04em;white-space:nowrap}
@@ -212,25 +210,26 @@ kbd{font:600 14px var(--font);background:var(--seg);border-radius:7px;padding:2p
 .state-hit .say{color:var(--ok)} .state-miss .say{color:var(--no)} .state-octave .say{color:var(--hm)}
 .panel-tools{display:flex;flex-wrap:wrap;justify-content:center;gap:9px;padding:4px 12px 14px;max-width:600px;margin:0 auto}
 .btn-mic{flex:0 1 auto;min-height:56px;border-radius:28px;font-size:19px;padding:0 28px 0 24px}
-/* the line over the keys fills with sound as Reflex hears it */
-.felt{height:4px;background:var(--edge);overflow:hidden}
-.felt i{display:block;height:100%;background:var(--blue-b);transform:scaleX(0);transition:transform .07s linear}
+.felt{height:4px;background:var(--edge)}
+/* keys that are played with a finger are larger */
+.is-tapping{--keys:clamp(112px,24dvh,206px)}
 .panel-keys{height:calc(var(--keys) + var(--bot));background:var(--wedge)}
 .kb{touch-action:none}
 .kb .edge{fill:var(--wedge)} .kb .face{fill:var(--wkey);transform-origin:0 0;transition:transform .08s ease-out,fill .1s}
 .kb .is-down .face{transform:scaleY(var(--dn))}
 .kb .mid{fill:var(--blue-s)} .kb .w[data-tone]:not([data-tone=""]) .mid{display:none}
 .kb .b .edge{fill:var(--bkey)} .kb .b .face{fill:var(--bkey2)} .kb .cast{fill:var(--bkey);opacity:.14}
-.kb .tag{pointer-events:none;fill:var(--on);transition:transform .08s} .kb .w.is-down .tag{transform:translateY(3px)}
+.kb .tag{pointer-events:none;fill:var(--on);transition:transform .08s} .kb .tag.is-down{transform:translateY(3px)}
+.kb .bd{fill:var(--blue-b)} .kb [data-tone=new] .bd{fill:var(--new-b)} .kb [data-tone=ok] .bd{fill:var(--ok-b)} .kb [data-tone=no] .bd{fill:var(--no-b)} .kb [data-tone=pale] .bd{fill:var(--blue-s)} .kb [data-tone=soon] .bd{fill:var(--new-s)} .kb [data-tone=done] .bd{fill:var(--ok-s)} .kb .fg{font-weight:700}
 .kb text{text-anchor:middle} .kb .nm{font-weight:650} .kb .fn{font-weight:700}
 .kb .fd{fill:#fff}
 .kb [data-tone=blue] .edge,.kb [data-tone=blue] .face{fill:var(--blue-b)}
 .kb [data-tone=new] .edge,.kb [data-tone=new] .face{fill:var(--new-b)}
 .kb [data-tone=ok] .edge,.kb [data-tone=ok] .face{fill:var(--ok-b)}
 .kb [data-tone=no] .edge,.kb [data-tone=no] .face{fill:var(--no-b)}
-.kb [data-tone=pale] .edge{fill:var(--blue-s)} .kb [data-tone=pale] .face{fill:var(--blue-p)} .kb .b[data-tone=pale] .face{fill:var(--blue-s)} .kb [data-tone=pale] .tag{fill:var(--ink)}
-.kb [data-tone=soon] .edge{fill:var(--new-s)} .kb [data-tone=soon] .face{fill:var(--new-p)} .kb .b[data-tone=soon] .face{fill:var(--new-s)} .kb [data-tone=soon] .tag{fill:var(--ink)}
-.kb [data-tone=done] .edge{fill:var(--ok-s)} .kb [data-tone=done] .face{fill:var(--ok-s)} .kb [data-tone=done] .tag{fill:var(--ink)}
+.kb [data-tone=pale] .edge{fill:var(--blue-s)} .kb [data-tone=pale] .face{fill:var(--blue-p)} .kb .b[data-tone=pale] .face{fill:var(--blue-s)} .kb .tag[data-tone=pale]{fill:var(--ink)}
+.kb [data-tone=soon] .edge{fill:var(--new-s)} .kb [data-tone=soon] .face{fill:var(--new-p)} .kb .b[data-tone=soon] .face{fill:var(--new-s)} .kb .tag[data-tone=soon]{fill:var(--ink)}
+.kb [data-tone=done] .edge{fill:var(--ok-s)} .kb [data-tone=done] .face{fill:var(--ok-s)} .kb .tag[data-tone=done]{fill:var(--ink)}
 .kb .fn{fill:#2A50DD} .kb [data-tone=ok] .fn,.kb [data-tone=done] .fn{fill:#0B6540} .kb [data-tone=no] .fn{fill:#A93412} .kb [data-tone=new] .fn,.kb [data-tone=soon] .fn{fill:#A3248B}
 .is-tap [data-midi]{cursor:pointer}
 .panel-keys.is-rhythm{display:grid;place-items:center} .panel-keys.is-rhythm:has(.r-strip){background:none;padding:0 16px var(--bot)}
@@ -312,7 +311,9 @@ kbd{font:600 14px var(--font);background:var(--seg);border-radius:7px;padding:2p
 .rx-take-key{color:var(--mute);font-size:15px} .rx-k{display:inline-block;white-space:nowrap;margin-right:7px}
 /* reading: what has been played moves up in its colours, and the next line stands under it. Only the music scrolls */
 .take.is-line{overflow:hidden}
+.take .sheet-head > div{flex:1;min-width:0}
 .take.is-line .take-in{height:100%;min-height:0;gap:0}
+.take.is-line.has-keys .take-in{height:auto;flex:1;padding-bottom:12px} .take-keys{flex:none;border-top:4px solid var(--edge)}   /* tapped, on keys under the line */
 .take.is-line .sheet-head{padding-bottom:6px;margin:0}
 .take.is-line .sheet-head p{font-variant-numeric:tabular-nums}
 .take.is-line .take-roll{display:block;flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;margin:0 -18px;padding:0 18px;-webkit-mask:linear-gradient(transparent,#000 22px);mask:linear-gradient(transparent,#000 22px)}
@@ -368,15 +369,24 @@ kbd{font:600 14px var(--font);background:var(--seg);border-radius:7px;padding:2p
 .tp-map{padding:0 var(--gut)}
 .tp-sub{font-size:20px;margin:26px 0 11px}
 /* the way through the chords, a step to a set */
-.path{padding:0 var(--gut)} .path ol{list-style:none;margin:0;padding:0}
-.path li{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:0 10px;min-height:50px;border-top:1px solid var(--line);color:var(--mute)}
-.path li i{font-style:normal;font-size:16px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center} .path li i svg{width:20px;height:20px}
-.path li b{font-size:21px;font-weight:600;letter-spacing:-.01em;color:var(--mute)} .path li b s{display:inline-block;width:16px;text-decoration:none} .path li span{font-size:16px}
-.path .is-done i{color:var(--ok)} .path .is-done b{color:var(--ink)}
-.path .is-now i{background:var(--new-b);color:var(--on);font-weight:650} .path .is-now b{color:var(--new)} .path .is-now span{color:var(--ink)}
-.path .link{min-height:44px;font-size:16.5px} .path .tp-say{padding:8px 0 0;font-size:16px}
-.path sup,.next-ch sup{font-size:.62em;vertical-align:.42em;line-height:0} .path sub,.next-ch sub{font-size:.8em;vertical-align:baseline;line-height:0} .path sub.w,.next-ch sub.w{font-size:.62em}
 /* what to work on now, at the top of Memorize */
+.next-ch sup,.pr-h sup,.songs sup{font-size:.62em;vertical-align:.42em;line-height:0} .next-ch sub,.pr-h sub,.songs sub{font-size:.8em;vertical-align:baseline;line-height:0} .next-ch sub.w,.pr-h sub.w,.songs sub.w{font-size:.62em}
+/* the program: a set to a line, and the one that is open shows what is in it */
+.pr-lead{padding:6px 0 4px} #howBox .keyline{padding:10px 0 0;justify-content:flex-start}
+.prog h2{display:flex;justify-content:space-between;align-items:baseline;font-size:24px;margin:30px 0 6px} .prog h2 span{font-size:17px;font-weight:400;letter-spacing:0;color:var(--mute)} .prog h2 span b{color:var(--ink);font-weight:650}
+.prog ol{list-style:none;margin:0;padding:0} .prog li{border-top:1px solid var(--line)}
+.pr-h{display:grid;grid-template-columns:34px 1fr auto;align-items:center;gap:0 10px;width:100%;min-height:52px;text-align:left}
+.pr-h i{font-style:normal;font-size:16px;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:var(--mute)} .pr-h i svg{width:20px;height:20px}
+.pr-h b{display:flex;flex-wrap:wrap;gap:0 18px;font-size:21px;font-weight:600;letter-spacing:-.01em} .pr-h b.is-words{font-size:18px;font-weight:550;letter-spacing:0;color:var(--mute)} .pr-h em{font-style:normal} .pr-h span{font-size:16px;color:var(--mute)}
+.prog .is-done .pr-h i{color:var(--ok)} .prog .is-done .is-words{color:var(--ink)} .prog .is-now .pr-h i{background:var(--new-b);color:var(--on);font-weight:650} .prog .is-now .pr-h b.is-words{color:var(--new)}
+.pr-in{padding:4px 0 20px 44px} .pr-in svg{margin:2px 0 10px} .pr-in p,.pr-more{color:var(--mute);font-size:17px;line-height:1.4;text-wrap:pretty} .pr-in .btn-white{margin-top:14px;min-height:46px;padding:0 20px}
+.pr-more{border-top:1px solid var(--line);padding-top:12px}
+.songs{list-style:none;margin:16px 0 0;padding:0} .songs li{border-top:1px solid var(--line)} .songs button{display:grid;grid-template-columns:1fr auto;gap:0 14px;width:100%;padding:11px 0 12px;text-align:left;align-items:baseline}
+.songs b{font-size:18.5px;font-weight:600;letter-spacing:-.005em} .songs span{grid-column:1;color:var(--mute);font-size:16px} .songs em{grid-column:2;grid-row:1/3;align-self:center;font-style:normal;font-size:17.5px;font-weight:600;color:var(--blue);white-space:nowrap} .songs s{display:inline-block;width:9px;text-decoration:none}
+.songs-all{min-height:48px;font-size:17px} #howBox .btn-main{margin-top:12px}
+.td-prog{max-width:680px;margin:4px auto 0;border-top:1px solid var(--line)} #pageToday .td-prog{width:calc(100% - 2*var(--gut))} .tp-prog{margin:18px var(--gut) 0;width:calc(100% - 2*var(--gut));border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+.next-ch.is-many{font-size:min(9.2vw,38px)!important;gap:0 .42em!important;flex-wrap:wrap}
+#howBox .tp-head{padding-right:0} .prog + .prog,.songs{margin-bottom:0}
 .next{padding:6px var(--gut) 4px;max-width:680px;margin:0 auto}
 .next-in{text-align:center;padding:4px 0 18px} .next-in h2{font-size:20px} .next-in p{color:var(--mute);font-size:17px;line-height:1.35;text-wrap:balance}
 .next-in .next-ch{color:var(--new);font-size:52px;line-height:1.18;letter-spacing:-.02em;display:flex;justify-content:center;gap:.52em;margin:2px 0 4px} .next-ch b{font-weight:650}
@@ -419,7 +429,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
 /* ---- small parts the script draws ---- */
 .is-lesson #sprintBarWrap,.is-lesson #hudTimer,.is-lesson .stats,.is-lesson #pulseBtn,.is-lesson #pieceTools{display:none!important}
 .is-drill .st-prog{display:none}
-.is-playing{overflow:hidden}
+.is-playing{overflow:hidden} .is-playing .page,.is-playing .bar{display:none}   /* nothing behind a lesson to scroll, so the screen can't bounce under it */
 .toast{position:fixed;z-index:60;left:50%;bottom:calc(var(--bot) + 24px);transform:translate(-50%,24px);opacity:0;pointer-events:none;width:max-content;max-width:min(440px,calc(100vw - 32px));background:var(--blue-b);color:var(--on);border-radius:24px;padding:13px 21px;font-weight:550;font-size:16.5px;line-height:1.35;text-align:center;box-shadow:0 10px 30px var(--glow);transition:opacity .2s,transform .2s}
 .toast.is-up{opacity:1;transform:translate(-50%,0)}
 .kb .bn{fill:var(--faint);font-weight:600;transition:transform .08s} .kb .bn.is-strong{fill:var(--ink);font-weight:650}
@@ -457,7 +467,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   .res-act > *{flex:0 0 220px}
 }
 @media (min-width:900px){
-  :root{--gut:44px;--bar:calc(var(--top) + 78px);--keys:clamp(136px,27dvh,270px);--head:86px;--th:39px;--ch:26px}
+  :root{--gut:44px;--bar:calc(var(--top) + 78px);--keys:clamp(136px,calc(58px + 14.4vw),27dvh);--head:86px;--th:39px;--ch:26px}
   .keep{left:auto;bottom:auto;right:calc(var(--gut) + 58px);top:calc(var(--top) + 20px);transform:none;height:44px;padding:0 20px 0 15px;gap:9px;font-size:16.5px;z-index:11;box-shadow:none} .keep:active{transform:scale(.98)} .keep svg{width:17px;height:17px} .has-keep .page{padding-bottom:calc(var(--bot) + 40px)}
   .bar{display:grid;grid-template-columns:1fr auto 1fr;padding-top:calc(var(--top) + 20px)}
   .brand{display:block;font-size:24px;font-weight:650;letter-spacing:-.02em} .gear{justify-self:end}
@@ -465,7 +475,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   .page-head h1{font-size:40px}
   .td-top{padding-top:clamp(0px,1.4dvh,16px)}
   /* the parts of the plan stand side by side, the way they come */
-  .td-plan{max-width:1280px;padding-top:0} .td-line{padding:16px 0 10px} .td-music{top:16px} .td-also{margin-top:10px} .td-how{min-height:38px} .plan ol{display:flex} .plan li,.plan li:first-child{display:block;flex:1 1 0;border-top:0;border-left:1px solid var(--line);padding:0 20px 0 18px} .plan li:first-child{border-left:0;padding-left:0} .plan li[data-part=fresh]{flex-grow:2.1}
+  .td-plan{max-width:1280px;padding-top:0} .td-line{padding:16px 0 10px} .td-music{top:16px} .td-also{margin-top:10px} .td-how{min-height:38px} .plan ol{display:flex} .plan li,.plan li:first-child{display:block;flex:1 1 0;border-top:0;border-left:1px solid var(--line);padding:0 20px 0 18px} .plan li:first-child{border-left:0;padding-left:0} .plan li[data-part=fresh]{flex-grow:1.6}
   .plan b{font-size:19px;margin-right:9px} .plan p{margin-top:3px} .plan h3{margin-bottom:12px} .res-more .plan{margin-bottom:22px}
   .next{max-width:none} .next-in{display:flex;align-items:center;gap:8px 30px;text-align:left;padding:2px 0 14px} .next-in h2{font-size:22px;white-space:nowrap} .next-in .next-ch{font-size:44px;margin:0} .next-in p:not(.next-ch){flex:1 1 0;font-size:18px;text-wrap:pretty} .next-in .btn-main{margin:0;min-height:48px} .next .row{min-height:54px;padding:6px 0}
   .wk-h{justify-content:flex-start;gap:12px}
@@ -527,17 +537,30 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
 @keyframes keysay{from{opacity:0}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 
+/* the card at the start of each step */
+.step{position:absolute;left:0;right:0;z-index:6;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:0 34px 6vh;border:0;background:linear-gradient(var(--p1),var(--p2) 165%);color:var(--ink);font:inherit;text-align:center;cursor:default}
+.step[hidden]{display:none} .step.is-out{opacity:0;transition:opacity .17s}
+.step-n{font-size:17px;color:var(--faint)} .step b{margin:4px 0 0;font-size:46px;line-height:1.1;font-weight:700;letter-spacing:-.02em}
+.step-w{margin-top:16px;max-width:19em;font-size:22px;line-height:1.3;font-weight:600;color:var(--new);text-wrap:balance} .step-y{margin-top:10px;max-width:24em;font-size:18px;line-height:1.4;color:var(--mute);text-wrap:balance}
+@media (max-height:520px) and (orientation:landscape){.step{padding-bottom:0} .step b{font-size:32px} .step-w{margin-top:6px;font-size:18px} .step-y{margin-top:4px;font-size:16px}}
+
 /* In a lesson nothing on the page moves from one question to the next. Each line of words has a place of its own, used or not, and a line too long
    for it is set smaller (rxFit), so the music and the buttons stand still. */
 .is-lesson .st-head{box-sizing:border-box;height:var(--head);min-height:0;padding-top:9px}
 .is-lesson .st-title{height:var(--th);line-height:var(--th);white-space:nowrap}
 .is-lesson .st-cue,.is-lesson .st-cue.hidden{display:block!important;height:var(--ch);line-height:var(--ch);margin-top:2px;white-space:nowrap}
+/* a new rhythm is told in two lines, over the space its one staff leaves */
+.is-lesson .st-head{position:relative;z-index:2} .is-lesson .st-cue.is-two{height:auto;white-space:normal;line-height:1.3;text-wrap:balance}
 .is-lesson .st-title.hidden{display:block!important} .is-lesson .st-cue.hidden,.is-lesson .st-title.hidden{visibility:hidden}
 .is-lesson .st-prog p{height:1.1em}
 .is-lesson .panel-say{box-sizing:border-box;height:var(--say);min-height:0;justify-content:flex-start}
 .is-lesson .say,.is-lesson .say.is-quiet{height:33px;line-height:33px;white-space:nowrap}
-/* the three buttons are always there; one with nothing to do yet is faint */
-.is-lesson .panel-tools .btn-tool.hidden{display:inline-flex!important;opacity:.32;pointer-events:none} .is-lesson .panel-tools #pulseBtn,.is-lesson .panel-tools:has(#mainMicCta:not(.hidden)) .btn-tool{display:none!important}
+/* in a rhythm the count stands where the words do, and only its color changes */
+.beat-row{display:none} .is-lesson .panel-say{position:relative} .is-beat .beat-row{display:flex;position:absolute;left:0;right:0;top:0;height:33px;justify-content:center;gap:2px;font-size:25px;font-weight:650;line-height:33px;color:var(--edge2,#C3CEF2)}
+.beat-row i{font-style:normal;width:46px;text-align:center;border-radius:17px;transition:color .05s,background-color .05s} .beat-row i.is-in{color:var(--mute)} .beat-row i.is-on{color:var(--on);background:var(--blue-b)} .is-beat #verdictText{visibility:hidden}
+@media (min-width:640px) and (min-height:521px){.is-beat .beat-row{justify-content:flex-start}}
+/* the three buttons are always there and always look the same; one with nothing to do says so when it is pressed */
+.is-lesson .panel-tools .btn-tool.hidden{display:inline-flex!important} .is-lesson .panel-tools #pulseBtn,.is-lesson .panel-tools:has(#mainMicCta:not(.hidden)) .btn-tool{display:none!important}
 .is-lesson .panel-tools{box-sizing:border-box;min-height:68px;padding-top:2px;padding-bottom:10px;align-items:center;align-content:center;flex-wrap:nowrap}
-@media (min-width:640px) and (min-height:521px){.is-lesson .panel-in{box-sizing:border-box;height:116px;min-height:0} .is-lesson .panel-say{height:auto;justify-content:center}}
+@media (min-width:640px) and (min-height:521px){.is-lesson .panel-in{box-sizing:border-box;height:116px;min-height:0} .is-lesson .panel-say{height:62px}}
 @media (max-height:520px) and (orientation:landscape) and (max-width:1000px){.is-lesson .st-head{padding-top:0} .is-lesson .panel-say{height:80px} .is-lesson .panel-tools{flex-wrap:wrap;min-height:102px;padding:0}}

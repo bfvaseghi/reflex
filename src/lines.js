@@ -388,7 +388,7 @@
   const rxReadFresh = (n) => n === Infinity ? 1 : n < 14 ? 0.002 : n < 45 ? 0.03 : n < 120 ? 0.25 : 0.7;
   const rxReadNear = (aim) => (o) => Math.exp(-Math.pow((o.d - aim) / 0.8, 2)) * o.w;
   function rxReadPick(L) {
-    const rd = rxReadLog(), today = rxDayNo(rxMemToday()), both = Math.min(rd.lv.t, rd.lv.b) >= 1.7 && L.pool.some(g => g.h === "2"), turn = both ? ["t", "b", "2"] : ["t", "b"];
+    const rd = rxReadLog(), today = rxDayNo(rxMemToday()), both = Math.min(rd.lv.t, rd.lv.b) >= 1.7 && !rxTapping() && L.pool.some(g => g.h === "2"), turn = both ? ["t", "b", "2"] : ["t", "b"];
     for (let j = 0; j < turn.length; j++) {
       const h = turn[(L.i + today + j) % turn.length], near = rxReadNear(rd.lv[h] + 0.25);
       const list = L.pool.filter(g => g.h === h && !L.songs.has(g.song)).map(g => ({ g, new: rxReadAgo(rd, today, `${g.id}|${g.h}`, g.song) > 120, fit: Math.max(...g.opts.map(near)), w: 0 }));
@@ -417,7 +417,7 @@
     return out;
   }
   function rxReadTurns(L, rd) {
-    const own = state.readHands || "", two = L.pool.some(g => g.h === "2"), lv = Math.min(rd.lv.t, rd.lv.b);
+    const own = state.readHands || "", two = !rxTapping() && L.pool.some(g => g.h === "2"), lv = Math.min(rd.lv.t, rd.lv.b);
     return own === "2" && !two ? ["t", "b"] : own ? [own] : !two || lv < 1.7 ? ["t", "b"] : lv < 3.2 ? ["t", "b", "2"] : ["t", "2", "b", "2"];
   }
   function rxBookPick(L, hand, one) {
@@ -523,14 +523,15 @@
     const p = rxTake.piece, ev = rxTake.events, flats = (KEY_SIGS[p.ks] || KEY_SIGS.C).type === "flat", bpm = Math.round(result.bpm / (p.six ? 1.5 : 1)), nice = (m, asked) => rxWrongName(m, asked, flats);
     let last = result.res.length - 1; while (last > 0 && !result.res[last].found) last--;
     const short = result.res.length - 1 - last >= 2, stops = result.res.slice(0, last + 1).filter(r => r.pause).length, at = (r) => `bar ${Math.max(1, r.bar - (p.up ? 1 : 0))}`;
-    const wrong = [], lost = [];
-    result.res.slice(0, last + 1).forEach((r, i) => r.notes.forEach((n, j) => { if (n.ok) return; const name = ev[i].notes[j].name; if (n.wrong != null && !/n/.test(name)) wrong.push(`${nice(n.wrong, name)} for ${name} in ${at(r)}`); else lost.push([at(r), name, n.hand]); }));
+    const wrong = [], lost = [], far = [];   // far: the right letter in another octave
+    result.res.slice(0, last + 1).forEach((r, i) => r.notes.forEach((n, j) => { if (n.ok) return; const name = ev[i].notes[j].name; if (n.wrong != null && rxMod(n.wrong - n.midi, 12) === 0) far.push([`${name} in ${at(r)}`, n.wrong > n.midi ? "high" : "low"]); else if (n.wrong != null && !/n/.test(name)) wrong.push(`${nice(n.wrong, name)} for ${name} in ${at(r)}`); else lost.push([at(r), name, n.hand]); }));
     const one = `<b>${result.right === result.total ? `All ${result.total}` : `${result.right} of ${result.total}`} notes</b>${last >= 3 ? ` <span class="read-pace" title="${bpm} beats a minute">${p.six ? "♩." : "♩"} = ${bpm}</span>` : ""}`;
     const more = []; if (short) more.push(`You got as far as ${at(result.res[last])}.`);
     if (wrong.length) more.push(`You played ${rxAndList([...new Set(wrong)].slice(0, 3))}.`);
+    if (far.length) more.push(`You played ${far.length > 2 ? `${far.length} notes` : rxAndList(far.map(x => x[0]))} an octave too ${far[0][1]}.`);
     if (lost.length) {   // by the bar: “C and E in bar 1”; the same note in both hands is “either C”
       const bars = [...new Set(lost.map(l => l[0]))].map(b => { const own = lost.filter(l => l[0] === b); return `${rxAndList([...new Set(own.map(l => l[1]))].map(x => new Set(own.filter(l => l[1] === x).map(l => l[2])).size > 1 ? `either ${x}` : x))} in ${b}`; });
-      more.push(`Reflex didn’t hear ${lost.length > 4 ? `${lost.length} of them, marked in red` : rxAndList(bars)}.`);
+      more.push(`${result.sure ? "You left out" : "Reflex didn’t hear"} ${lost.length > 4 ? `${lost.length} of them, marked in red` : rxAndList(bars)}.`);
     }
     if (stops) more.push(`You stopped ${rxTimes(stops)}.${stops > 1 ? " Slower is fine if it keeps going." : ""}`);
     const amber = result.res.some(r => r.found && (r.pause || r.timingOff)), gray = result.res.some(r => r.notes.some(n => n.unsure)), red = result.res.slice(0, last + 1).some(r => r.notes.some(n => !n.ok));
@@ -624,9 +625,9 @@
      is a good thing to do; so the line stays and waits. The second time that as much was played as it has notes, it counts. */
   async function rxReadStray(result, rec) {
     const L = rxRead, c = L.cur, got = result.right / Math.max(1, result.total); if (!rec || got >= 0.34 || result.right >= 7) return "";
-    if (L.was && !c.marked) { const r = await rxlAsk(rec.x, rec.sr, L.was.events, rec.n); if (r && !r.error && r.right >= Math.max(3, result.right + 2)) return "That was the line before. This one is still waiting."; }
+    if (L.was && !c.marked) { const r = rec.keys ? RXL.keys(rec.keys, 0, L.was.events, 1) : await rxlAsk(rec.x, rec.sr, L.was.events, rec.n); if (r && !r.error && r.right >= Math.max(3, result.right + 2)) return "That was the line before. This one is still waiting."; }
     if (rec.n >= 0.6 * rxTake.events.length && (c.tries = (c.tries || 0) + 1) > 1) return "";
-    return "That didn’t sound like this line. Play it when you’re ready.";
+    return rec.keys && rxTapping() ? "That wasn’t much of this line. Tap it when you’re ready." : "That didn’t sound like this line. Play it when you’re ready.";
   }
   // the line just played moves up, in its colours, with how it went; three of them stay, for looking back
   function rxReadUp(c, say, again) {

@@ -90,6 +90,7 @@
       <button type="button" class="td-also" id="tdAlso"></button>
     </div>
     <div class="td-plan" id="tdPlan"></div>
+    <button type="button" class="row row-btn td-prog" id="tdProg"><span><b>The program</b><small id="tdProgSub"></small></span><svg class="chev"><use href="#i-next"/></svg></button>
     <button type="button" class="td-how" id="tdHow">How a lesson works</button>
     <p class="td-note" id="tdNote"></p>
     <div class="td-week-h" id="tdWeekSum"></div>
@@ -103,6 +104,8 @@
     <div id="topicCards"></div>
     <div class="col rows-col">
       <div class="rows">
+        <button type="button" class="row row-btn" id="progBtn"><span><b>The program</b><small id="progSub"></small></span><svg class="chev"><use href="#i-next"/></svg></button>
+        <button type="button" class="row row-btn" id="songsBtn"><span><b>Songs with your chords</b><small id="songsSub"></small></span><svg class="chev"><use href="#i-next"/></svg></button>
         <button type="button" class="row row-btn" id="readBtn"><span><b>Read something new</b><small id="readSub"></small></span><svg class="chev"><use href="#i-next"/></svg></button>
         <button type="button" class="row row-btn" data-topic="pieces" id="piecesBtn"><span><b>Pieces</b><small id="piecesSub"></small></span><svg class="chev"><use href="#i-next"/></svg></button>
         <button type="button" class="row row-btn" id="weakBtn"><span><b>What you’re still learning</b><small id="weakSub"></small></span><svg class="chev"><use href="#i-next"/></svg></button>
@@ -248,6 +251,7 @@
   <div class="panel" id="verdictCard">
     <div class="panel-in">
       <div class="panel-say">
+        <div id="beatRow" class="beat-row" aria-hidden="true"></div>
         <div id="verdictText" class="say" aria-live="polite"></div>
         <div id="sayMore" class="say-more"></div>
       </div>
@@ -259,9 +263,12 @@
         <button id="pulseBtn" type="button" class="btn-tool hidden" title="A steady beat with a count-in"><svg><use href="#i-beat"/></svg><span id="pulseBeatDot" class="beat-dot"></span><span id="pulseBtnLabel">Beat</span></button>
       </div>
     </div>
-    <div class="felt" aria-hidden="true"><i id="felt"></i></div>
+    <div class="felt" id="felt" aria-hidden="true"></div>
     <div class="panel-keys" id="panelKeys"></div>
   </div>
+
+  <!-- shown for a moment at the start of each step of a lesson: what it is, what is in it and why -->
+  <button type="button" id="stepCard" class="step" tabindex="-1" hidden></button>
 
   <!-- shown when a lesson or a set ends -->
   <div id="stageOverlay" class="result hidden">

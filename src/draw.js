@@ -67,7 +67,7 @@
     if (f === "note" && POS_BY_ID[key]) return note(fit([step(POS_BY_ID[key])])[0]);
     if (f === "acc") { const [p, a] = key.split(":"); if (POS_BY_ID[p]) return note(fit([step(POS_BY_ID[p])])[0], a); }
     if ((f === "chs" || f === "chy") && RX_CHORD[key]) return chord(fit(RX_CHORD[key].tones.map(tone)));
-    if (f === "inv") { const [c, n] = key.split("|"); if (RX_CHORD[c]) { const l = RX_CHORD[c].tones.map(tone); for (let i = 0; i < Number(n); i++) l.push(l.shift() + 7); return chord(fit(l)); } }
+    if (f === "inv" || f === "ivs") { const [c, n] = key.split("|"); if (RX_CHORD[c]) { const l = RX_CHORD[c].tones.map(tone); for (let i = 0; i < Number(n); i++) l.push(l.shift() + 7); return chord(fit(l)); } }
     if (f === "rd" || f === "inm") { const n = f === "rd" ? Number(key) : RX_INT[key][1], l = [1, Math.max(2, n)]; return { w: n === 2 ? 2.7 : 1.6, draw: (x, y, g, c) => muChord(x + 0.8 * g, y, g, l, c, { stem: false }) }; }
     if (f === "ear") {
       if (key === "maj" || key === "min") return chord([1, 3, 5]);

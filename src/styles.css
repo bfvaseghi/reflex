@@ -18,7 +18,7 @@
   --font:Jost,"Reflex Marks","Avenir Next",system-ui,sans-serif;
   --score:"Reflex Score",Georgia,serif;
   --top:env(safe-area-inset-top,0px); --bot:env(safe-area-inset-bottom,0px);
-  --gut:20px; --bar:calc(var(--top) + 68px); --keys:clamp(112px,24dvh,206px); --head:70px; --th:33px; --ch:24px; --say:90px;
+  --gut:20px; --bar:calc(var(--top) + 68px); --keys:clamp(104px,calc(58px + 14.4vw),24dvh); --head:70px; --th:33px; --ch:24px; --say:90px;
   color-scheme:light;
 }
 :root[data-look=night]{
@@ -173,7 +173,7 @@ kbd{font:600 14px var(--font);background:var(--seg);border-radius:7px;padding:2p
 .st-time{font-weight:500;color:var(--mute);font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .st-time small{display:none}
 .mic-btn{background:var(--seg);color:var(--faint);width:42px;height:42px}
-.mic-btn i{position:absolute;left:50%;top:50%;width:0;max-width:100%;aspect-ratio:1;border-radius:50%;background:var(--blue-s);transform:translate(-50%,-50%);transition:width .06s linear}
+.mic-btn i{position:absolute;inset:0;border-radius:50%;background:var(--blue-s);opacity:0;transition:opacity .16s linear}
 .mic-btn.is-on{color:var(--blue)}
 .st-head{padding:14px var(--gut) 0;text-align:center;min-height:48px}
 .st-title{font-size:27px;text-wrap:balance}
@@ -188,8 +188,6 @@ kbd{font:600 14px var(--font);background:var(--seg);border-radius:7px;padding:2p
 #vexStage{width:100%;height:100%}
 #vexStage svg,.page-line svg{fill:initial}
 /* the lines stay where they are, and the notes appear where they belong */
-.st-score.is-new .vf-stavenote,.st-score.is-new .vf-beam,.st-score.is-new .askable,.st-score.is-new .ask{animation:next .16s ease-out}
-@keyframes next{from{opacity:0}}
 .vf-clef path{fill:var(--clef)} #vexStage .vf-stavebarline rect{fill:var(--staff2)} .vf-keysignature path,.vf-timesignature path{fill:var(--ink)}
 .ask{text-align:center}
 .ask b{display:block;font-weight:600;font-size:clamp(124px,43vw,178px);line-height:.95;letter-spacing:-.04em;white-space:nowrap}
@@ -212,25 +210,26 @@ kbd{font:600 14px var(--font);background:var(--seg);border-radius:7px;padding:2p
 .state-hit .say{color:var(--ok)} .state-miss .say{color:var(--no)} .state-octave .say{color:var(--hm)}
 .panel-tools{display:flex;flex-wrap:wrap;justify-content:center;gap:9px;padding:4px 12px 14px;max-width:600px;margin:0 auto}
 .btn-mic{flex:0 1 auto;min-height:56px;border-radius:28px;font-size:19px;padding:0 28px 0 24px}
-/* the line over the keys fills with sound as Reflex hears it */
-.felt{height:4px;background:var(--edge);overflow:hidden}
-.felt i{display:block;height:100%;background:var(--blue-b);transform:scaleX(0);transition:transform .07s linear}
+.felt{height:4px;background:var(--edge)}
+/* keys that are played with a finger are larger */
+.is-tapping{--keys:clamp(112px,24dvh,206px)}
 .panel-keys{height:calc(var(--keys) + var(--bot));background:var(--wedge)}
 .kb{touch-action:none}
 .kb .edge{fill:var(--wedge)} .kb .face{fill:var(--wkey);transform-origin:0 0;transition:transform .08s ease-out,fill .1s}
 .kb .is-down .face{transform:scaleY(var(--dn))}
 .kb .mid{fill:var(--blue-s)} .kb .w[data-tone]:not([data-tone=""]) .mid{display:none}
 .kb .b .edge{fill:var(--bkey)} .kb .b .face{fill:var(--bkey2)} .kb .cast{fill:var(--bkey);opacity:.14}
-.kb .tag{pointer-events:none;fill:var(--on);transition:transform .08s} .kb .w.is-down .tag{transform:translateY(3px)}
+.kb .tag{pointer-events:none;fill:var(--on);transition:transform .08s} .kb .tag.is-down{transform:translateY(3px)}
+.kb .bd{fill:var(--blue-b)} .kb [data-tone=new] .bd{fill:var(--new-b)} .kb [data-tone=ok] .bd{fill:var(--ok-b)} .kb [data-tone=no] .bd{fill:var(--no-b)} .kb [data-tone=pale] .bd{fill:var(--blue-s)} .kb [data-tone=soon] .bd{fill:var(--new-s)} .kb [data-tone=done] .bd{fill:var(--ok-s)} .kb .fg{font-weight:700}
 .kb text{text-anchor:middle} .kb .nm{font-weight:650} .kb .fn{font-weight:700}
 .kb .fd{fill:#fff}
 .kb [data-tone=blue] .edge,.kb [data-tone=blue] .face{fill:var(--blue-b)}
 .kb [data-tone=new] .edge,.kb [data-tone=new] .face{fill:var(--new-b)}
 .kb [data-tone=ok] .edge,.kb [data-tone=ok] .face{fill:var(--ok-b)}
 .kb [data-tone=no] .edge,.kb [data-tone=no] .face{fill:var(--no-b)}
-.kb [data-tone=pale] .edge{fill:var(--blue-s)} .kb [data-tone=pale] .face{fill:var(--blue-p)} .kb .b[data-tone=pale] .face{fill:var(--blue-s)} .kb [data-tone=pale] .tag{fill:var(--ink)}
-.kb [data-tone=soon] .edge{fill:var(--new-s)} .kb [data-tone=soon] .face{fill:var(--new-p)} .kb .b[data-tone=soon] .face{fill:var(--new-s)} .kb [data-tone=soon] .tag{fill:var(--ink)}
-.kb [data-tone=done] .edge{fill:var(--ok-s)} .kb [data-tone=done] .face{fill:var(--ok-s)} .kb [data-tone=done] .tag{fill:var(--ink)}
+.kb [data-tone=pale] .edge{fill:var(--blue-s)} .kb [data-tone=pale] .face{fill:var(--blue-p)} .kb .b[data-tone=pale] .face{fill:var(--blue-s)} .kb .tag[data-tone=pale]{fill:var(--ink)}
+.kb [data-tone=soon] .edge{fill:var(--new-s)} .kb [data-tone=soon] .face{fill:var(--new-p)} .kb .b[data-tone=soon] .face{fill:var(--new-s)} .kb .tag[data-tone=soon]{fill:var(--ink)}
+.kb [data-tone=done] .edge{fill:var(--ok-s)} .kb [data-tone=done] .face{fill:var(--ok-s)} .kb .tag[data-tone=done]{fill:var(--ink)}
 .kb .fn{fill:#2A50DD} .kb [data-tone=ok] .fn,.kb [data-tone=done] .fn{fill:#0B6540} .kb [data-tone=no] .fn{fill:#A93412} .kb [data-tone=new] .fn,.kb [data-tone=soon] .fn{fill:#A3248B}
 .is-tap [data-midi]{cursor:pointer}
 .panel-keys.is-rhythm{display:grid;place-items:center} .panel-keys.is-rhythm:has(.r-strip){background:none;padding:0 16px var(--bot)}
@@ -419,7 +418,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
 /* ---- small parts the script draws ---- */
 .is-lesson #sprintBarWrap,.is-lesson #hudTimer,.is-lesson .stats,.is-lesson #pulseBtn,.is-lesson #pieceTools{display:none!important}
 .is-drill .st-prog{display:none}
-.is-playing{overflow:hidden}
+.is-playing{overflow:hidden} .is-playing .page,.is-playing .bar{display:none}   /* nothing behind a lesson to scroll, so the screen can't bounce under it */
 .toast{position:fixed;z-index:60;left:50%;bottom:calc(var(--bot) + 24px);transform:translate(-50%,24px);opacity:0;pointer-events:none;width:max-content;max-width:min(440px,calc(100vw - 32px));background:var(--blue-b);color:var(--on);border-radius:24px;padding:13px 21px;font-weight:550;font-size:16.5px;line-height:1.35;text-align:center;box-shadow:0 10px 30px var(--glow);transition:opacity .2s,transform .2s}
 .toast.is-up{opacity:1;transform:translate(-50%,0)}
 .kb .bn{fill:var(--faint);font-weight:600;transition:transform .08s} .kb .bn.is-strong{fill:var(--ink);font-weight:650}
@@ -457,7 +456,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   .res-act > *{flex:0 0 220px}
 }
 @media (min-width:900px){
-  :root{--gut:44px;--bar:calc(var(--top) + 78px);--keys:clamp(136px,27dvh,270px);--head:86px;--th:39px;--ch:26px}
+  :root{--gut:44px;--bar:calc(var(--top) + 78px);--keys:clamp(136px,calc(58px + 14.4vw),27dvh);--head:86px;--th:39px;--ch:26px}
   .keep{left:auto;bottom:auto;right:calc(var(--gut) + 58px);top:calc(var(--top) + 20px);transform:none;height:44px;padding:0 20px 0 15px;gap:9px;font-size:16.5px;z-index:11;box-shadow:none} .keep:active{transform:scale(.98)} .keep svg{width:17px;height:17px} .has-keep .page{padding-bottom:calc(var(--bot) + 40px)}
   .bar{display:grid;grid-template-columns:1fr auto 1fr;padding-top:calc(var(--top) + 20px)}
   .brand{display:block;font-size:24px;font-weight:650;letter-spacing:-.02em} .gear{justify-self:end}
@@ -537,7 +536,9 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
 .is-lesson .panel-say{box-sizing:border-box;height:var(--say);min-height:0;justify-content:flex-start}
 .is-lesson .say,.is-lesson .say.is-quiet{height:33px;line-height:33px;white-space:nowrap}
 /* the three buttons are always there; one with nothing to do yet is faint */
-.is-lesson .panel-tools .btn-tool.hidden{display:inline-flex!important;opacity:.32;pointer-events:none} .is-lesson .panel-tools #pulseBtn,.is-lesson .panel-tools:has(#mainMicCta:not(.hidden)) .btn-tool{display:none!important}
+/* “Show me” and “Show all” take the same room */
+#revealBtn span::after{content:"Show me";display:block;height:0;overflow:hidden;visibility:hidden}
+.is-lesson .panel-tools .btn-tool.hidden{display:inline-flex!important} .is-lesson .panel-tools #pulseBtn,.is-lesson .panel-tools:has(#mainMicCta:not(.hidden)) .btn-tool{display:none!important}
 .is-lesson .panel-tools{box-sizing:border-box;min-height:68px;padding-top:2px;padding-bottom:10px;align-items:center;align-content:center;flex-wrap:nowrap}
-@media (min-width:640px) and (min-height:521px){.is-lesson .panel-in{box-sizing:border-box;height:116px;min-height:0} .is-lesson .panel-say{height:auto;justify-content:center}}
+@media (min-width:640px) and (min-height:521px){.is-lesson .panel-in{box-sizing:border-box;height:116px;min-height:0} .is-lesson .panel-say{height:62px}}
 @media (max-height:520px) and (orientation:landscape) and (max-width:1000px){.is-lesson .st-head{padding-top:0} .is-lesson .panel-say{height:80px} .is-lesson .panel-tools{flex-wrap:wrap;min-height:102px;padding:0}}

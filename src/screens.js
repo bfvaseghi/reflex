@@ -24,6 +24,7 @@
 
   /* ---------- pages ---------- */
   function rxGo(view) {
+    rxRhythmSync();   // the record may have been brought in from another device
     if (view !== "topic" || rxView !== "topic") rxPicked.clear();
     rxView = view;
     document.body.dataset.view = view;
@@ -131,6 +132,7 @@
   let rxParkTimer = null;
   function rxHearing() { return micActive || !!(midiAccess && midiAccess.inputs && midiAccess.inputs.size > 0); }
   function rxTapping() { return !!state.showTestStrip || !rxHearing(); }
+  const rxBigKeys = () => !!state.showTestStrip || (rxMicNo && !rxHearing());   // the keys on the screen are the ones being played
   function rxMicOn() {
     clearTimeout(rxParkTimer);
     ensureAudioContext();
@@ -163,6 +165,11 @@
     rxEl("optSheet").addEventListener("pointerdown", e => { if (e.target === rxEl("optSheet")) rxEl("optSheet").classList.add("hidden"); });
     rxEl("weakBtn").addEventListener("click", () => rxPracticeLearning());
     rxEl("readBtn").addEventListener("click", () => rxOpenRead());
+    // a button that has nothing to do at the moment says why, and does not come and go
+    ["rxMicUndoBtn", "revealBtn", "hearBtn"].forEach(id => rxEl(id).addEventListener("click", (e) => {
+      if (rxPlaying !== "lesson" || !rxEl(id).classList.contains("hidden")) return; e.stopImmediatePropagation(); const c = rxMem.s && rxMem.s.cur, k = c ? c.kind : "";
+      rxToast(k === "warm" ? "Play middle C to begin." : id === "rxMicUndoBtn" ? rxUndoLeft() > 0 ? "There’s no answer to take back." : "That’s as many as one lesson allows." : id === "hearBtn" ? "This one isn’t played for you." : rxMemRhythm ? "Press Listen to hear how it goes." : "The answer is on the page.");
+    }, true));
     rxEl("panelKeys").addEventListener("pointerdown", e => {
       const k = e.target.closest("[data-midi]"); if (!k || !rxTapping()) return;
       e.preventDefault();
@@ -192,8 +199,14 @@
   }
   const RX_WHITE = [0, 2, 4, 5, 7, 9, 11];
   function rxIsWhite(m) { return RX_WHITE.includes(((m % 12) + 12) % 12); }
-  // Whole octaves, from C to C. A phone shows two, moved to where the question is; a wider screen shows up to five, and
-  // those stay put, so a key is always in the same place.
+  /* One keyboard from the first question to the last, so a key is always in the same place, as it is on the piano: the four octaves of the two
+     staves, from the C below the bass to the C above the treble, and a fifth where there is room. A lesson that asks for notes further out has a few
+     keys more, and has them from the start. */
+  function rxKeySpan(midis) {
+    const far = rxPlaying === "lesson" ? rxSteady().slice(3) : [], all = midis.concat(far), wide = (rxEl("panelKeys").clientWidth || 390) >= 1000;
+    const lo = Math.min(36, ...all), hi = Math.max(wide ? 96 : 84, ...all); return [rxIsWhite(lo) ? lo : lo - 1, rxIsWhite(hi) ? hi : hi + 1];
+  }
+  // Where the keys are tapped with a finger they have to be large, so a phone shows two octaves of them, whole ones, moved to where the question is.
   function rxKeyRange(midis) {
     const wide = Math.max(2, Math.min(5, Math.floor((rxEl("panelKeys").clientWidth || 390) / 266)));
     const lo = Math.min(...midis), hi = Math.max(...midis);
@@ -222,20 +235,31 @@
     const size = Math.max(12.5, Math.min(17, ww * 0.5)), fr = Math.max(8.6, Math.min(14, ww * 0.37)), bs = Math.max(11.5, Math.min(14, bw * 0.62)), bfr = Math.max(8, Math.min(11.5, bw * 0.47));
     // when answers are tapped each key is a button with a name, for VoiceOver and anything else that presses by name
     const as = (m) => tap ? ` role="button" aria-label="${m === 60 ? "middle C" : rxNice(formatMidiNoteName(m, false))}"` : "";
-    let x = 0, whites = "", blacks = "";
+    // on narrow keys a letter stands on a round tag of its own, as wide as two of them
+    const thin = ww < 22, tag = (m, at, w, y, s, r, more) => `<g transform="translate(${at.toFixed(2)} 0)"><g class="tag" data-for="${m}" data-x="${(w / 2).toFixed(2)}" data-y="${y.toFixed(1)}" data-s="${s.toFixed(1)}" data-r="${r.toFixed(1)}"${more || ""}></g></g>`;
+    let x = 0, whites = "", blacks = "", tags = "";
     for (let m = lo; m <= hi; m++) {
       if (rxIsWhite(m)) {
         const w = ww - gap;
         whites += `<g class="w" data-midi="${m}"${as(m)} transform="translate(${(x + gap / 2).toFixed(2)} 0)"><path class="edge" d="${rxKeyShape(0, w, H, r)}"/><path class="face" d="${rxKeyShape(0, w, H - lip, r)}" style="--dn:${((H - lip * 0.3) / (H - lip)).toFixed(4)}"/>`
-          + (m === 60 ? `<circle class="mid" cx="${(w / 2).toFixed(1)}" cy="${(H - lip - 13 - foot).toFixed(1)}" r="3"/>` : "")
-          + `<g class="tag" data-x="${(w / 2).toFixed(2)}" data-y="${(H - lip - size * 0.72 - foot).toFixed(1)}" data-s="${size.toFixed(1)}" data-r="${fr.toFixed(1)}"></g></g>`;
+          + (m === 60 ? `<circle class="mid" cx="${(w / 2).toFixed(1)}" cy="${(H - lip - 13 - foot).toFixed(1)}" r="${thin ? 2.6 : 3}"/>` : "") + "</g>";
+        tags += thin ? tag(m, x + gap / 2, w, H - lip - 16 - foot, 15.5, 12, ` data-thin="1"`) : tag(m, x + gap / 2, w, H - lip - size * 0.72 - foot, size, fr);
         x += ww;
       } else {
         blacks += `<g class="b" data-midi="${m}"${as(m)} transform="translate(${(x - bw / 2).toFixed(2)} 0)"><path class="cast" d="${rxKeyShape(-1.4, bw + 2.8, bh + 3.5, br + 1)}"/><path class="edge" d="${rxKeyShape(0, bw, bh, br)}"/><path class="face" d="${rxKeyShape(bw * 0.16, bw * 0.68, bh - Math.max(7, bh * 0.07), br * 0.62)}" style="--dn:1.03"/>`
-          + `<g class="tag" data-x="${(bw / 2).toFixed(2)}" data-y="${(bh - Math.max(7, bh * 0.075) - bs * 0.62).toFixed(1)}" data-s="${bs.toFixed(1)}" data-r="${bfr.toFixed(1)}" data-w="${(bw - 1.5).toFixed(1)}"></g></g>`;
+          + "</g>";
+        tags += thin ? tag(m, x - bw / 2, bw, bh - 14, 13.5, 11.5, ` data-thin="2"`) : tag(m, x - bw / 2, bw, bh - Math.max(7, bh * 0.075) - bs * 0.62, bs, bfr, ` data-w="${(bw - 1.5).toFixed(1)}"`);
       }
     }
-    return `<svg class="kb${tap ? " is-tap" : ""}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="${tap ? "group" : "img"}">${whites}${blacks}</svg>`;
+    return `<svg class="kb${tap ? " is-tap" : ""}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="${tap ? "group" : "img"}">${whites}${blacks}${tags}</svg>`;
+  }
+  // the letter on its tag with the finger over it; set side by side, the letter alone, and on a black key its sharp or flat under it
+  function rxThinTag(mk, x, y, size, r, black, close) {
+    const n = mk.name || "", two = n.length > 1;
+    if (close) return black ? [...n].map((c, i) => `<text class="nm" x="${x}" y="${(y - 1 + i * 9.5).toFixed(1)}" font-size="10.5">${c}</text>`).join("") + (mk.fg ? `<text class="fg" x="${x}" y="${(y - 14).toFixed(1)}" font-size="10.5">${mk.fg}</text>` : "")
+      : `<text class="nm" x="${x}" y="${(y + 9).toFixed(1)}" font-size="12.5">${n}</text>` + (mk.fg ? `<text class="fg" x="${x}" y="${(y - 6).toFixed(1)}" font-size="11">${mk.fg}</text>` : "");
+    return `<circle class="bd" cx="${x}" cy="${y}" r="${r}"/>` + (n ? `<text class="nm" x="${x}" y="${(y + size * 0.355).toFixed(1)}" font-size="${two ? size * 0.92 : size}">${n}</text>` : "")
+      + (mk.fg ? `<text class="fg" x="${x}" y="${(y - r - 3.5).toFixed(1)}" font-size="${black ? 11.5 : 13}">${mk.fg}</text>` : "");
   }
   function rxKeysDraw(box, range, marks, tap) {
     const W = box.clientWidth, H = box.clientHeight; if (!W || !H) return;
@@ -243,13 +267,17 @@
     if (box.dataset.sig !== sig || !box.firstElementChild || !box.firstElementChild.classList.contains("kb")) { box.innerHTML = rxKeysSvg(range, W, H, tap); box.dataset.sig = sig; }
     const svg = box.firstElementChild;
     svg.setAttribute("aria-label", marks.size ? `Keys: ${[...marks].filter(([m]) => m >= range[0] && m <= range[1]).map(([, k]) => k.name).join(", ")}` : "Piano keys");
+    // names side by side, as in a scale, have no room for tags and are set small
+    const ww = W / Math.max(1, svg.querySelectorAll(".w").length), lit = [...marks.keys()].filter(m => m >= range[0] && m <= range[1]).sort((a, b) => a - b), close = lit.some((m, i) => lit.slice(i + 1).some(n => rxIsWhite(n) === rxIsWhite(m) && (n - m) * ww * 7 / 12 < 23));
     svg.querySelectorAll("[data-midi]").forEach(k => {
-      const mk = marks.get(Number(k.dataset.midi)), is = mk ? [mk.tone, mk.name || "", mk.fg || ""].join("|") : "";
+      const mk = marks.get(Number(k.dataset.midi)), is = mk ? [mk.tone, mk.name || "", mk.fg || "", close ? 1 : ""].join("|") : "";
       if ((k.dataset.is || "") === is) return;
       k.dataset.is = is; k.dataset.tone = mk ? mk.tone : "";
       k.classList.toggle("is-down", !!mk && mk.tone !== "pale" && mk.tone !== "soon");
-      const t = k.querySelector(".tag"), d = t.dataset, x = d.x, y = Number(d.y), size = Number(d.s), r = Number(d.r);
+      const t = svg.querySelector(`.tag[data-for="${k.dataset.midi}"]`), d = t.dataset, x = d.x, y = Number(d.y), size = Number(d.s), r = Number(d.r);
+      d.tone = k.dataset.tone; t.classList.toggle("is-down", !!d.w === false && k.classList.contains("is-down") && k.classList.contains("w"));
       if (!mk) { t.innerHTML = ""; return; }
+      if (d.thin) { t.innerHTML = rxThinTag(mk, Number(x), y, size, r, d.thin === "2", close); return; }
       const fit = d.w && mk.name && mk.name.length > 1 ? ` textLength="${Math.min(Number(d.w), size * 1.12).toFixed(1)}" lengthAdjust="spacingAndGlyphs"` : "", cy = y - size * 0.92 - r;
       t.innerHTML = (mk.name ? `<text class="nm" x="${x}" y="${y}" font-size="${size}"${fit}>${mk.name}</text>` : "")
         + (mk.fg ? `<circle class="fd" cx="${x}" cy="${cy.toFixed(1)}" r="${r}"/><text class="fn" x="${x}" y="${(cy + r * 0.5).toFixed(1)}" font-size="${(r * 1.42).toFixed(1)}">${mk.fg}</text>` : "");
@@ -280,7 +308,7 @@
   }
   function rxPanel() {
     const box = rxEl("panelKeys"); if (!box || !rxPlaying) return;
-    rxToolSync();
+    document.body.classList.toggle("is-tapping", rxBigKeys()); rxToolSync();
     if (!currentCols.length) { box.innerHTML = ""; box.dataset.sig = ""; return; }
     if (rxPlaying === "lesson" && rxMemRhythm) {
       box.dataset.sig = "";
@@ -295,9 +323,10 @@
     }
     box.dataset.kind = ""; box.classList.remove("is-rhythm");
     let midis = currentCols.flatMap(c => c.isLookaheadCol ? [] : c.notes.map(n => n.midi));
+    if (!rxBigKeys()) { rxKeysDraw(box, rxKeySpan(midis), rxKeyMarks(), rxTapping()); return; }
     midis.push(...rxHeardKeys().filter(m => Math.abs(m - midis[0]) <= 24));
     if (Math.max(...midis) - Math.min(...midis) > 43) midis = (currentCols[activeColIdx] || currentCols[0]).notes.map(n => n.midi);
-    rxKeysDraw(box, rxKeyRange(midis), rxKeyMarks(), rxTapping());
+    rxKeysDraw(box, rxKeyRange(midis), rxKeyMarks(), true);
   }
   function rxToolSync() {
     const s = rxMem.s, c = rxPlaying === "lesson" && s && s.cur, k = c ? c.kind : "";
@@ -603,7 +632,7 @@
     const rows = back.length + fresh.length || !plan ? [] : Object.keys(m.items).filter(id => RX_GROUP_OF[id] && /^(chy|chs|note):/.test(id)).sort((x, y) => (m.items[x].lastSeen || 0) - (m.items[y].lastSeen || 0)).slice(0, 24);
     rxTodayLine(check ? rxTodayList(RX_QUIZ.flatMap(l => rxQuizIds(l).slice(0, 2)), []) : done || rows.length ? rxTodayList(done ? seen : rows, []).map(x => ({ id: x.id, c: MU_K[rxShown(x.id)] })) : rxTodayList(back, fresh));
     // the plan, part by part, with the parts that are over ticked off; or, once it is over, what tomorrow brings
-    rxEl("tdPlan").innerHTML = check ? `<div class="plan"><ol><li><b>First, the check</b><p>Notes, chords, rhythm and keys, quickly. What you know isn’t taught.</p></li><li><b>Then your lesson</b><p>A few new chords and notes that go together, rows of chords from songs, and music to read.</p></li></ol></div>`
+    rxEl("tdPlan").innerHTML = check ? `<div class="plan"><ol><li><b>First, the check</b><p>Notes, chords, scales and keys, quickly. What you know isn’t taught.</p></li><li><b>Then your lesson</b><p>A few new chords and notes that go together, rows of chords from songs, and music to read.</p></li></ol></div>`
       : done ? (rxTomorrowSay() ? `<p class="td-next">${rxEsc(rxTomorrowSay())}</p>` : "") : rxPlanHtml(plan);
     if (going && plan) { const f = rxDayDone(rxMem.s); rxEl("tdPlan").querySelectorAll("li").forEach(li => { const k = li.dataset.part; li.classList.toggle("is-over", f[k] >= 1); }); }
     const ios = /iPhone|iPad/.test(navigator.userAgent), alone = !!navigator.standalone || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);

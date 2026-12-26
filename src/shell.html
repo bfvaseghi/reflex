@@ -8,7 +8,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Reflex">
-  <meta name="description" content="Memorize the notes, chords, scales and rhythms, at your own piano.">
+  <meta name="description" content="Memorize the notes, chords and scales, at your own piano.">
   <title>Reflex</title>
   <link id="staticTouchIcon" rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
@@ -144,6 +144,8 @@
         <button type="button" class="row row-btn" id="howBtn"><span><b>How a lesson works</b><small>What it does, and the studies behind it</small></span><svg class="chev"><use href="#i-next"/></svg></button>
         <div class="row"><span><b>What you know already</b><small id="quizHelp"></small></span>
           <button id="quizBtn" type="button" class="btn-soft">Check</button></div>
+        <div class="row"><span><b>Rhythm</b><small>A step of its own in the lesson, and a topic in Memorize</small></span>
+          <button id="optRhythmBtn" type="button" class="switch" role="switch">Off</button></div>
         <div class="row"><span><b>Answer on the screen</b><small>Tap the keys here instead of playing your piano</small></span>
           <button id="optTestStripBtn" type="button" class="switch" role="switch">Off</button></div>
         <div class="row"><span><b>Daily reminder</b><small id="remHelp">Repeats in your calendar</small></span>
@@ -259,7 +261,7 @@
         <button id="pulseBtn" type="button" class="btn-tool hidden" title="A steady beat with a count-in"><svg><use href="#i-beat"/></svg><span id="pulseBeatDot" class="beat-dot"></span><span id="pulseBtnLabel">Beat</span></button>
       </div>
     </div>
-    <div class="felt" aria-hidden="true"><i id="felt"></i></div>
+    <div class="felt" id="felt" aria-hidden="true"></div>
     <div class="panel-keys" id="panelKeys"></div>
   </div>
 

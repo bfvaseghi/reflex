@@ -94,7 +94,7 @@
     return rxPlanHas.plan;
   }
   // changes whenever anything on the record does
-  function rxPlanMark(m) { let h = 0, n = 0; Object.keys(m.items).forEach(id => { const st = m.items[id]; n++; h = (h * 31 + (st.stage || 1) * 7 + Math.round((st.due || 0) / 60000) + (st.fails || 0)) % 2147483647; }); const d = rxM().daily; return `${n}|${h}|${d.date}${d.newCount}|${Object.keys(m.surely || {}).length}|${m.check ? 1 : 0}|${new Date().getHours()}`; }
+  function rxPlanMark(m) { let h = state.rhythmOn ? 5 : 0, n = 0; Object.keys(m.items).forEach(id => { const st = m.items[id]; n++; h = (h * 31 + (st.stage || 1) * 7 + Math.round((st.due || 0) / 60000) + (st.fails || 0)) % 2147483647; }); const d = rxM().daily; return `${n}|${h}|${d.date}${d.newCount}|${Object.keys(m.surely || {}).length}|${m.check ? 1 : 0}|${new Date().getHours()}`; }
   function rxWorkOut(more) {
     const now = Date.now(), T = (more ? Math.min(8, rxLessonMins()) : rxLessonMins()) * 60, pace = rxPace(), ex = more ? null : rxExamToday(), inExam = new Set(ex && ex !== "final" ? rxTrackItems(ex) : []);
     const cost = (ids, k) => ids.reduce((a, id) => a + pace[rxBlockOf(id)], 0) * (k || 1), due = rxDueIds(now).filter(id => RX_GROUP_OF[id] && !inExam.has(id));
@@ -211,6 +211,11 @@
   }
   // after time away from a lesson: whatever has been asked or taught since then isn't waiting in it any longer
   function rxDayTidy(s) {
+    // a lesson begun while there was still a rhythm step in it goes on without one
+    if (!rxHasRhythm() && s.plan) {
+      const p = s.plan; s.rhythm = []; s.freshRh = []; p.rh = []; p.freshRh = []; if (p.sec) p.sec.rhythm = 0; if (p.steps) p.steps = p.steps.filter(k => k !== "rhythm");
+      s.steps = (s.steps || []).filter(x => !rxIsRh(x.id)); if (s.cur && !s.cur.done && rxIsRh(s.cur.id)) s.cur = null;
+    }
     const items = rxM().items, due = new Set(rxDueIds(Date.now()));
     s.tests = (s.tests || []).filter(id => items[id] && due.has(id)); s.rhythm = (s.rhythm || []).filter(id => items[id] ? due.has(id) : rxSure(id));
     s.offs = (s.offs || []).filter(rxSure); ["fresh", "freshRh"].forEach(l => { s[l] = (s[l] || []).filter(id => !items[id]); });

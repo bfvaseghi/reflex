@@ -4256,7 +4256,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
 
   /* ---------- stay current: a restored window can hold an old copy of the page, so ask the site which build is live ---------- */
   (function rxWatchBuild() {
-    const mine = "20261225-224917";
+    const mine = "20261225-230125";
     const check = () => {
       try {
         fetch("sw.js", { cache: "no-store" }).then(r => (r.ok ? r.text() : "")).then(txt => {
@@ -8114,7 +8114,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
         }
       }
       if (runs) container.querySelectorAll(".vf-stave path").forEach(q => q.setAttribute("d", q.getAttribute("d").replace(/^M[-\d.]+ /, "M-900 ")));
-      const rxAsk = (rxAns && rxAns.kind === "study") || rxTrying() ? RX_NEW : RX_BLUE;
+      const rxAsk = (rxAns && rxAns.kind === "study") || rxTrying() || (rxPlaying === "lesson" && rxMem.s && rxMem.s.cur && rxMem.s.cur.kind === "study") ? RX_NEW : RX_BLUE;
       ctx.setFillStyle(RX_LINE); ctx.setStrokeStyle(RX_LINE);
       if (closed && !oneStaff) new VF.StaveConnector(trebleStave, bassStave).setType(rxStaffMode && currentCols[currentCols.length - 1].rxLast ? VF.StaveConnector.type.BOLD_DOUBLE_RIGHT : VF.StaveConnector.type.SINGLE_RIGHT).setContext(ctx).draw();
 

@@ -7117,7 +7117,7 @@
         }
       }
       if (runs) container.querySelectorAll(".vf-stave path").forEach(q => q.setAttribute("d", q.getAttribute("d").replace(/^M[-\d.]+ /, "M-900 ")));
-      const rxAsk = (rxAns && rxAns.kind === "study") || rxTrying() ? RX_NEW : RX_BLUE;
+      const rxAsk = (rxAns && rxAns.kind === "study") || rxTrying() || (rxPlaying === "lesson" && rxMem.s && rxMem.s.cur && rxMem.s.cur.kind === "study") ? RX_NEW : RX_BLUE;
       ctx.setFillStyle(RX_LINE); ctx.setStrokeStyle(RX_LINE);
       if (closed && !oneStaff) new VF.StaveConnector(trebleStave, bassStave).setType(rxStaffMode && currentCols[currentCols.length - 1].rxLast ? VF.StaveConnector.type.BOLD_DOUBLE_RIGHT : VF.StaveConnector.type.SINGLE_RIGHT).setContext(ctx).draw();
 

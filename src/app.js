@@ -1500,7 +1500,7 @@
      ===================================================================== */
   // build.py --trial makes a copy to try beside the live page. It keeps its own record, begins it from whatever progress
   // this browser already has, and never writes to the live one.
-  const RX_TRIAL = false, RX_LIVE_KEY = "reflex_vexflow_urtext_v1", RX_TRIAL_KEY = "reflex_trial_v10";
+  const RX_TRIAL = false, RX_LIVE_KEY = "reflex_vexflow_urtext_v1", RX_TRIAL_KEY = "reflex_trial_v11";
   const STORAGE_KEY = RX_TRIAL ? RX_TRIAL_KEY : RX_LIVE_KEY;
 
   // Published 19-parameter FSRS-5 default weights (open-spaced-repetition/ts-fsrs, MIT License)
@@ -1780,7 +1780,7 @@
   loadState();
   // once this version is the live one, whatever was practised in the trial copy joins it, and the copy's record goes
   if (!RX_TRIAL) try {
-    ["reflex_trial_v1", "reflex_trial_v9", RX_TRIAL_KEY].forEach(key => {
+    ["reflex_trial_v1", "reflex_trial_v9", "reflex_trial_v10", RX_TRIAL_KEY].forEach(key => {
       const t = JSON.parse(localStorage.getItem(key) || "null"); localStorage.removeItem(key + "_open");
       // a check that was skipped there, or that found nothing, may only have been looked at, so this page offers its own
       const mem = ((t || {}).teacher || {}).mem2 || {}, c = mem.check; if (c && !((c.got != null ? c.got : (c.n || 0) - Object.keys(c.no || {}).length) > 0)) delete mem.check;

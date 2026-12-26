@@ -8,7 +8,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Reflex">
-  <meta name="description" content="Memorize the notes, chords, scales and rhythms, at your own piano.">
+  <meta name="description" content="Memorize the notes, chords and scales, at your own piano.">
   <title>Reflex</title>
   <link id="staticTouchIcon" rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <link rel="manifest" href="manifest.webmanifest">
@@ -57,7 +57,7 @@
   --font:Jost,"Reflex Marks","Avenir Next",system-ui,sans-serif;
   --score:"Reflex Score",Georgia,serif;
   --top:env(safe-area-inset-top,0px); --bot:env(safe-area-inset-bottom,0px);
-  --gut:20px; --bar:calc(var(--top) + 68px); --keys:clamp(112px,24dvh,206px); --head:70px; --th:33px; --ch:24px; --say:90px;
+  --gut:20px; --bar:calc(var(--top) + 68px); --keys:clamp(104px,calc(58px + 14.4vw),24dvh); --head:70px; --th:33px; --ch:24px; --say:90px;
   color-scheme:light;
 }
 :root[data-look=night]{
@@ -212,7 +212,7 @@ kbd{font:600 14px var(--font);background:var(--seg);border-radius:7px;padding:2p
 .st-time{font-weight:500;color:var(--mute);font-size:16px;font-variant-numeric:tabular-nums;white-space:nowrap}
 .st-time small{display:none}
 .mic-btn{background:var(--seg);color:var(--faint);width:42px;height:42px}
-.mic-btn i{position:absolute;left:50%;top:50%;width:0;max-width:100%;aspect-ratio:1;border-radius:50%;background:var(--blue-s);transform:translate(-50%,-50%);transition:width .06s linear}
+.mic-btn i{position:absolute;inset:0;border-radius:50%;background:var(--blue-s);opacity:0;transition:opacity .16s linear}
 .mic-btn.is-on{color:var(--blue)}
 .st-head{padding:14px var(--gut) 0;text-align:center;min-height:48px}
 .st-title{font-size:27px;text-wrap:balance}
@@ -227,8 +227,6 @@ kbd{font:600 14px var(--font);background:var(--seg);border-radius:7px;padding:2p
 #vexStage{width:100%;height:100%}
 #vexStage svg,.page-line svg{fill:initial}
 /* the lines stay where they are, and the notes appear where they belong */
-.st-score.is-new .vf-stavenote,.st-score.is-new .vf-beam,.st-score.is-new .askable,.st-score.is-new .ask{animation:next .16s ease-out}
-@keyframes next{from{opacity:0}}
 .vf-clef path{fill:var(--clef)} #vexStage .vf-stavebarline rect{fill:var(--staff2)} .vf-keysignature path,.vf-timesignature path{fill:var(--ink)}
 .ask{text-align:center}
 .ask b{display:block;font-weight:600;font-size:clamp(124px,43vw,178px);line-height:.95;letter-spacing:-.04em;white-space:nowrap}
@@ -251,25 +249,26 @@ kbd{font:600 14px var(--font);background:var(--seg);border-radius:7px;padding:2p
 .state-hit .say{color:var(--ok)} .state-miss .say{color:var(--no)} .state-octave .say{color:var(--hm)}
 .panel-tools{display:flex;flex-wrap:wrap;justify-content:center;gap:9px;padding:4px 12px 14px;max-width:600px;margin:0 auto}
 .btn-mic{flex:0 1 auto;min-height:56px;border-radius:28px;font-size:19px;padding:0 28px 0 24px}
-/* the line over the keys fills with sound as Reflex hears it */
-.felt{height:4px;background:var(--edge);overflow:hidden}
-.felt i{display:block;height:100%;background:var(--blue-b);transform:scaleX(0);transition:transform .07s linear}
+.felt{height:4px;background:var(--edge)}
+/* keys that are played with a finger are larger */
+.is-tapping{--keys:clamp(112px,24dvh,206px)}
 .panel-keys{height:calc(var(--keys) + var(--bot));background:var(--wedge)}
 .kb{touch-action:none}
 .kb .edge{fill:var(--wedge)} .kb .face{fill:var(--wkey);transform-origin:0 0;transition:transform .08s ease-out,fill .1s}
 .kb .is-down .face{transform:scaleY(var(--dn))}
 .kb .mid{fill:var(--blue-s)} .kb .w[data-tone]:not([data-tone=""]) .mid{display:none}
 .kb .b .edge{fill:var(--bkey)} .kb .b .face{fill:var(--bkey2)} .kb .cast{fill:var(--bkey);opacity:.14}
-.kb .tag{pointer-events:none;fill:var(--on);transition:transform .08s} .kb .w.is-down .tag{transform:translateY(3px)}
+.kb .tag{pointer-events:none;fill:var(--on);transition:transform .08s} .kb .tag.is-down{transform:translateY(3px)}
+.kb .bd{fill:var(--blue-b)} .kb [data-tone=new] .bd{fill:var(--new-b)} .kb [data-tone=ok] .bd{fill:var(--ok-b)} .kb [data-tone=no] .bd{fill:var(--no-b)} .kb [data-tone=pale] .bd{fill:var(--blue-s)} .kb [data-tone=soon] .bd{fill:var(--new-s)} .kb [data-tone=done] .bd{fill:var(--ok-s)} .kb .fg{font-weight:700}
 .kb text{text-anchor:middle} .kb .nm{font-weight:650} .kb .fn{font-weight:700}
 .kb .fd{fill:#fff}
 .kb [data-tone=blue] .edge,.kb [data-tone=blue] .face{fill:var(--blue-b)}
 .kb [data-tone=new] .edge,.kb [data-tone=new] .face{fill:var(--new-b)}
 .kb [data-tone=ok] .edge,.kb [data-tone=ok] .face{fill:var(--ok-b)}
 .kb [data-tone=no] .edge,.kb [data-tone=no] .face{fill:var(--no-b)}
-.kb [data-tone=pale] .edge{fill:var(--blue-s)} .kb [data-tone=pale] .face{fill:var(--blue-p)} .kb .b[data-tone=pale] .face{fill:var(--blue-s)} .kb [data-tone=pale] .tag{fill:var(--ink)}
-.kb [data-tone=soon] .edge{fill:var(--new-s)} .kb [data-tone=soon] .face{fill:var(--new-p)} .kb .b[data-tone=soon] .face{fill:var(--new-s)} .kb [data-tone=soon] .tag{fill:var(--ink)}
-.kb [data-tone=done] .edge{fill:var(--ok-s)} .kb [data-tone=done] .face{fill:var(--ok-s)} .kb [data-tone=done] .tag{fill:var(--ink)}
+.kb [data-tone=pale] .edge{fill:var(--blue-s)} .kb [data-tone=pale] .face{fill:var(--blue-p)} .kb .b[data-tone=pale] .face{fill:var(--blue-s)} .kb .tag[data-tone=pale]{fill:var(--ink)}
+.kb [data-tone=soon] .edge{fill:var(--new-s)} .kb [data-tone=soon] .face{fill:var(--new-p)} .kb .b[data-tone=soon] .face{fill:var(--new-s)} .kb .tag[data-tone=soon]{fill:var(--ink)}
+.kb [data-tone=done] .edge{fill:var(--ok-s)} .kb [data-tone=done] .face{fill:var(--ok-s)} .kb .tag[data-tone=done]{fill:var(--ink)}
 .kb .fn{fill:#2A50DD} .kb [data-tone=ok] .fn,.kb [data-tone=done] .fn{fill:#0B6540} .kb [data-tone=no] .fn{fill:#A93412} .kb [data-tone=new] .fn,.kb [data-tone=soon] .fn{fill:#A3248B}
 .is-tap [data-midi]{cursor:pointer}
 .panel-keys.is-rhythm{display:grid;place-items:center} .panel-keys.is-rhythm:has(.r-strip){background:none;padding:0 16px var(--bot)}
@@ -458,7 +457,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
 /* ---- small parts the script draws ---- */
 .is-lesson #sprintBarWrap,.is-lesson #hudTimer,.is-lesson .stats,.is-lesson #pulseBtn,.is-lesson #pieceTools{display:none!important}
 .is-drill .st-prog{display:none}
-.is-playing{overflow:hidden}
+.is-playing{overflow:hidden} .is-playing .page,.is-playing .bar{display:none}   /* nothing behind a lesson to scroll, so the screen can't bounce under it */
 .toast{position:fixed;z-index:60;left:50%;bottom:calc(var(--bot) + 24px);transform:translate(-50%,24px);opacity:0;pointer-events:none;width:max-content;max-width:min(440px,calc(100vw - 32px));background:var(--blue-b);color:var(--on);border-radius:24px;padding:13px 21px;font-weight:550;font-size:16.5px;line-height:1.35;text-align:center;box-shadow:0 10px 30px var(--glow);transition:opacity .2s,transform .2s}
 .toast.is-up{opacity:1;transform:translate(-50%,0)}
 .kb .bn{fill:var(--faint);font-weight:600;transition:transform .08s} .kb .bn.is-strong{fill:var(--ink);font-weight:650}
@@ -496,7 +495,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   .res-act > *{flex:0 0 220px}
 }
 @media (min-width:900px){
-  :root{--gut:44px;--bar:calc(var(--top) + 78px);--keys:clamp(136px,27dvh,270px);--head:86px;--th:39px;--ch:26px}
+  :root{--gut:44px;--bar:calc(var(--top) + 78px);--keys:clamp(136px,calc(58px + 14.4vw),27dvh);--head:86px;--th:39px;--ch:26px}
   .keep{left:auto;bottom:auto;right:calc(var(--gut) + 58px);top:calc(var(--top) + 20px);transform:none;height:44px;padding:0 20px 0 15px;gap:9px;font-size:16.5px;z-index:11;box-shadow:none} .keep:active{transform:scale(.98)} .keep svg{width:17px;height:17px} .has-keep .page{padding-bottom:calc(var(--bot) + 40px)}
   .bar{display:grid;grid-template-columns:1fr auto 1fr;padding-top:calc(var(--top) + 20px)}
   .brand{display:block;font-size:24px;font-weight:650;letter-spacing:-.02em} .gear{justify-self:end}
@@ -576,9 +575,11 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
 .is-lesson .panel-say{box-sizing:border-box;height:var(--say);min-height:0;justify-content:flex-start}
 .is-lesson .say,.is-lesson .say.is-quiet{height:33px;line-height:33px;white-space:nowrap}
 /* the three buttons are always there; one with nothing to do yet is faint */
-.is-lesson .panel-tools .btn-tool.hidden{display:inline-flex!important;opacity:.32;pointer-events:none} .is-lesson .panel-tools #pulseBtn,.is-lesson .panel-tools:has(#mainMicCta:not(.hidden)) .btn-tool{display:none!important}
+/* “Show me” and “Show all” take the same room */
+#revealBtn span::after{content:"Show me";display:block;height:0;overflow:hidden;visibility:hidden}
+.is-lesson .panel-tools .btn-tool.hidden{display:inline-flex!important} .is-lesson .panel-tools #pulseBtn,.is-lesson .panel-tools:has(#mainMicCta:not(.hidden)) .btn-tool{display:none!important}
 .is-lesson .panel-tools{box-sizing:border-box;min-height:68px;padding-top:2px;padding-bottom:10px;align-items:center;align-content:center;flex-wrap:nowrap}
-@media (min-width:640px) and (min-height:521px){.is-lesson .panel-in{box-sizing:border-box;height:116px;min-height:0} .is-lesson .panel-say{height:auto;justify-content:center}}
+@media (min-width:640px) and (min-height:521px){.is-lesson .panel-in{box-sizing:border-box;height:116px;min-height:0} .is-lesson .panel-say{height:62px}}
 @media (max-height:520px) and (orientation:landscape) and (max-width:1000px){.is-lesson .st-head{padding-top:0} .is-lesson .panel-say{height:80px} .is-lesson .panel-tools{flex-wrap:wrap;min-height:102px;padding:0}}
   </style>
 </head>
@@ -686,6 +687,8 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
         <button type="button" class="row row-btn" id="howBtn"><span><b>How a lesson works</b><small>What it does, and the studies behind it</small></span><svg class="chev"><use href="#i-next"/></svg></button>
         <div class="row"><span><b>What you know already</b><small id="quizHelp"></small></span>
           <button id="quizBtn" type="button" class="btn-soft">Check</button></div>
+        <div class="row"><span><b>Rhythm</b><small>A step of its own in the lesson, and a topic in Memorize</small></span>
+          <button id="optRhythmBtn" type="button" class="switch" role="switch">Off</button></div>
         <div class="row"><span><b>Answer on the screen</b><small>Tap the keys here instead of playing your piano</small></span>
           <button id="optTestStripBtn" type="button" class="switch" role="switch">Off</button></div>
         <div class="row"><span><b>Daily reminder</b><small id="remHelp">Repeats in your calendar</small></span>
@@ -801,7 +804,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
         <button id="pulseBtn" type="button" class="btn-tool hidden" title="A steady beat with a count-in"><svg><use href="#i-beat"/></svg><span id="pulseBeatDot" class="beat-dot"></span><span id="pulseBtnLabel">Beat</span></button>
       </div>
     </div>
-    <div class="felt" aria-hidden="true"><i id="felt"></i></div>
+    <div class="felt" id="felt" aria-hidden="true"></div>
     <div class="panel-keys" id="panelKeys"></div>
   </div>
 
@@ -2584,6 +2587,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     accidentals: false,
     showChordFirstCue: true,
     showTestStrip: false,
+    rhythmOn: false,
     micProfile: "room",
     tuningA4: 440,
     scaleKey: "C",
@@ -2635,6 +2639,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
       state.accidentals = !!p.accidentals;
       if (typeof p.showChordFirstCue === "boolean") state.showChordFirstCue = p.showChordFirstCue;
       state.showTestStrip = !!p.showTestStrip;
+      state.rhythmOn = !!p.rhythmOn;
       if (["room", "digital", "quiet", "noisy"].includes(p.micProfile)) state.micProfile = p.micProfile;
       if ([438, 440, 442].includes(Number(p.tuningA4))) {
         state.tuningA4 = Number(p.tuningA4);
@@ -4174,7 +4179,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
 
   /* ---------- stay current: a restored window can hold an old copy of the page, so ask the site which build is live ---------- */
   (function rxWatchBuild() {
-    const mine = "20261225-162856";
+    const mine = "20261225-213108";
     const check = () => {
       try {
         fetch("sw.js", { cache: "no-store" }).then(r => (r.ok ? r.text() : "")).then(txt => {
@@ -5478,6 +5483,16 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   // a track opens once the notes it reads have held a week
   const RX_TRACK_OPENS = { notes: [], rhythm: [], chords: [], scales: [], accidentals: ["N1", "N2", "N3", "N4"], intervals: ["N1", "N2", "N3"], keys: ["N1", "N2", "N3", "N4", "A1", "A2"] };
   const RX_BLOCKS = ["read", "play", "rhythm"];
+  /* Rhythm is a subject of its own that a teacher does better, so it is off until it is switched on in Settings. Off, it is nowhere: not in the
+     lesson or the check, not under Memorize, and not counted in Stats. What was learned of it is kept for the day it comes back. */
+  const RX_BEAT_GROUPS = RX_GROUPS.filter(g => g.track === "rhythm"), RX_BEAT_AT = RX_GROUPS.indexOf(RX_BEAT_GROUPS[0]);
+  const rxHasRhythm = () => RX_GROUPS.includes(RX_BEAT_GROUPS[0]);
+  function rxRhythmSync() {
+    const on = !!state.rhythmOn; if (on === rxHasRhythm()) return;
+    if (on) RX_GROUPS.splice(RX_BEAT_AT, 0, ...RX_BEAT_GROUPS); else RX_GROUPS.splice(RX_BEAT_AT, RX_BEAT_GROUPS.length);
+    RX_BEAT_GROUPS.forEach(g => g.items.forEach(id => { if (on) RX_GROUP_OF[id] = g; else delete RX_GROUP_OF[id]; }));
+    [RX_TRACKS, RX_TOPICS].forEach(l => { const i = l.indexOf("rhythm"); if (on && i < 0) l.splice(1, 0, "rhythm"); else if (!on && i >= 0) l.splice(i, 1); });
+  }
 
   function rxM() {
     const t = rxTeacher();
@@ -5621,7 +5636,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     if (tr === "final" ? m.grad : m.cert[tr]) return false;
     const e = rxExam(tr), today = rxMemToday();
     if (e.passes.length >= 2 || e.attempts.some(a => a.d === today) || rxExamWaitDays(tr) > 0) return false;
-    if (tr === "final") return RX_TRACKS.every(t => m.cert[t]) && Object.keys(m.items).every(id => (m.items[id].stage || 1) >= 2);
+    if (tr === "final") return RX_TRACKS.every(t => m.cert[t]) && Object.keys(m.items).every(id => !RX_GROUP_OF[id] || (m.items[id].stage || 1) >= 2);
     return rxTrackReady(tr);
   }
   // one that has slipped since it was memorized only has to have held a week again
@@ -5648,14 +5663,14 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   // ahead: before the lesson, taking it that yesterday's new things will pass their check today
   function rxLoad(ahead) {
     const m = rxM(), today = rxMemToday(), now = Date.now();
-    const ids = Object.keys(m.items);
+    const ids = Object.keys(m.items).filter(id => RX_GROUP_OF[id]);
     const learning = ids.filter(id => (m.items[id].stage || 1) === 1 && m.items[id].introDay !== today && !(ahead && !m.items[id].fails && rxIsDue(m.items[id], now))).length;
     const struggling = ids.filter(id => (m.items[id].fails || 0) >= 2 && (m.items[id].stage || 1) === 1).length;
     return { learning, struggling, ok: learning <= 12 && struggling <= 4 };
   }
   function rxDueIds(now) {
     const m = rxM();
-    return Object.keys(m.items).filter(id => rxIsDue(m.items[id], now));
+    return Object.keys(m.items).filter(id => RX_GROUP_OF[id] && rxIsDue(m.items[id], now));
   }
   /* A review belongs to its day, so a lesson in the morning asks for the same things as one in the evening. What it does need is
      the gap itself: a night since it was last asked, and the whole wait of the stage it is at. */
@@ -6209,7 +6224,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     s.n += c.kind === "row" ? 2 : 1; guidedStageStep++;
     s.log.push({ id: c.id, kind: c.kind, phase: c.phase, ok, fast, rt: Math.round(rt), fill: !!(c.pick.drill && c.pick.drill.spacer), sec: Math.min(90, (now - (s.askedAt || c.dealt || now)) / 1000) });
     s.askedAt = now;
-    let st = m.items[c.id];
+    let st = m.items[c.id]; const was = st ? st.stage || 1 : 0;
     const tenth = (ms, up) => ((up ? Math.ceil : Math.floor)(Math.max(100, ms) / 100) / 10).toFixed(1) + " s";
     const sec = tenth(rt - RX_RT_PAD, !fast), aim = isFinite(limit) ? tenth(limit - RX_RT_PAD) : "";
     let more = f === "rh" ? gradeMsg : fast ? sec : ok ? `${sec}. Aim for ${aim}.` : "It comes back in a moment.";
@@ -6338,14 +6353,16 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     const tone = c.kind === "warm" ? "hit" : (ok && !fast && c.kind !== "study") || ((inRow || f === "sc") && !ok) ? "slow" :   // right, so not in a warning’s colour; the line under it says what to aim for
        ok || f !== "rh" ? "hit" : "miss";
     rxAns = { kind: c.kind === "warm" ? "warm" : fast ? "right" : ok ? "slow" : "missed", all: true, rhythm: f === "rh" ? rxRhythmStrip(rxCurRhythm.pattern, measureStepTimes.slice(), ok) : "" };
-    setVerdict(tone, say, null, more);
+    const held = c.kind === "test" && ok && st && (st.stage || 1) === 4 && was !== 4, told = c.kind === "try" && s.teach === c.id;
+    if (held) more = "Memorized"; else if (f !== "rh" && !told && (ok || c.kind === "study" || !(inRow || f === "sc"))) more = "";
+    setVerdict(tone === "slow" && ok ? "hit" : tone, ok && inRow && rxKey(c.id)[0] !== "n" ? "Right" : say, null, more);
     rxUndoSync();
     if (c.kind === "warm") return 380;
     if (c.kind === "quiz") return ok ? 420 : 1000;
-    if (inRow) return ok ? 1000 : 2100;
     if (f === "rh") return 1900;
-    if (c.kind === "study") return 900;
-    return fast ? (more === sec ? 640 : more.length > 40 ? 2600 : 1150) : ok ? 1250 : 1050;
+    if (held) return 1100;
+    if (ok || c.kind === "study") return inRow ? 700 : 520;
+    return inRow || told || (f === "sc" && more) ? 2000 : 700;
   }
   function rxMemNext() {
     if (!rxMem.s || rxMem.s.ending) return;
@@ -6361,7 +6378,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
      delayed test stays due and comes back cold next lesson; a drill or learning step simply repeats. It works on the
      answer just given for ten seconds, or straight away on a wrong note you didn't play. Eight a lesson, three on
      the day of an exam, so the exams stay honest. */
-  const RX_UNDO_MS = 10000;
+  const RX_UNDO_MS = 900000;   // the last answer can be taken back until the next one is given
   function rxUndoLeft() { const s = rxMem.s; return s ? (s.exam ? 3 : 8) - (s.undos || 0) : 0; }
   function rxUndoSync() {
     const s = rxMem.s, c = s && s.cur, b = document.getElementById("rxMicUndoBtn"); if (!b) return;
@@ -7718,39 +7735,47 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   // Heights in the drawing: the treble staff's lines run from 68 to 108 and the bass staff's from 192 to 232.
   const RX_VIEW = [47, 253];   // always in view: from the top of the treble clef to a little below the bass staff
   function rxNoteY(p) { return p.clef === "treble" ? 108 - (p.d - 2) * 5 : 232 - (p.d + 10) * 5; }
-  /* In a lesson the staff keeps one size and one place from the first question to the last: there is room from the start for the highest and the
-     lowest note it may ask for, as far as two ledger lines out. Worked out once, and kept for the lesson. */
-  function rxSteadySpan() {
-    const s = rxMem.s; if (rxPlaying !== "lesson" || !s) return RX_VIEW.slice();
+  /* In a lesson the staff keeps one size and one place from the first question to the last. There is always room for the highest and the lowest note
+     on two ledger lines, for a name over it, and for the fingering of a scale over the right hand and under the left. Only a lesson that asks for notes
+     further out, or for a scale with a sharp or flat on nearly every note, is drawn smaller, and then all of it is. */
+  const RX_LESSON_VIEW = [26, 271];
+  function rxSteady() {
+    const s = rxMem.s; if (rxPlaying !== "lesson" || !s) return [...RX_VIEW, 0];
     if (!s.view) {
-      let [top, bottom] = RX_VIEW; const p = s.plan || {}, o = s.only || {};
-      Object.keys(rxM().items).concat(p.fresh || [], p.back || [], p.off || [], o.learn || [], o.queue || []).forEach(id => {
-        if (!/^(note|acc):/.test(id)) return; const q = POS_BY_ID[rxKey(id).split(":")[0]]; if (!q || q.d > 14 || q.d < -14) return;
-        const y = rxNoteY(q); top = Math.min(top, y - 19); bottom = Math.max(bottom, y + 19);
+      let [top, bottom] = RX_LESSON_VIEW, room = 0; const p = s.plan || {}, o = s.only || {}, ks = rxMemKs, rh = rxMemRhythm;
+      const take = (at) => { const q = POS_BY_ID[at], y = q && rxNoteY(q); if (q) { top = Math.min(top, y - 19); bottom = Math.max(bottom, y + 19); } };
+      new Set([].concat(p.fresh || [], p.back || [], p.off || [], o.learn || [], o.queue || [], ...["learn", "spot"].map(k => Array.isArray(s[k]) ? s[k].map(x => (x && x.id) || "") : []))).forEach(id => {
+        if (/^(note|acc):/.test(id)) take(rxKey(id).split(":")[0]);
+        else if (/^row:n/.test(id)) rxKey(id).split("|")[2].split(",").forEach(x => take(x.split(":")[0]));
+        else if (/^sc:/.test(id)) room = Math.max(room, 48 + rxRowRoomNeeded(rxBuild(id, true, {})));
       });
-      s.view = [top, bottom];
+      rxMemKs = ks; rxMemRhythm = rh; s.view = [top, bottom, room];
     }
     return s.view.slice();
   }
   function rxSpan(cols) {
-    let [top, bottom] = rxSteadySpan();
+    let [top, bottom] = rxSteady();
     cols.forEach(c => c.notes.forEach(n => { if (!n.pos || n.pos.id === "rx_rest") return; const y = rxNoteY(n.pos); top = Math.min(top, y - 13); bottom = Math.max(bottom, y + 13); }));
     return [top, bottom];
   }
   // the room a row takes: every head, the sharps and flats in front of it in as many columns as keep them apart, and air between
+  const RX_ROW_ENDS = 30;   // the air after the clefs and after the last of them
+  function rxAccRoom(ds) { const at = []; ds.sort((p, q) => q - p).forEach(d => { let k = 0; while (at[k] != null && at[k] - d < 6) k++; at[k] = d; }); return at.length ? 3 + 13.1 * at.length : 0; }
   function rxRowRoomNeeded(cols) {
-    return 36 + (cols.length - 1) * (cols.some(c => c.notes.length > 1) ? 11 : 15) + cols.reduce((sum, c) => {
-      const at = []; c.notes.slice().sort((p, q) => q.pos.d - p.pos.d).forEach(n => { if (!n.explicitAcc) return; let k = 0; while (at[k] != null && at[k] - n.pos.d < 6) k++; at[k] = n.pos.d; });
-      return sum + (c.duration === "w" ? 18 : 13) + (at.length ? 3 + 13.1 * at.length : 0);
-    }, 0);
+    return RX_ROW_ENDS + (cols.length - 1) * (cols.some(c => c.notes.length > 1) || cols.length > 6 ? 6 : 15) + cols.reduce((sum, c) => sum + (c.duration === "w" ? 18 : 13) + rxAccRoom(c.notes.filter(n => n.explicitAcc).map(n => n.pos.d)), 0);
   }
   // and it is spread evenly over the room it gets. Returns how far each column reaches to the left and right of where its head begins
-  function rxSpreadRow(notes, room) {
+  function rxSpreadRow(notes, room, mid) {
     const m = notes.map(n => { const t = n.getTickContext().getMetrics(); return [t.totalLeftPx || 0, Math.max(12, t.notePx || 0)]; });
-    const gap = Math.max(4, Math.min(34, (room - m.reduce((a, [l, w]) => a + l + w, 0)) / (notes.length - 0.6))), pad = Math.max(3, Math.min(10, gap / 2 - 1)); let x = 0;
+    const gap = Math.max(4, Math.min(34, (room - m.reduce((a, [l, w]) => a + l + w, 0)) / (notes.length - 0.6))), pad = Math.max(3, Math.min(10, gap / 2 - 1)); let x = mid ? Math.max(0, (room - m.reduce((a, [l, w]) => a + l + w, 0) - gap * (notes.length - 1)) / 2 - 12) : 0;
     notes.forEach((n, i) => { n.getTickContext().setX(x + m[i][0]); x += m[i][0] + m[i][1] + gap; });
     return m.map(([l, w]) => [l + pad, w + pad]);
   }
+  /* A lesson's staff is as large as it can be with room for the widest thing the lesson shows, which is a row of four chords or a scale, and
+     everything else is drawn at that same size: on a phone 262 of the drawing's units go across, with more width 360. A song whose chords
+     need more room than that, with sharps in front of nearly every note, is shown by name on a phone (rxRowFits). */
+  const RX_ROOM = [262, 360], rxRoomHere = () => RX_ROOM[(document.getElementById("vexStage").clientWidth || window.innerWidth) < 560 ? 0 : 1];
+  function rxRowFits(chords) { return 48 + RX_ROW_ENDS + (chords.length - 1) * 6 + chords.reduce((sum, c) => sum + 18 + rxAccRoom(RX_CHORD[c].tones.filter(t => t[2]).map(t => t[1] * 7 + RX_LETTERS.indexOf(t[0]))), 0) <= rxRoomHere(); }
   // opts.closed: a whole bar or a piece, shown between its barlines. Everything else is a close-up of a page: its staff
   // runs on past the edge of the screen, and the note asked for sits in the middle.
   function rxComputeStageLayout(container, colCount, ksId, opts) {
@@ -7761,15 +7786,18 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
       state.scaleKey, state.scaleHand, state.scaleOctaves, state.chordPack, state.lhPattern, ksId
     ].join("|");
     if (key !== rxLayoutKey) { rxLayoutKey = key; rxLayoutCols = 1; }
-    // on a practice page the staff keeps one size while you play; in a lesson each question is drawn as large as it can be
+    // on a practice page the staff keeps one size while you play; in a lesson it keeps one size for everything
+    const lesson = rxPlaying === "lesson" && !opts.closed && !opts.beats;
     rxLayoutCols = rxPlaying === "lesson" ? colCount || 1 : Math.max(rxLayoutCols, colCount || 1);
 
     const ks = KEY_SIGS[ksId] || KEY_SIGS.C, narrow = boxW < 560;
     const sharps = (ks.trebleD && ks.trebleD.length) || 0, lead = (opts.closed && !opts.beats ? 14 : 2) + 46 + sharps * 11 + (sharps ? 6 : 0) + (opts.ts ? (opts.beats ? 11 : 18) : 0);
-    const body = opts.row ? opts.row : rxLayoutCols === 1 ? (narrow ? 154 : 190) : rxLayoutCols * (narrow ? 28 : 50) + (narrow ? 16 : 36);
+    const body = opts.row ? opts.row : lesson ? 100 : rxLayoutCols === 1 ? (narrow ? 154 : 190) : rxLayoutCols * (narrow ? 28 : 50) + (narrow ? 16 : 36);
     const need = opts.beats ? lead + 22 + opts.beats * opts.beatW + 53 : lead + body + (opts.closed ? 14 : 0);
     const [top, bottom] = opts.span;
-    const scale = Math.min(RX_MAX_SCALE, boxW / need, boxH / (bottom - top));
+    const scale = Math.min(RX_MAX_SCALE, boxW / (lesson ? Math.max(need, rxSteady()[2], RX_ROOM[narrow ? 0 : 1]) : need), boxH / (bottom - top));
+    // in a lesson the clefs stand in one place, whatever the question is, and the question stands in the middle
+    if (lesson) return { width: Math.max(need, Math.min(500, Math.round(boxW / scale))), scale, boxW, boxH, narrow, pin: true };
     const cap = opts.closed ? Math.max(need, Math.min(880, Math.round(need * 1.35))) : Math.round(need * (rxLayoutCols === 1 ? 1.1 : 1.2));
     return { width: Math.max(need, Math.min(cap, Math.round(boxW / scale))), scale, boxW, boxH, narrow };
   }
@@ -7924,7 +7952,6 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     const hasBassTarget = rxStaffMode || currentCols.some(c => c.notes.some(n => n.pos.clef === "bass"));
     updateHandBadgesUI(hasTrebleTarget, hasBassTarget);
     // a new question slides in like the next line of a page; the same one, drawn again, stays where it is
-    if (rxDrawnCols !== currentCols) { rxDrawnCols = currentCols; const card = container.parentElement; card.classList.remove("is-new"); void card.offsetWidth; card.classList.add("is-new"); }
 
     container.innerHTML = "";
     const isUnrevealedEar = currentCols.length === 1 && currentCols[0].isEarPrompt && hintStage === 0 && currentCols[0].notes.some(n => !n.solved);
@@ -7940,14 +7967,14 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     try {
       const height = 282;
       const ksId = getCurrentKeySigId(), rxTs = rxRhythmTimeSig(), span = rxSpan(currentCols);
-      const oneStaff = !!rxTs && !rxStaffMode && !hasBassTarget;   // a rhythm needs no second staff
+      const inBar = !!rxTs && !rxStaffMode && !hasBassTarget, oneStaff = inBar;   // a rhythm needs no second staff
       // printed music gives a longer note more room, though not twice as much for twice as long, so that short notes don't crowd
-      const lens = oneStaff ? rxCurRhythm.pattern.map(d => Math.pow(RX_BEATS[d] || 1, 0.7)) : [], beats = lens.reduce((a, b) => a + b, 0), shortest = Math.min(1, ...lens);
+      const lens = inBar ? rxCurRhythm.pattern.map(d => Math.pow(RX_BEATS[d] || 1, oneStaff ? 0.7 : 0.58)) : [], beats = lens.reduce((a, b) => a + b, 0), shortest = Math.min(1, ...lens);
       if (oneStaff) { span[0] = 44; span[1] = 132; }
       const pieceTs = rxStaffMode && currentCols[0].rxFirst && currentCols[0].rxMeter ? currentCols[0].rxMeter.ts : null;   // printed once, at the start
       const isRow = !!currentCols[0].rxRow; let reach = null;
-      const closed = rxStaffMode || !!rxTs || currentCols.some(c => c.pieceBarLabel !== undefined || c.barBreakAfter);
-      const layout = rxComputeStageLayout(container, rxStaffMode ? rxStaffCount(currentCols) : currentCols.length, ksId, { closed, ts: !!(rxTs || pieceTs), span, beats, beatW: Math.max(37, 17 / shortest), row: isRow ? rxRowRoomNeeded(currentCols) : 0 }), runs = !closed || oneStaff;   // runs: the staff lines go off both edges of the screen
+      const closed = rxStaffMode || (!(inBar && !oneStaff) && (!!rxTs || currentCols.some(c => c.pieceBarLabel !== undefined || c.barBreakAfter)));
+      const layout = rxComputeStageLayout(container, rxStaffMode ? rxStaffCount(currentCols) : currentCols.length, ksId, { closed, ts: !!(rxTs || pieceTs), span, beats: oneStaff ? beats : 0, beatW: Math.max(37, 17 / shortest), row: inBar && !oneStaff ? 34 + beats * 15 / Math.pow(shortest, 0.9) : isRow || (rxPlaying === "lesson" && !closed && currentCols.length > 2) ? rxRowRoomNeeded(currentCols) : 0 }), runs = !closed || oneStaff;   // runs: the staff lines go off both edges of the screen
       const width = layout.width;
       const renderer = new VF.Renderer(container, VF.Renderer.Backends.SVG);
       renderer.resize(width, height);
@@ -7963,7 +7990,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
         trebleStave.addKeySignature(vexKs);
         bassStave.addKeySignature(vexKs);
       }
-      if (rxTs || pieceTs) { const near = oneStaff ? 8 : undefined; trebleStave.addTimeSignature(rxTs || pieceTs, near); bassStave.addTimeSignature(rxTs || pieceTs, near); }
+      if (rxTs || pieceTs) { const near = inBar ? 8 : undefined; trebleStave.addTimeSignature(rxTs || pieceTs, near); bassStave.addTimeSignature(rxTs || pieceTs, near); }
 
       trebleStave.setContext(ctx).draw();
       if (!oneStaff) {
@@ -8056,7 +8083,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
         return sn;
       };
 
-      const noteStartX = Math.max(trebleStave.getNoteStartX(), bassStave.getNoteStartX()) + (currentCols.length === 1 ? (layout.narrow ? 38 : 60) : 10);
+      const noteStartX = layout.pin && currentCols.length === 1 ? Math.max(trebleStave.getNoteStartX() + 14, Math.round(width / 2) - (currentCols[0].duration === "w" ? 8 : 6)) : Math.max(trebleStave.getNoteStartX(), bassStave.getNoteStartX()) + (currentCols.length === 1 ? (layout.narrow ? 38 : 60) : layout.pin ? 4 : 10);
       trebleStave.setNoteStartX(noteStartX);
       bassStave.setNoteStartX(noteStartX);
 
@@ -8105,7 +8132,8 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
         bVoice.addTickables(bTickables);
 
         new VF.Formatter().joinVoices([tVoice]).joinVoices([bVoice]).format([tVoice, bVoice], formatWidth);
-        if (isRow) reach = rxSpreadRow(vexPrimaryNotes, staveX + staveW - noteStartX - 24);
+        if (isRow || (layout.pin && currentCols.length > 2)) reach = rxSpreadRow(vexPrimaryNotes, staveX + staveW - noteStartX - (layout.pin ? 18 : 24), layout.pin);
+        else if (layout.pin && currentCols.length === 2) vexPrimaryNotes.forEach((sn, i) => { try { sn.getTickContext().setX(width / 2 - noteStartX + (i ? 22 : -38)); } catch (_) {} });
         tVoice.draw(ctx, trebleStave);
         bVoice.draw(ctx, bassStave);
         rxDrawTuplets(ctx, rxTups);
@@ -8125,21 +8153,22 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
         const rxBeams1 = rxMakeBeams(VF, currentCols, vexPrimaryNotes);
         rxTups1.forEach(t => { if (rxBeams1.some(b => t.getNotes().every(n => b.notes.includes(n)))) t.setBracketed(false); });   // the beam already shows which notes belong together
         new VF.Formatter().joinVoices([voice]).format([voice], formatWidth);
-        if (isRow) reach = rxSpreadRow(vexPrimaryNotes, staveX + staveW - noteStartX - 24);
-        if (oneStaff) {
+        if (isRow || (layout.pin && currentCols.length > 2)) reach = rxSpreadRow(vexPrimaryNotes, staveX + staveW - noteStartX - (layout.pin ? 18 : 24), layout.pin);
+        else if (layout.pin && currentCols.length === 2) vexPrimaryNotes.forEach((sn, i) => { try { sn.getTickContext().setX(width / 2 - noteStartX + (i ? 22 : -38)); } catch (_) {} });
+        if (inBar) {
           // the last note, in the next bar, stands clear of the barline
-          const over = 15, unit = (staveW - (noteStartX - staveX) - 34 - over) / beats; let at = 0;
-          vexPrimaryNotes.forEach((sn, i) => { try { sn.getTickContext().setX(2 + at * unit + (i >= lens.length ? over : 0)); } catch (_) {} at += lens[i] || 0; });
+          const over = 15, room = staveW - (noteStartX - staveX) - (oneStaff ? 34 : 42) - over, unit = oneStaff ? room / beats : Math.min(room / beats, 52), from = oneStaff ? 2 : Math.max(2, (room - unit * beats) / 2 - 16); let at = 0;
+          vexPrimaryNotes.forEach((sn, i) => { try { sn.getTickContext().setX(from + at * unit + (i >= lens.length ? over : 0)); } catch (_) {} at += lens[i] || 0; });
         }
         voice.draw(ctx, targetStave);
         rxBeams1.forEach(b => { try { const c = rxBeamTint(b.cols); b.beam.setStyle({ fillStyle: c, strokeStyle: c }); b.beam.setContext(ctx).draw(); } catch (_) {} });
         rxDrawTuplets(ctx, rxTups1);
       }
 
-      if (oneStaff) currentCols.forEach((col, i) => {
+      if (inBar) currentCols.forEach((col, i) => {
         if (!col.rxCount || !vexPrimaryNotes[i]) return;
         const x = vexPrimaryNotes[i].getAbsoluteX() + 6, small = /^[(]/.test(col.rxCount);
-        rxNameNote(ctx, col.rxCount, x, 128, i === activeColIdx ? rxAsk : i < activeColIdx ? RX_OK : small ? RX_WAIT : RX_INK, "center", /\d/.test(col.rxCount) ? 12 : 10.5);
+        rxNameNote(ctx, col.rxCount, x, oneStaff ? 128 : 131, col.rxMiss ? RX_NO : i === activeColIdx ? rxAsk : i < activeColIdx ? RX_OK : small ? RX_WAIT : RX_INK, "center", /\d/.test(col.rxCount) ? 12 : 10.5);
       });
 
       // Draw engraved mid-stave barline for 2-Bar Lookahead Sight-Reading Flow
@@ -8148,7 +8177,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
           try {
             const x1 = vexPrimaryNotes[cIdx].getAbsoluteX() + 14;
             const x2 = vexPrimaryNotes[cIdx + 1].getAbsoluteX() - 6;
-            const barX = oneStaff ? Math.round(x2 - 5) : Math.round((x1 + x2) / 2);
+            const barX = inBar ? Math.round(x2 - 5) : Math.round((x1 + x2) / 2);
             const topY = trebleStave.getYForLine(0);
             const botY = (oneStaff ? trebleStave : bassStave).getYForLine(4);
             ctx.save();
@@ -8305,7 +8334,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
         try { const b = svg.getBBox(); if (b.height > 0) { const over = top - (b.y - 1), under = b.y + b.height + 1 - bottom; if (over > 5) top -= over; if (under > 5) bottom += under; } } catch (_) {}
         k = Math.min(k, layout.boxH / (bottom - top));
         const w = layout.boxW / k, h = layout.boxH / k, left = staveX - (oneStaff ? 4 : closed ? 14 : 1);
-        const mid = currentCols.length === 1 && !closed ? vexPrimaryNotes[0].getAbsoluteX() + 7 : closed ? (left + staveX + staveW) / 2 : (left + width) / 2;
+        const mid = layout.pin ? width / 2 : currentCols.length === 1 && !closed ? vexPrimaryNotes[0].getAbsoluteX() + 7 : closed ? (left + staveX + staveW) / 2 : (left + width) / 2;
         const lead = layout.narrow ? 6 : Math.max(6, Math.min(20, w - (staveX + staveW - left) - 4));   // air before the clef, as long as the last note still fits
         const x = Math.min(left - lead, mid - w / 2), y = (top + bottom - h) / 2;
         svg.setAttribute("viewBox", [x, y, w, h].map(v => v.toFixed(2)).join(" "));
@@ -9496,6 +9525,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   let selectedMicDeviceId = "";
   let audioCtx = null;
   let micActive = false;
+  let rxMicNo = false;   // there is none, or it was refused, and the keys on the screen are played instead
   let micStream = null;
   let micSourceNode = null;
   let micAnalyser = null;
@@ -10688,8 +10718,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     if (rms2048 < minRmsSinceSolve) minRmsSinceSolve = rms2048;
 
     const meterPct = Math.min(100, Math.round(Math.pow(Math.min(1, rms2048 * 16), 0.58) * 100));
-    document.getElementById("micLevelBar").style.width = `${meterPct}%`;
-    document.getElementById("felt").style.transform = `scaleX(${(meterPct / 100).toFixed(3)})`;
+    document.getElementById("micLevelBar").style.opacity = (meterPct / 100).toFixed(2);
 
     // Tune Out Room: 75 quiet frames set the noise floor directly
     if (isCalibratingRoom && micFreqDbBuf) {
@@ -10999,6 +11028,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     const engineTag = document.getElementById("micEngineTag");
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      rxMicNo = true;
       setVerdict("octave", "No microphone here", null, "Open Reflex in Safari or Chrome, or tap the keys.");
       return;
     }
@@ -11071,6 +11101,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     } catch (err) {
       micActive = false;
       rxMicSync();
+      rxMicNo = true;
       setVerdict("octave", "The microphone is blocked", null, "Allow it for Reflex in Safari’s or your system’s settings. Until then, tap the keys.");
     }
   }
@@ -11081,8 +11112,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
       rxAllowSleep();
       teardownMicAudioGraph();
       document.getElementById("mainMicCta").classList.remove("hidden");
-      document.getElementById("micLevelBar").style.width = "0%";
-      document.getElementById("felt").style.transform = "scaleX(0)";
+      document.getElementById("micLevelBar").style.opacity = "0";
       rxMicSync();
       rxQuiet();
       return;
@@ -12125,6 +12155,8 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
       if (activeMode === "notes") dealPrompt();
     });
 
+    const optRhythmBtn = document.getElementById("optRhythmBtn"); rxSwitch(optRhythmBtn, state.rhythmOn);
+    optRhythmBtn.addEventListener("click", () => { state.rhythmOn = !state.rhythmOn; rxSwitch(optRhythmBtn, state.rhythmOn); rxRhythmSync(); saveState(); });
     const optTestBtn = document.getElementById("optTestStripBtn");
     const syncTestStripUI = () => rxSwitch(optTestBtn, state.showTestStrip);
     syncTestStripUI();
@@ -13170,6 +13202,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
 
   /* ---------- pages ---------- */
   function rxGo(view) {
+    rxRhythmSync();   // the record may have been brought in from another device
     if (view !== "topic" || rxView !== "topic") rxPicked.clear();
     rxView = view;
     document.body.dataset.view = view;
@@ -13277,6 +13310,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   let rxParkTimer = null;
   function rxHearing() { return micActive || !!(midiAccess && midiAccess.inputs && midiAccess.inputs.size > 0); }
   function rxTapping() { return !!state.showTestStrip || !rxHearing(); }
+  const rxBigKeys = () => !!state.showTestStrip || (rxMicNo && !rxHearing());   // the keys on the screen are the ones being played
   function rxMicOn() {
     clearTimeout(rxParkTimer);
     ensureAudioContext();
@@ -13309,6 +13343,11 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     rxEl("optSheet").addEventListener("pointerdown", e => { if (e.target === rxEl("optSheet")) rxEl("optSheet").classList.add("hidden"); });
     rxEl("weakBtn").addEventListener("click", () => rxPracticeLearning());
     rxEl("readBtn").addEventListener("click", () => rxOpenRead());
+    // a button that has nothing to do at the moment says why, and does not come and go
+    ["rxMicUndoBtn", "revealBtn", "hearBtn"].forEach(id => rxEl(id).addEventListener("click", (e) => {
+      if (rxPlaying !== "lesson" || !rxEl(id).classList.contains("hidden")) return; e.stopImmediatePropagation(); const c = rxMem.s && rxMem.s.cur, k = c ? c.kind : "";
+      rxToast(k === "warm" ? "Play middle C to begin." : id === "rxMicUndoBtn" ? rxUndoLeft() > 0 ? "There’s no answer to take back." : "That’s as many as one lesson allows." : id === "hearBtn" ? "This one isn’t played for you." : rxMemRhythm ? "Press Listen to hear how it goes." : "The answer is on the page.");
+    }, true));
     rxEl("panelKeys").addEventListener("pointerdown", e => {
       const k = e.target.closest("[data-midi]"); if (!k || !rxTapping()) return;
       e.preventDefault();
@@ -13338,8 +13377,14 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   }
   const RX_WHITE = [0, 2, 4, 5, 7, 9, 11];
   function rxIsWhite(m) { return RX_WHITE.includes(((m % 12) + 12) % 12); }
-  // Whole octaves, from C to C. A phone shows two, moved to where the question is; a wider screen shows up to five, and
-  // those stay put, so a key is always in the same place.
+  /* One keyboard from the first question to the last, so a key is always in the same place, as it is on the piano: the four octaves of the two
+     staves, from the C below the bass to the C above the treble, and a fifth where there is room. A lesson that asks for notes further out has a few
+     keys more, and has them from the start. */
+  function rxKeySpan(midis) {
+    const far = rxPlaying === "lesson" ? rxSteady().slice(3) : [], all = midis.concat(far), wide = (rxEl("panelKeys").clientWidth || 390) >= 1000;
+    const lo = Math.min(36, ...all), hi = Math.max(wide ? 96 : 84, ...all); return [rxIsWhite(lo) ? lo : lo - 1, rxIsWhite(hi) ? hi : hi + 1];
+  }
+  // Where the keys are tapped with a finger they have to be large, so a phone shows two octaves of them, whole ones, moved to where the question is.
   function rxKeyRange(midis) {
     const wide = Math.max(2, Math.min(5, Math.floor((rxEl("panelKeys").clientWidth || 390) / 266)));
     const lo = Math.min(...midis), hi = Math.max(...midis);
@@ -13368,20 +13413,31 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     const size = Math.max(12.5, Math.min(17, ww * 0.5)), fr = Math.max(8.6, Math.min(14, ww * 0.37)), bs = Math.max(11.5, Math.min(14, bw * 0.62)), bfr = Math.max(8, Math.min(11.5, bw * 0.47));
     // when answers are tapped each key is a button with a name, for VoiceOver and anything else that presses by name
     const as = (m) => tap ? ` role="button" aria-label="${m === 60 ? "middle C" : rxNice(formatMidiNoteName(m, false))}"` : "";
-    let x = 0, whites = "", blacks = "";
+    // on narrow keys a letter stands on a round tag of its own, as wide as two of them
+    const thin = ww < 22, tag = (m, at, w, y, s, r, more) => `<g transform="translate(${at.toFixed(2)} 0)"><g class="tag" data-for="${m}" data-x="${(w / 2).toFixed(2)}" data-y="${y.toFixed(1)}" data-s="${s.toFixed(1)}" data-r="${r.toFixed(1)}"${more || ""}></g></g>`;
+    let x = 0, whites = "", blacks = "", tags = "";
     for (let m = lo; m <= hi; m++) {
       if (rxIsWhite(m)) {
         const w = ww - gap;
         whites += `<g class="w" data-midi="${m}"${as(m)} transform="translate(${(x + gap / 2).toFixed(2)} 0)"><path class="edge" d="${rxKeyShape(0, w, H, r)}"/><path class="face" d="${rxKeyShape(0, w, H - lip, r)}" style="--dn:${((H - lip * 0.3) / (H - lip)).toFixed(4)}"/>`
-          + (m === 60 ? `<circle class="mid" cx="${(w / 2).toFixed(1)}" cy="${(H - lip - 13 - foot).toFixed(1)}" r="3"/>` : "")
-          + `<g class="tag" data-x="${(w / 2).toFixed(2)}" data-y="${(H - lip - size * 0.72 - foot).toFixed(1)}" data-s="${size.toFixed(1)}" data-r="${fr.toFixed(1)}"></g></g>`;
+          + (m === 60 ? `<circle class="mid" cx="${(w / 2).toFixed(1)}" cy="${(H - lip - 13 - foot).toFixed(1)}" r="${thin ? 2.6 : 3}"/>` : "") + "</g>";
+        tags += thin ? tag(m, x + gap / 2, w, H - lip - 16 - foot, 15.5, 12, ` data-thin="1"`) : tag(m, x + gap / 2, w, H - lip - size * 0.72 - foot, size, fr);
         x += ww;
       } else {
         blacks += `<g class="b" data-midi="${m}"${as(m)} transform="translate(${(x - bw / 2).toFixed(2)} 0)"><path class="cast" d="${rxKeyShape(-1.4, bw + 2.8, bh + 3.5, br + 1)}"/><path class="edge" d="${rxKeyShape(0, bw, bh, br)}"/><path class="face" d="${rxKeyShape(bw * 0.16, bw * 0.68, bh - Math.max(7, bh * 0.07), br * 0.62)}" style="--dn:1.03"/>`
-          + `<g class="tag" data-x="${(bw / 2).toFixed(2)}" data-y="${(bh - Math.max(7, bh * 0.075) - bs * 0.62).toFixed(1)}" data-s="${bs.toFixed(1)}" data-r="${bfr.toFixed(1)}" data-w="${(bw - 1.5).toFixed(1)}"></g></g>`;
+          + "</g>";
+        tags += thin ? tag(m, x - bw / 2, bw, bh - 14, 13.5, 11.5, ` data-thin="2"`) : tag(m, x - bw / 2, bw, bh - Math.max(7, bh * 0.075) - bs * 0.62, bs, bfr, ` data-w="${(bw - 1.5).toFixed(1)}"`);
       }
     }
-    return `<svg class="kb${tap ? " is-tap" : ""}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="${tap ? "group" : "img"}">${whites}${blacks}</svg>`;
+    return `<svg class="kb${tap ? " is-tap" : ""}" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}" role="${tap ? "group" : "img"}">${whites}${blacks}${tags}</svg>`;
+  }
+  // the letter on its tag with the finger over it; set side by side, the letter alone, and on a black key its sharp or flat under it
+  function rxThinTag(mk, x, y, size, r, black, close) {
+    const n = mk.name || "", two = n.length > 1;
+    if (close) return black ? [...n].map((c, i) => `<text class="nm" x="${x}" y="${(y - 1 + i * 9.5).toFixed(1)}" font-size="10.5">${c}</text>`).join("") + (mk.fg ? `<text class="fg" x="${x}" y="${(y - 14).toFixed(1)}" font-size="10.5">${mk.fg}</text>` : "")
+      : `<text class="nm" x="${x}" y="${(y + 9).toFixed(1)}" font-size="12.5">${n}</text>` + (mk.fg ? `<text class="fg" x="${x}" y="${(y - 6).toFixed(1)}" font-size="11">${mk.fg}</text>` : "");
+    return `<circle class="bd" cx="${x}" cy="${y}" r="${r}"/>` + (n ? `<text class="nm" x="${x}" y="${(y + size * 0.355).toFixed(1)}" font-size="${two ? size * 0.92 : size}">${n}</text>` : "")
+      + (mk.fg ? `<text class="fg" x="${x}" y="${(y - r - 3.5).toFixed(1)}" font-size="${black ? 11.5 : 13}">${mk.fg}</text>` : "");
   }
   function rxKeysDraw(box, range, marks, tap) {
     const W = box.clientWidth, H = box.clientHeight; if (!W || !H) return;
@@ -13389,13 +13445,17 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     if (box.dataset.sig !== sig || !box.firstElementChild || !box.firstElementChild.classList.contains("kb")) { box.innerHTML = rxKeysSvg(range, W, H, tap); box.dataset.sig = sig; }
     const svg = box.firstElementChild;
     svg.setAttribute("aria-label", marks.size ? `Keys: ${[...marks].filter(([m]) => m >= range[0] && m <= range[1]).map(([, k]) => k.name).join(", ")}` : "Piano keys");
+    // names side by side, as in a scale, have no room for tags and are set small
+    const ww = W / Math.max(1, svg.querySelectorAll(".w").length), lit = [...marks.keys()].filter(m => m >= range[0] && m <= range[1]).sort((a, b) => a - b), close = lit.some((m, i) => lit.slice(i + 1).some(n => rxIsWhite(n) === rxIsWhite(m) && (n - m) * ww * 7 / 12 < 23));
     svg.querySelectorAll("[data-midi]").forEach(k => {
-      const mk = marks.get(Number(k.dataset.midi)), is = mk ? [mk.tone, mk.name || "", mk.fg || ""].join("|") : "";
+      const mk = marks.get(Number(k.dataset.midi)), is = mk ? [mk.tone, mk.name || "", mk.fg || "", close ? 1 : ""].join("|") : "";
       if ((k.dataset.is || "") === is) return;
       k.dataset.is = is; k.dataset.tone = mk ? mk.tone : "";
       k.classList.toggle("is-down", !!mk && mk.tone !== "pale" && mk.tone !== "soon");
-      const t = k.querySelector(".tag"), d = t.dataset, x = d.x, y = Number(d.y), size = Number(d.s), r = Number(d.r);
+      const t = svg.querySelector(`.tag[data-for="${k.dataset.midi}"]`), d = t.dataset, x = d.x, y = Number(d.y), size = Number(d.s), r = Number(d.r);
+      d.tone = k.dataset.tone; t.classList.toggle("is-down", !!d.w === false && k.classList.contains("is-down") && k.classList.contains("w"));
       if (!mk) { t.innerHTML = ""; return; }
+      if (d.thin) { t.innerHTML = rxThinTag(mk, Number(x), y, size, r, d.thin === "2", close); return; }
       const fit = d.w && mk.name && mk.name.length > 1 ? ` textLength="${Math.min(Number(d.w), size * 1.12).toFixed(1)}" lengthAdjust="spacingAndGlyphs"` : "", cy = y - size * 0.92 - r;
       t.innerHTML = (mk.name ? `<text class="nm" x="${x}" y="${y}" font-size="${size}"${fit}>${mk.name}</text>` : "")
         + (mk.fg ? `<circle class="fd" cx="${x}" cy="${cy.toFixed(1)}" r="${r}"/><text class="fn" x="${x}" y="${(cy + r * 0.5).toFixed(1)}" font-size="${(r * 1.42).toFixed(1)}">${mk.fg}</text>` : "");
@@ -13426,7 +13486,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   }
   function rxPanel() {
     const box = rxEl("panelKeys"); if (!box || !rxPlaying) return;
-    rxToolSync();
+    document.body.classList.toggle("is-tapping", rxBigKeys()); rxToolSync();
     if (!currentCols.length) { box.innerHTML = ""; box.dataset.sig = ""; return; }
     if (rxPlaying === "lesson" && rxMemRhythm) {
       box.dataset.sig = "";
@@ -13441,9 +13501,10 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     }
     box.dataset.kind = ""; box.classList.remove("is-rhythm");
     let midis = currentCols.flatMap(c => c.isLookaheadCol ? [] : c.notes.map(n => n.midi));
+    if (!rxBigKeys()) { rxKeysDraw(box, rxKeySpan(midis), rxKeyMarks(), rxTapping()); return; }
     midis.push(...rxHeardKeys().filter(m => Math.abs(m - midis[0]) <= 24));
     if (Math.max(...midis) - Math.min(...midis) > 43) midis = (currentCols[activeColIdx] || currentCols[0]).notes.map(n => n.midi);
-    rxKeysDraw(box, rxKeyRange(midis), rxKeyMarks(), rxTapping());
+    rxKeysDraw(box, rxKeyRange(midis), rxKeyMarks(), true);
   }
   function rxToolSync() {
     const s = rxMem.s, c = rxPlaying === "lesson" && s && s.cur, k = c ? c.kind : "";
@@ -13749,7 +13810,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     const rows = back.length + fresh.length || !plan ? [] : Object.keys(m.items).filter(id => RX_GROUP_OF[id] && /^(chy|chs|note):/.test(id)).sort((x, y) => (m.items[x].lastSeen || 0) - (m.items[y].lastSeen || 0)).slice(0, 24);
     rxTodayLine(check ? rxTodayList(RX_QUIZ.flatMap(l => rxQuizIds(l).slice(0, 2)), []) : done || rows.length ? rxTodayList(done ? seen : rows, []).map(x => ({ id: x.id, c: MU_K[rxShown(x.id)] })) : rxTodayList(back, fresh));
     // the plan, part by part, with the parts that are over ticked off; or, once it is over, what tomorrow brings
-    rxEl("tdPlan").innerHTML = check ? `<div class="plan"><ol><li><b>First, the check</b><p>Notes, chords, rhythm and keys, quickly. What you know isn’t taught.</p></li><li><b>Then your lesson</b><p>A few new chords and notes that go together, rows of chords from songs, and music to read.</p></li></ol></div>`
+    rxEl("tdPlan").innerHTML = check ? `<div class="plan"><ol><li><b>First, the check</b><p>Notes, chords, scales and keys, quickly. What you know isn’t taught.</p></li><li><b>Then your lesson</b><p>A few new chords and notes that go together, rows of chords from songs, and music to read.</p></li></ol></div>`
       : done ? (rxTomorrowSay() ? `<p class="td-next">${rxEsc(rxTomorrowSay())}</p>` : "") : rxPlanHtml(plan);
     if (going && plan) { const f = rxDayDone(rxMem.s); rxEl("tdPlan").querySelectorAll("li").forEach(li => { const k = li.dataset.part; li.classList.toggle("is-over", f[k] >= 1); }); }
     const ios = /iPhone|iPad/.test(navigator.userAgent), alone = !!navigator.standalone || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
@@ -15096,7 +15157,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     return rxPlanHas.plan;
   }
   // changes whenever anything on the record does
-  function rxPlanMark(m) { let h = 0, n = 0; Object.keys(m.items).forEach(id => { const st = m.items[id]; n++; h = (h * 31 + (st.stage || 1) * 7 + Math.round((st.due || 0) / 60000) + (st.fails || 0)) % 2147483647; }); const d = rxM().daily; return `${n}|${h}|${d.date}${d.newCount}|${Object.keys(m.surely || {}).length}|${m.check ? 1 : 0}|${new Date().getHours()}`; }
+  function rxPlanMark(m) { let h = state.rhythmOn ? 5 : 0, n = 0; Object.keys(m.items).forEach(id => { const st = m.items[id]; n++; h = (h * 31 + (st.stage || 1) * 7 + Math.round((st.due || 0) / 60000) + (st.fails || 0)) % 2147483647; }); const d = rxM().daily; return `${n}|${h}|${d.date}${d.newCount}|${Object.keys(m.surely || {}).length}|${m.check ? 1 : 0}|${new Date().getHours()}`; }
   function rxWorkOut(more) {
     const now = Date.now(), T = (more ? Math.min(8, rxLessonMins()) : rxLessonMins()) * 60, pace = rxPace(), ex = more ? null : rxExamToday(), inExam = new Set(ex && ex !== "final" ? rxTrackItems(ex) : []);
     const cost = (ids, k) => ids.reduce((a, id) => a + pace[rxBlockOf(id)], 0) * (k || 1), due = rxDueIds(now).filter(id => RX_GROUP_OF[id] && !inExam.has(id));
@@ -15213,6 +15274,11 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   }
   // after time away from a lesson: whatever has been asked or taught since then isn't waiting in it any longer
   function rxDayTidy(s) {
+    // a lesson begun while there was still a rhythm step in it goes on without one
+    if (!rxHasRhythm() && s.plan) {
+      const p = s.plan; s.rhythm = []; s.freshRh = []; p.rh = []; p.freshRh = []; if (p.sec) p.sec.rhythm = 0; if (p.steps) p.steps = p.steps.filter(k => k !== "rhythm");
+      s.steps = (s.steps || []).filter(x => !rxIsRh(x.id)); if (s.cur && !s.cur.done && rxIsRh(s.cur.id)) s.cur = null;
+    }
     const items = rxM().items, due = new Set(rxDueIds(Date.now()));
     s.tests = (s.tests || []).filter(id => items[id] && due.has(id)); s.rhythm = (s.rhythm || []).filter(id => items[id] ? due.has(id) : rxSure(id));
     s.offs = (s.offs || []).filter(rxSure); ["fresh", "freshRh"].forEach(l => { s[l] = (s[l] || []).filter(id => !items[id]); });
@@ -22361,6 +22427,7 @@ zzwjoh	6M4L16p71--	Rossie House	14		t	7FG|5H7I6HHFG|HFKHFD|5B7C6DEFD|CAA4A6-=0,0
   function bootApp() {
     if (hasBooted || window.__REFLEX_GEN__ !== MY_BOOT_GEN) return;
     hasBooted = true;
+    rxRhythmSync();
     initDockAppIconAndManifest();
     ensureExternalLibrariesLoaded();
     buildBlankTestStrip();

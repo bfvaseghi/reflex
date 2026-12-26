@@ -312,7 +312,7 @@ kbd{font:600 14px var(--font);background:var(--seg);border-radius:7px;padding:2p
 .read{flex:1;min-height:0;display:flex;flex-direction:column} .read[hidden]{display:none}
 .read .st-head{box-sizing:border-box;height:var(--head);min-height:0;padding-top:9px}
 .read .st-title{height:var(--th);line-height:var(--th);white-space:nowrap} .read .st-cue{height:var(--ch);line-height:var(--ch);margin-top:2px;white-space:nowrap}
-.rd-music{flex:1;min-height:0;width:100%;max-width:960px;margin:0 auto;display:flex;flex-direction:column;justify-content:center} .rd-music .page-line{flex:none}
+.rd-music{flex:1;min-height:0;width:100%;max-width:960px;margin:0 auto;display:flex;flex-direction:column} .rd-music .page-line{flex:none}
 .read .panel-say{box-sizing:border-box;flex:1 1 0;min-width:0;height:102px;min-height:0;justify-content:flex-start} .read .say,.read .say.is-quiet{height:33px;line-height:33px;white-space:nowrap}
 .read .panel-tools{padding-bottom:calc(var(--bot) + 14px)} .take-keys{border-top:4px solid var(--edge)}
 #rdNext svg{width:16px;height:16px;margin-right:-4px} #rdHear.is-on{background:var(--blue-b);color:var(--on)}

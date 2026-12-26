@@ -619,7 +619,7 @@
     const title = rxEl("rdTitle"); title.textContent = rxReadWhat(c); rxFit(title); rxEl("rdCue").textContent = c.marked ? "Once more" : ""; rxReadSaid("");
     rxTakeKeysDraw(); const set = rxDrawTakeBars(null), p = c.piece, n = Math.ceil(p.bars.length / 2);
     // more than the page can hold at a size worth reading comes in two halves
-    if (set && set.size < 0.95 && p.bars.length > 1 && !c.marked) {
+    if (set && set.size < Math.min(1.1, 1.1 * rxEl("rdMusic").clientWidth / 390) && p.bars.length > 1 && !c.marked) {
       rxRead.queue.unshift(Object.assign({}, c, { piece: Object.assign({}, p, { bars: p.bars.slice(n), up: false }) }));
       c.last = false; BEGINNER_PIECES.rx_line = c.piece = Object.assign({}, p, { bars: p.bars.slice(0, n), more: true }); rxShowLine(); return;
     }

@@ -179,11 +179,6 @@
      In a row: ten rows of what you know. */
   const RX_ONLY_CAP = { scales: 12, rhythm: 10, chords: 30, notes: 50 }, RX_ONLY_ROWS = 10;
   function rxSeenToday(st) { return !!st.lastSeen && formatLocalISODate(new Date(st.lastSeen)) === rxMemToday(); }
-  // things already known that stand on the page, for new ones to be mixed with
-  function rxOldPage(but, n) {
-    const items = rxM().items, l = Object.keys(items).filter(id => /^(chs|note|ivs):/.test(id) && RX_GROUP_OF[id] && !but.includes(id) && !rxResting(id) && !rxIsDue(items[id]));
-    return rxMix(l.filter(id => !rxIsRh(id))).sort((a, b) => /^ch/.test(b) - /^ch/.test(a)).slice(0, n);
-  }
   function rxStartOnly(tr, mode, ids, name, more, rows) {
     const s = rxMem.s;
     // a daily lesson left half done is put aside and picked up again afterwards
@@ -192,7 +187,8 @@
     if (mode === "test") {
       const now = Date.now(), risk = ids.map(id => [id, rxRecall(id, now)]).sort((a, b) => a[1] - b[1]).map(x => x[0]), cap = RX_ONLY_CAP[tr] || 40;
       queue = risk.slice(0, cap); rest = risk.slice(cap);
-      for (let i = 0; i < queue.length; i += 6) { const six = queue.slice(i, i + 6).sort(() => Math.random() - 0.5); queue.splice(i, six.length, ...six); }
+      // in rows, a dozen things at a time, so that what is likeliest to have slipped still comes first
+      queue = Array.from({ length: Math.ceil(queue.length / 12) }, (_, i) => { const r = rxAskRows(queue.slice(12 * i, 12 * i + 12).map(id => ({ id, as: "own" }))); return rxWeave([r.n, r.c, r.s, rxMix(r.one)]); }).flat();
     }
     activeMode = "daily"; customWeakPoolIds = null; duelState = null;
     syncVisibleSubbar();
@@ -202,7 +198,7 @@
     rxMemReset(false, { tr, mode, ids, name: name || "", learn, want, fresh: [], knew: [], rows: nRows, rowsDone: 0, songs: rows || null, queue, rest, n: queue.length, got: [], slow: [], miss: [], total: want * 3 + queue.length + nRows });
     rxMem.s.block = beat ? "" : rxBlockOf(rxTrackItems(tr)[0]);
     if (mode === "learn" && !beat) {
-      const s2 = rxMem.s, page = ids.filter(id => RX_PAGE.test(id)); s2.learn = rxLearnScript(ids); s2.spot = page.length ? rxSpotScript(page, [], rxOldPage(ids, Math.min(6, page.length + 1))) : [];
+      const s2 = rxMem.s, page = ids.filter(id => RX_PAGE.test(id)); s2.learn = rxLearnScript(s2, ids); s2.spot = page.length ? rxSpotScript(s2, page) : [];
       s2.only.len = s2.only.total = s2.learn.length + s2.spot.length;
     }
     rxOpenStage("lesson");
@@ -243,7 +239,7 @@
     if (s.teach) { const id = s.teach; s.teach = ""; if (!rxSt(id)) return { id, kind: "study" }; }
     const step = (x) => ({ id: x.id, kind: "step", step: x });
     const due = s.steps.filter(x => x.at <= s.n && x.id !== s.lastId), midSet = s.learn[0] && s.learn[0].k === "card" && s.lastKind === "study";
-    if (due.length && !midSet) return step(due[Math.floor(Math.random() * due.length)]);
+    if (due.length && !midSet) return rxAgain(s, due[Math.floor(Math.random() * due.length)], due);
     for (const from of ["learn", "spot"]) { const p = rxScriptPick(s, from); if (p) return p; }
     if (o.learn.length && o.fresh.length < o.want && new Set(s.steps.map(x => x.id)).size < 5) {
       // a family you turn out to know is gone through first
@@ -252,12 +248,13 @@
     }
     if (o.songs && o.songs.length) { const e = o.songs.shift(); return { id: e.id, kind: "row", block: "play", hit: e.hit, hand: rxKey(e.id).split("|")[1] }; }
     if (!o.songs && o.rowsDone < o.rows) { s.rows = {}; const r = rxRowPick(s, s.block); if (r) return r; o.rows = o.rowsDone; }
-    if (o.queue.length) {
-      const k = o.queue.slice(0, 4).findIndex(rxNoteOk), id = o.queue.splice(Math.max(0, k), 1)[0], st = rxSt(id);
-      return { id, kind: rxIsDue(st) ? "test" : "own" };
+    while (o.queue.length) {
+      const e = o.queue.shift(); if (e.k !== "line") return { id: e.id, kind: rxIsDue(rxSt(e.id)) ? "test" : "own", e };
+      const as = rxRoles(e); if (as) return Object.assign(rxRowDeal(e, as), { e });
     }
     if (!s.steps.length) return null;
-    const next = s.steps.slice().sort((x, y) => x.at - y.at), other = next.find(x => x.id !== s.lastId);
+    const next = s.steps.slice().sort((x, y) => x.at - y.at), other = next.find(x => x.id !== s.lastId), line = rxRowKind(next[0].id) && rxAgain(s, next[0], next);
+    if (line && line.kind === "row") return line;
     if (!other || other.at > s.n + 1) { const sp = rxOnlySpacer(s); if (sp) return sp; }
     return step(other || next[0]);
   }
@@ -265,7 +262,7 @@
     const o = s.only, log = s.log.filter(x => x.kind !== "warm"), sec = rxMemSessionSec(), mins = Math.max(1, Math.round(sec / 60)), name = o.name || RX_TRACK_NAME[o.tr];
     s.ending = true; rxUndoSync();
     if (!Array.isArray(state.guidedHistory)) state.guidedHistory = [];
-    if (log.length) state.guidedHistory.push({ date: rxMemToday(), only: o.tr, notesAnswered: log.length, cleanPct: Math.round(100 * log.filter(x => x.ok).length / log.length), medianSec: null, memory: 2 });
+    if (log.length) { const [n, right] = rxAnswers(log); state.guidedHistory.push({ date: rxMemToday(), only: o.tr, notesAnswered: n, cleanPct: Math.round(100 * right / n), medianSec: null, memory: 2 }); }
     if (state.guidedHistory.length > RX_HISTORY_KEEP) state.guidedHistory = state.guidedHistory.slice(-RX_HISTORY_KEEP);
     saveState();
     const lists = [], uniq = (l) => [...new Set(l)], next = o.name ? [] : rxTopicNext(o.tr), stats = [];
@@ -277,7 +274,7 @@
       if (o.knew.length) { if (o.fresh.length) stats.push([o.knew.length, "you knew"]); lists.push(["You knew already", uniq(o.knew), "t3"]); }
       if (next.length) { again = `Learn ${next.length} more`; go = () => rxStartOnly(o.tr, "learn", next, "", true); }
     } else if (o.mode === "row") {
-      const rows = log.filter(x => x.kind === "row"), clean = rows.filter(x => x.ok).length;
+      const rows = log.filter(x => x.kind === "row" && !x.ask), clean = rows.filter(x => x.ok).length;
       title = `${clean} of ${rows.length}`; sub = rows.length ? clean === rows.length ? "Every row right the first time." : "rows right the first time" : "";
       if (o.name) { again = "Ten songs"; go = rxStartTen; } else { again = `${RX_ONLY_ROWS} more`; go = () => rxStartOnly(o.tr, "row", []); }
     } else {

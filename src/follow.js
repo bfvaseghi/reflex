@@ -41,11 +41,11 @@
     }
     if (rxmOnsetTs > f.lastOn + 75) { f.on.push(rxmOnsetTs); f.lastOn = rxmOnsetTs; }   // a key pressed while the last still rang, which the level alone doesn't show
     f.chunks.push(new Float32Array(x)); f.when.push(now); f.n += x.length;
-    const quiet = top < Math.max(-58, f.room + 7), since = now - Math.max(f.lastOn, f.lastCut || 0);
-    if (quiet && since > 1600) {   // nothing sounding: keep the last half second of it, and go on from there
-      const keep = Math.ceil(0.5 * f.sr / x.length); let k = f.chunks.length - 1 - keep; const from = f.chunks.lastIndexOf(f.mark || null) + 1;
-      if (k > from + keep) { const gone = f.chunks.splice(from + keep, k - from - keep), len = gone.reduce((a, c) => a + c.length, 0); f.when.splice(from + keep, k - from - keep); f.n -= len; f.mark = f.chunks[from + keep - 1]; }
-      f.lastCut = now;
+    // while nothing sounds, only the first and the last half second of the silence are kept. What was played before it stays, however long the stop
+    if (top >= Math.max(-58, f.room + 7)) f.still = 0; else if (!f.still) f.still = now;
+    if (f.still && now - Math.max(f.still, f.lastOn) > 1600) {
+      const keep = Math.ceil(0.5 * f.sr / x.length), since = Math.max(f.still, f.lastOn + 600), a = f.when.findIndex(t => t > since) + keep, b = f.chunks.length - keep;
+      if (a >= keep && b > a) { f.n -= f.chunks.splice(a, b - a).reduce((q, c) => q + c.length, 0); f.when.splice(a, b - a); }
     }
     if (!f.chunks.length) return;
     const fresh = f.on.length > f.seen, wait = now - f.lastOn, since1 = fresh ? now - f.on[f.seen] : 0;
@@ -57,10 +57,8 @@
     // from a place in the recording to the time it was
     const ends = [], when = f.when.slice(), sr = f.sr; let sum = 0; f.chunks.forEach(c => { sum += c.length; ends.push(sum); });
     const clock = (sec) => { const at = sec * sr; let k = 0, b = ends.length - 1; while (k < b) { const m = (k + b) >> 1; if (ends[m] < at) k = m + 1; else b = m; } return when[k] - (ends[k] - at) / sr * 1000; };
-    rxlRow(x, f.sr, f.spec, { count, tune: rxmTuneKnown() }).then(r => { f.asking = false; f.took.push(Math.round(performance.now() - t0)); if (r && r.cols) { r.cols.forEach(q => { if (q.t != null) q.at = clock(q.t); }); if (r.hits > 2 && r.cols.filter(q => q.st === "ok" && q.low > 1).length > 2) rxRowTune = r.tune; } f.all = all && count >= f.on.length; if (rxRow === f && rxRowHere()) (f.solo ? rxSoloTake : rxRowTake)(r, f); });
+    rxlRow(x, f.sr, f.spec, { count, tune: rxRowTune }).then(r => { f.asking = false; f.took.push(Math.round(performance.now() - t0)); if (r && r.cols) { r.cols.forEach(q => { if (q.t != null) q.at = clock(q.t); }); if (r.hits > 2 && r.cols.filter(q => q.st === "ok" && q.low > 1).length > 2) rxRowTune = r.tune; } f.all = all && count >= f.on.length; if (rxRow === f && rxRowHere()) (f.solo ? rxSoloTake : rxRowTake)(r, f); });
   }
-  // how far this piano is from 440, once the quick listener has learned it from clear single notes, or a row before this one has shown it
-  function rxmTuneKnown() { return rxmTuneHist.length >= 5 ? rxmTuneCents + 1200 * Math.log2(tuningA4Hz / 440) : rxRowTune; }
 
   /* What was heard, brought to the page. to: the last column that was certainly right. Everything before it has been played or passed. */
   function rxRowTake(r, f) {
@@ -72,6 +70,9 @@
         if (q.tried && same(q.tried.k)) { q.tried = null; q.extra = Math.max(0, q.extra - 1); }
       });
       f.last = r; let to = -1; r.cols.forEach((q, i) => { if (q.st === "ok" && q.low > 0) to = i; });
+      // right as far as it can tell, but not for certain. Played once more, and right again, that will do
+      const here = r.cols[activeColIdx];
+      if (to < activeColIdx && here && here.st === "ok") { if (!f.twice || f.twice.i !== activeColIdx) f.twice = { i: activeColIdx, on: f.seen }; else if (f.seen > f.twice.on) to = activeColIdx; }
       if (!f.closing) {
         while (rxRow === f && !f.closing && activeColIdx <= to && !f.done) {
           const i = activeColIdx, q = r.cols[i]; rxRowStep(i, q && q.st === "ok" ? q.keys : null);

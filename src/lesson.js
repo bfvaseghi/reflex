@@ -1,19 +1,21 @@
   /* =====================================================================
      THE DAY'S LESSON
      Always the same steps in the same order, and each is over when its list is:
-       warm up       what is due, all kinds mixed, each asked once
-       learn         three chords and a set of notes. Each is shown first, with what gives it away, and then asked for without help
-       on the page   the same chords and notes where they stand on the staff, mixed with older ones: see it, play it
+       warm up       what is due, in rows: notes in a line, chords by name in the order a song has them
+       learn         three chords side by side on one page, in the right hand and then in the left, and a set of notes. Then the same from memory
+       on the page   the same chords and notes on the staff and nothing else, in rows with older ones: see it, play it
        in songs      the chords in the order real songs have them, a different song every time
        read          lines of music you haven't seen, for the time that is left
      On the days rhythm has a turn it comes before the reading.
 
      What it rests on:
+     - Children who met new notes in short patterns read better at sight than children who met them one at a time (MacKnight 1975). So whatever can
+       stand in a line of music is asked in one, and each place in it is marked by itself (rows.js).
      - Of seven tests, the one that best told how well pianists read at sight was seeing chords for a moment and remembering them (Waters,
        Townsend and Underwood 1998). So a chord is learned as a shape on the page on the day it is learned from its name.
      - Once a thing has been right a time or two, going over it again the same day does next to nothing for a month from now (Rohrer and
        others 2005; Vaughn, Dunlosky and Rawson 2016). Coming back to it on other days does (Rawson and Dunlosky 2022). So a new chord is asked
-       for by itself twice, once from its name and once from the page, and is met after that in songs.
+       for from memory once, and from the page once on each staff, and is met after that in songs.
      - Doing a thing again in a new setting carries further than doing it again in the same one (Butler and others 2017).
      - Beginners who first learned the patterns and then read improved in pitch, rhythm and flow. Those who only read improved in pitch (Pike
        and Carter 2010).
@@ -70,12 +72,22 @@
     { n: 3, gap: 2, of: (g) => g.track === "keys" },
     { n: 3, gap: 3, of: (g) => g.track === "intervals" }
   ];
-  const rxCardSec = () => rxPace().card || 8;
-  // seconds a set takes: a card for each chord or for a whole set of notes, and then each thing asked for
-  function rxNewSecs(ids) {
-    const p = rxPace(), names = new Set(ids.filter(id => /^(chy|chs|inv|ivs):/.test(id)).map(rxKey)), notes = ids.filter(id => /^(note|acc):/.test(id)), rest = ids.filter(id => !/^(chy|chs|inv|ivs|note|acc):/.test(id));
-    return names.size * rxCardSec() + ids.filter(id => /^(chy|inv):/.test(id)).length * p.play + ids.filter(id => /^(chs|ivs):/.test(id)).length * p.read * 1.3 + (notes.length ? rxCardSec() + notes.length * 2 * p.read : 0) + rest.reduce((a, id) => a + 3 * p[rxBlockOf(id)] + 3, 0);
+  /* Seconds. For each place in a row that asks, by kind, and on a page that teaches: a guess at first, and your own pace once there is one. */
+  function rxLinePace() { return Object.assign({ n: 2, c: 3.8, s: 3.8, card: 3.6 }, rxTeacher().linePace || {}); }
+  // what asking for a thing takes: its place in a row and a share of the ones that are there to fill it, or a question to itself
+  function rxAskSec(id) { const k = rxRowKind(id); return k ? rxLinePace()[k] * 1.25 : rxPace()[rxBlockOf(id)] * 1.2; }
+  const rxFours = (n) => Math.ceil(n / 3) * 4;   // three new chords come in rows of four
+  // what is new, shown and played from memory
+  function rxLearnSecs(ids) {
+    const p = rxPace(), q = rxLinePace(), keys = (re) => new Set(ids.filter(id => re.test(id)).map(rxKey)).size, notes = keys(/^(note|acc):/), rest = ids.filter(id => !rxRowKind(id));
+    return (2 * keys(/^ch[ys]:/) + keys(/^(inv|ivs):/)) * q.card + (rxFours(keys(/^chy:/)) + rxFours(keys(/^inv:/))) * q.c + (notes ? notes * q.card + (notes + 1) * q.n : 0) + rest.reduce((a, id) => a + (RX_PAGE.test(id) ? 1.5 : 2.5) * p[rxBlockOf(id)] + 3, 0);
   }
+  // and what is new and what is due, read off the page: the new chords twice
+  function rxSpotSecs(ids, held) {
+    const q = rxLinePace(), page = ids.filter(id => RX_PAGE.test(id)), chords = page.filter(id => rxRowKind(id) === "s");
+    return 2 * rxFours(chords.length) * q.s + page.filter(id => !chords.includes(id)).concat(held || []).reduce((a, id) => a + rxAskSec(id), 0);
+  }
+  const rxNewSecs = (ids) => rxLearnSecs(ids) + rxSpotSecs(ids);
   // the next chords, by name and on the page together. Those known one way already only need the other, so twice as many of them fit
   function rxNextChordIds(due) {
     const out = [], need = (n) => ["chy:" + n, "chs:" + n].filter(rxUnmet); let n = 0;
@@ -110,7 +122,9 @@
     if (notes >= 9) lanes.forEach(({ l, g }) => {
       if (extra >= (secs > 260 && begun >= 2 ? 2 : 1)) return;
       const unmet = g.items.filter(rxUnmet), f = rxFacet(unmet[0]), turned = f === "inv";
-      let ids = turned ? unmet.slice(0, 3).flatMap(id => [id, rxTwin(id)].filter(x => x && rxUnmet(x))) : unmet.slice(0, unmet.length <= l.n + 1 && !rxIsRh(unmet[0]) ? unmet.length : l.n);
+      // both ways up of one chord at a time, or of two if there is room for them; or the same way up of three
+      const pairs = turned && g.items.some(id => /\|2$/.test(id)) && g.items.some(id => /\|1$/.test(id)), roots = [...new Set(unmet.map(id => rxKey(id).split("|")[0]))].slice(0, out.length + 8 <= most ? 2 : 1);
+      let ids = turned ? (pairs ? unmet.filter(id => roots.includes(rxKey(id).split("|")[0])) : unmet.slice(0, 3)).flatMap(id => [id, rxTwin(id)].filter(x => x && rxUnmet(x))) : unmet.slice(0, unmet.length <= l.n + 1 && !rxIsRh(unmet[0]) ? unmet.length : l.n);
       if (out.length + ids.length > most + 1 || (out.length && sec + rxNewSecs(ids) > 1.15 * secs)) return;
       take(ids); extra++;
     });
@@ -128,31 +142,29 @@
   // changes whenever anything on the record does
   function rxPlanMark(m) { let h = state.rhythmOn ? 5 : 0, n = 0; Object.keys(m.items).forEach(id => { const st = m.items[id]; n++; h = (h * 31 + (st.stage || 1) * 7 + Math.round((st.due || 0) / 60000) + (st.fails || 0)) % 2147483647; }); const d = rxM().daily; return `${n}|${h}|${d.date}${d.newCount}|${Object.keys(m.surely || {}).length}|${m.check ? 1 : 0}|${Object.keys(rxHitLog()).length}|${new Date().getHours()}`; }
   function rxWorkOut(more) {
-    const now = Date.now(), T = (more ? Math.min(8, rxLessonMins()) : rxLessonMins()) * 60, pace = rxPace(), ex = more ? null : rxExamToday(), inExam = new Set(ex && ex !== "final" ? rxTrackItems(ex) : []);
-    const cost = (ids, k) => ids.reduce((a, id) => a + pace[rxBlockOf(id)], 0) * (k || 1), due = rxDueIds(now).filter(id => RX_GROUP_OF[id] && !inExam.has(id));
+    const now = Date.now(), T = (more ? Math.min(8, rxLessonMins()) : rxLessonMins()) * 60, ex = more ? null : rxExamToday(), inExam = new Set(ex && ex !== "final" ? rxTrackItems(ex) : []);
+    const cost = (ids) => ids.reduce((a, id) => a + rxAskSec(id), 0), due = rxDueIds(now).filter(id => RX_GROUP_OF[id] && !inExam.has(id));
     const exam = ex ? (ex === "final" ? RX_FINAL_N : rxTrackItems(ex).length) * (ex === "rhythm" || ex === "scales" ? 9 : 4) : 0;
     const room = Math.max(0.3 * T, T - exam), reads = rxReadReady(), fine = !ex && rxLoad(true).ok, spare = RX_DAY_MOST - rxNewToday();
     const tRead = ex === "final" ? 90 : reads ? Math.max(76, 0.33 * room) : 0, tSongs = 0.2 * room, tBack = room - tRead - tSongs - (fine ? 0.2 * room : 0);
     // what is due, and when that is more than there is time for, whatever is likeliest to slip; the rest waits a day
-    let back = due; const again = 1.2;
-    if (cost(due, again) > tBack) {
+    let back = due;
+    if (cost(due) > tBack) {
       const risk = due.map(id => [id, rxRecall(id, now)]).sort((a, b) => a[1] - b[1]).map(x => x[0]); let sec = 0;
-      back = risk.filter(id => (sec += cost([id], again)) <= tBack);
+      back = risk.filter(id => (sec += cost([id])) <= tBack);
     }
-    const late = due.length - back.length, off = ex ? [] : rxSureIds().slice(0, 12); while (off.length && cost(back, again) + cost(off) > tBack) off.pop();
+    const late = due.length - back.length, off = ex ? [] : rxSureIds().slice(0, 12); while (off.length && cost(back) + cost(off) > tBack) off.pop();
     const want = T >= 900 ? 20 : 15, most = !fine ? 0 : Math.min(spare, late > 10 ? 0 : late || due.length > 40 ? 6 : due.length > 28 ? 11 : want);
-    const fresh = most > 0 ? rxFreshPick(most, room - tRead - tSongs - cost(back, again) - cost(off), new Set(back)) : [];
+    const fresh = most > 0 ? rxFreshPick(most, room - tRead - tSongs - cost(back) - cost(off), new Set(back)) : [];
     const rh = (l) => l.filter(rxIsRh), one = (l) => l.filter(id => !rxIsRh(id)), page = (l) => l.filter(id => RX_PAGE.test(id));
     // of what is due and stands on the page, the chords and some of the notes wait for “On the page”, so that what is new there comes mixed with what isn't
     const stand = page(one(back)), chords = stand.filter(id => /^(chs|ivs):/.test(id)).slice(0, 8), other = stand.filter(id => !chords.includes(id) && !/^(chs|ivs):/.test(id));
     let held = chords.concat(other.slice(0, Math.max(0, Math.min(8 - chords.length, Math.floor(other.length / 2))))); if (!page(fresh).length && held.length < 4) held = [];
     // a few songs with three chords, more with more
     const known = new Set(Object.keys(rxM().items).concat(rxSureIds(), fresh).filter(id => /^chy:/.test(id))).size, rowSec = Object.assign({ read: 8, play: 11 }, rxTeacher().rowPace || {});
-    const songs = ex === "final" || known < 3 ? [] : rxPickHits(Math.max(2, Math.min(known < 6 ? 4 : known < 9 ? 6 : known < 15 ? 8 : 10, Math.round(tSongs / rowSec.play))), fresh, more ? 1 + ((state.guidedHistory || []).length % 50) : 0);
+    const songs = ex === "final" || known < 3 ? [] : rxPickHits(Math.max(2, Math.min(known < 6 ? 4 : known < 9 ? T >= 900 ? 8 : 6 : known < 15 ? T >= 900 ? 13 : 10 : T >= 900 ? 18 : 13, Math.round(tSongs / rowSec.play))), fresh, more ? 1 + ((state.guidedHistory || []).length % 50) : 0);
     const p = { more: !!more, ex, due: due.length, late, wait: !fine && !ex, back: one(back).filter(id => !held.includes(id)), off: one(off), held, fresh: one(fresh), rh: rh(back).concat(rh(off)), freshRh: rh(fresh), hits: songs, lines: 0 };
-    const spot = page(p.fresh);
-    p.sec = { exam, back: cost(p.back, again) + cost(p.off), fresh: Math.max(0, rxNewSecs(p.fresh) - spot.length * pace.read * 1.1), spot: (spot.length + held.length) * pace.read * 1.25, songs: songs.length * rowSec.play, rhythm: cost(p.rh, again) + rxNewSecs(p.freshRh), read: 0 };
-    if (!spot.length && !held.length) p.sec.spot = 0;
+    p.sec = { exam, back: cost(p.back) + cost(p.off), fresh: p.fresh.length ? rxLearnSecs(p.fresh) : 0, spot: rxSpotSecs(p.fresh, held), songs: songs.length * rowSec.play, rhythm: cost(p.rh) + (p.freshRh.length ? rxLearnSecs(p.freshRh) : 0), read: 0 };
     const spent = Object.values(p.sec).reduce((a, x) => a + x, 0), nNo = Object.keys(rxM().items).concat(fresh).filter(id => /^note:/.test(id)).length;
     if (ex === "final") { if (state.rhythmOn) p.sec.read = 90; else if (reads) p.sec.read = (p.lines = 2) * rxReadSec(); }
     else if (reads || (fresh.some(id => /^note:/.test(id)) && rxReadWith(fresh))) { p.lines = more ? 2 : Math.max(2, Math.min(rxLinesMost(nNo), Math.round(0.5 * T / rxReadSec()), Math.round((T - spent) / rxReadSec()))); p.sec.read = p.lines * rxReadSec(); }
@@ -173,38 +185,57 @@
     rxMix(ids).forEach(id => (by[kind(id)] = by[kind(id)] || []).push(id));
     return Object.values(by).flatMap(l => { const at = Math.random(); return l.map((id, i) => [(i + 0.15 + 0.7 * at) / l.length, id]); }).sort((a, b) => a[0] - b[0]).map(x => x[1]);
   }
-  // notes shown in order, and then as a line in another order, long enough to be worth reading
-  function rxNoteScript(ids) {
-    const put = (id) => rxFacet(id) === "acc" ? rxKey(id) : rxKey(id), row = (l) => `row:n|C|${l.map(put).join()}`, same = (a, b) => a.join() === b.join();
-    let turn = rxMix(ids); for (let k = 0; k < 12 && ids.length > 2 && (same(turn, ids) || same(turn, ids.slice().reverse())); k++) turn = rxMix(ids);
-    while (turn.length < Math.min(5, ids.length + 2)) { const more = ids.filter(id => id !== turn[turn.length - 1] && id !== turn[turn.length - 2]); turn.push((more.length ? more : ids.filter(id => id !== turn[turn.length - 1]))[Math.floor(Math.random() * Math.max(1, more.length))] || ids[0]); }
-    return [{ k: "card", id: row(ids), meets: ids }].concat(ids.length > 1 ? [{ k: "row", id: row(turn) }] : []);
+  // lists put through one another as evenly as they go, each in its own order, so that no two of a kind come in a lump
+  const rxWeave = (lists) => lists.filter(l => l.length).flatMap((l, k) => l.map((e, i) => [(i + 0.3 + 0.1 * k) / l.length, e])).sort((a, b) => a[0] - b[0]).map(x => x[1]);
+  function rxBackScript(s, plan) {
+    const r = rxAskRows(plan.back.map(id => ({ id, as: "test" })).concat(plan.off.map(id => ({ id, as: "sure" }))), { s });
+    return rxWeave([r.n, r.c, r.s, rxMix(r.one)]);
   }
-  function rxLearnScript(ids) {
-    const out = [], has = new Set(ids), three = (l) => { const o = []; for (let i = 0; i < l.length; i += l.length - i === 4 ? 4 : 3) o.push(l.slice(i, i + (l.length - i === 4 ? 4 : 3))); return o; };
-    // shown one after another, and then each asked for with nothing to look at. The last one shown is not the first one asked
-    const teach = (l, show, ask) => three(l).forEach(set => { set.forEach(x => out.push(Object.assign({ k: "card" }, show(x)))); let q = rxMix(set); if (q.length > 1 && q[0] === set[set.length - 1]) q = q.slice(1).concat(q[0]); q.forEach(x => ask(x) && out.push(ask(x))); });
+  const RX_CARD_WIDE = 296;   // how much room the chords on one page of teaching may take, in the drawing's units, with a letter beside each note
+  // threes, or two pairs when there are four; and fewer where they have so many sharps and flats that they would crowd one another
+  function rxSets(l, wide) {
+    const o = [], n = l.length; for (let i = 0; i < n;) { let k = n - i === 4 ? (wide ? 2 : 4) : Math.min(3, n - i); while (wide && k > 1 && rxChordsWide(l.slice(i, i + k), true) > RX_CARD_WIDE) k--; o.push(l.slice(i, i + k)); i += k; }
+    return o;
+  }
+  /* What is new is shown, and a page later played with nothing to look at: one set, then the next, then the first from memory. That page in between is
+     what makes it remembering rather than repeating. */
+  function rxLearnScript(s, ids) {
+    const has = new Set(ids), sets = [], mine = (f) => ids.filter(id => f.includes(rxFacet(id)));
     [["chy", "chs"], ["inv", "ivs"]].forEach(([name, page]) => {
-      const keys = [...new Set(ids.filter(id => rxFacet(id) === name || rxFacet(id) === page).map(rxKey))]; if (!keys.length) return;
-      teach(keys, k => { const l = [`${name}:${k}`, `${page}:${k}`].filter(id => has.has(id)); return { id: l[0], meets: l }; }, k => ({ k: "ask", id: has.has(`${name}:${k}`) ? `${name}:${k}` : `${page}:${k}`, last: has.has(`${name}:${k}`) }));
+      const keys = [...new Set(mine([name, page]).map(rxKey))], byWord = {}, both = (c) => keys.includes(c + "|1") && keys.includes(c + "|2"); keys.forEach(k => { byWord[k.replace("|", "/")] = k; });
+      // a chord that is learned both ways up is shown beside the way it is known already: C, C/E and C/G
+      const three = [...new Set(keys.map(k => k.split("|")[0]))].filter(both);
+      three.map(c => [c, c + "/1", c + "/2"]).concat(rxSets(Object.keys(byWord).filter(w => !three.includes(w.split("/")[0])), true)).forEach(words => {
+        const set = words.map(w => byWord[w]).filter(Boolean), meets = set.flatMap(k => [`${name}:${k}`, `${page}:${k}`]).filter(id => has.has(id)), named = set.map(k => `${name}:${k}`).filter(id => has.has(id)), show = [{ k: "card", id: `row:s||${words.join()}`, meets }];
+        show.push({ k: "card", id: `row:s|b|${words.join()}`, meets, twice: 1 });   // and in the left hand
+        sets.push({ show, ask: named.length ? rxChordAsks("c", named.map(id => ({ id, as: "ask" })), has, { s, side: "r" }).map(e => Object.assign(e, { learn: 1 })) : [] });
+      });
     });
-    const notes = ids.filter(id => rxFacet(id) === "note"), accs = ids.filter(id => rxFacet(id) === "acc"); [notes, accs].forEach(l => { if (l.length) out.push(...rxNoteScript(l)); });
-    // the rest, a kind at a time
-    const rest = ids.filter(id => !/^(chy|chs|inv|ivs|note|acc|rh):/.test(id)), kinds = [...new Set(rest.map(rxFacet))];
-    kinds.forEach(f => teach(rest.filter(id => rxFacet(id) === f), id => ({ id, meets: [id] }), id => ({ k: "ask", id, last: !RX_PAGE.test(id) })));
-    return out;
+    // notes are shown in the order they lie on the staff, and asked in another
+    [mine(["note"]), mine(["acc"])].forEach(l => { if (l.length) sets.push({ show: [{ k: "card", id: `row:n|C|${l.map(rxKey).join()}`, meets: l }], ask: rxNoteAsks(l.map(id => ({ id, as: "ask" })), has, { s }).map(e => Object.assign(e, { learn: 1 })) }); });
+    // the rest, a kind at a time. The last one shown is not the first one asked
+    const rest = ids.filter(id => !/^(chy|chs|inv|ivs|note|acc|rh):/.test(id));
+    [...new Set(rest.map(rxFacet))].forEach(f => rxSets(rest.filter(id => rxFacet(id) === f)).forEach(set => {
+      let q = rxMix(set); if (q.length > 1 && q[0] === set[set.length - 1]) q = q.slice(1).concat(q[0]);
+      sets.push({ show: set.map(id => ({ k: "card", id, meets: [id] })), ask: q.map(id => ({ k: "ask", id, last: !RX_PAGE.test(id) })) });
+    }));
+    return sets.flatMap((x, i) => x.show.concat(i ? sets[i - 1].ask : [])).concat(sets.length ? sets[sets.length - 1].ask : []);
   }
-  // new things on the page once each, in among older ones, chords and notes by turns
-  function rxSpotScript(fresh, held, old) {
-    const how = {}; fresh.forEach(id => { how[id] = "ask"; }); (held || []).forEach(id => { how[id] = "due"; }); (old || []).forEach(id => { how[id] = "old"; });
-    const l = rxSpread(Object.keys(how)), near = (a, b) => { if (!a || !b || rxFacet(a) !== "note" || rxFacet(b) !== "note") return false; const p = POS_BY_ID[rxKey(a)], q = POS_BY_ID[rxKey(b)]; return p && q && p.clef === q.clef && Math.abs(p.d - q.d) <= 1; };
-    for (let i = 1; i < l.length - 1; i++) if (near(l[i - 1], l[i])) [l[i], l[i + 1]] = [l[i + 1], l[i]];
-    return l.map(id => ({ k: how[id], id, last: true }));
+  // new things on the page, in rows with older ones that are due and others you know; and the new chords a second time, on the other staff
+  function rxSpotScript(s, fresh, held) {
+    const r = rxAskRows(fresh.map(id => ({ id, as: "ask" })).concat((held || []).map(id => ({ id, as: "test" }))), { s }), chords = fresh.filter(id => rxRowKind(id) === "s");
+    if (chords.length) {
+      const low = chords.filter(id => rxLowMet(rxWord(id)));
+      r.s.push(...rxSets(low).flatMap(l => rxChordAsks("s", l.map(id => ({ id, as: "ask" })), new Set(fresh), { s, side: "b" })).filter(e => /^row:s\|b/.test(e.id)));
+    }
+    r.one.forEach(e => { e.last = true; });
+    return rxWeave([r.s, r.n, rxMix(r.one)]);
   }
   function rxDaySet(s, plan) {
-    Object.assign(s, { plan, part: "back", tests: rxSpread(plan.back), offs: rxSpread(plan.off), learn: rxLearnScript(plan.fresh), spot: rxSpotScript(plan.fresh.filter(id => RX_PAGE.test(id)), plan.held), songs: plan.hits.slice(), rhythm: plan.rh.slice(), freshRh: plan.freshRh.slice(), run: 0, shown: "" });
+    Object.assign(s, { plan, part: "back", songs: plan.hits.slice(), rhythm: plan.rh.slice(), freshRh: plan.freshRh.slice(), run: 0, shown: "", made: Object.fromEntries(plan.hits.map(h => [rxKey(h.id).split("|")[2], 1])) });
+    s.back = rxBackScript(s, plan); s.learn = rxLearnScript(s, plan.fresh); s.spot = rxSpotScript(s, plan.fresh.filter(id => RX_PAGE.test(id)), plan.held);
     s.songs0 = rxHitCount(rxHitKnow().names);
-    s.len = { back: s.tests.length + s.offs.length, fresh: s.learn.length, spot: s.spot.length, songs: s.songs.length };
+    s.len = { back: s.back.length, fresh: s.learn.length, spot: s.spot.length, songs: s.songs.length };
   }
 
   /* ---------- the next question ---------- */
@@ -215,24 +246,40 @@
     const cold = (ch.no || {})[id] || ((ch.none || {})[fam] && rxKin(id).filter(x => rxPeak(x) >= 2).length < 3);
     return { id, kind: sure || (!cold && rxCanTry(id)) ? "try" : "study", sure, from };
   }
-  // what is due, and in among it what you probably know
-  function rxNextBack(s) {
-    const a = s.tests.length, b = s.offs.length, near = (id) => !(rxFacet(id) === "note" && s.lastNote && (() => { const p = POS_BY_ID[rxKey(id)]; return p && p.clef === s.lastNote.clef && Math.abs(p.d - s.lastNote.d) <= 1; })());
-    const from = b && Math.random() * (a + b) >= a ? s.offs : s.tests, k = Math.max(0, from.slice(0, 4).findIndex(id => id !== s.lastId && near(id))), id = from.splice(k, 1)[0];
-    return from === s.tests ? { id, kind: "test" } : { id, kind: "try", sure: true, from: "offs" };
+  /* How each place in a row counts when its turn comes. Something that has been tested since the row was written, or isn't due any longer, is there for
+     company. null: there is something in it that hasn't been met after all, or nothing in it is asked. */
+  function rxRoles(e) {
+    const as = {}; if (!rxRowIds(e.id).flat().every(id => rxSt(id) || (e.as[id] === "sure" && rxSure(id)))) return null;
+    Object.entries(e.as).forEach(([id, how]) => { const st = rxSt(id); if (how === "sure" ? !st : how === "test" ? rxIsDue(st) : true) as[id] = how === "own" && rxIsDue(st) ? "test" : how; });
+    return Object.keys(as).length ? as : null;
   }
+  const rxRowDeal = (e, as) => ({ id: e.id, kind: "row", block: rxBlockOf(e.id), as, learn: !!e.learn });
   // the next entry of a script, passing over any that has nothing to stand on: a card already met, or a question whose card never came
   function rxScriptPick(s, from) {
     while (s[from] && s[from].length) {
-      const e = s[from].shift(), base = { id: e.id, from, e };
-      if (e.k === "card") { const meets = e.meets.filter(id => !rxSt(id)); if (meets.length) return Object.assign(base, { kind: "study", meets }); continue; }
-      if (e.k === "row") { if (rxRowIds(e.id).flat().every(id => rxSt(id))) return Object.assign(base, { kind: "row", block: rxBlockOf(e.id), learn: true }); continue; }
-      if (!rxSt(e.id)) continue;
-      if (e.k === "due") { if (rxIsDue(rxSt(e.id))) return Object.assign(base, { kind: "test" }); continue; }
-      if (e.k === "old") return Object.assign(base, { kind: "drill", drill: { id: e.id, run: 0, reps: 0, spacer: true } });
-      return Object.assign(base, { kind: "step", step: { id: e.id, at: 0, last: !!e.last, misses: 0 } });
+      const e = s[from].shift(), base = { id: e.id, from, e }, st = rxSt(e.id);
+      if (e.k === "card") {
+        const meets = e.meets.filter(id => !rxSt(id));
+        // the same chords in the left hand, straight after the right
+        if (meets.length || (e.twice && e.meets.some(id => (s.introduced || []).includes(id)))) return Object.assign(base, { kind: "study", meets, twice: !!e.twice });
+      } else if (e.k === "line") {
+        const as = rxRoles(e); if (as) return Object.assign(base, rxRowDeal(e, as));
+        // whatever in it can still be asked goes into another row
+        const rest = Object.entries(e.as).filter(([id, how]) => how === "sure" ? rxSure(id) : rxSt(id) && (how !== "test" || rxIsDue(rxSt(id))));
+        if (rest.length && rest.length < rxRowIds(e.id).flat().length) { const r = rxAskRows(rest.map(([id, how]) => ({ id, as: how })), { s }); s[from].unshift(...[...r.n, ...r.c, ...r.s].filter(rxRoles)); }
+      } else if (e.k === "sure") { if (rxSure(e.id)) return Object.assign(base, { kind: "try", sure: true }); }
+      else if (!st) continue;
+      else if (e.k === "test") { if (rxIsDue(st)) return Object.assign(base, { kind: "test" }); }
+      else return Object.assign(base, { kind: "step", step: { id: e.id, at: 0, last: !!e.last, misses: 0 } });
     }
     return null;
+  }
+  /* What was missed comes back in a row, with whatever else was missed and otherwise with things you know, so that it has to be told from them. What can't
+     stand in a row comes back by itself. */
+  function rxAgain(s, x, more) {
+    const kind = rxRowKind(x.id); if (!kind) return rxStep(x);
+    const set = [x].concat(more.filter(y => y !== x && y.id !== x.id && rxRowKind(y.id) === kind)).slice(0, kind === "n" ? 5 : 4), e = rxAskRows(set.map(y => ({ id: y.id, as: "again" })), { s, same: 1 })[kind][0], as = e && e.k === "line" && rxRoles(e);
+    return as ? Object.assign(rxRowDeal(e, as), { again: true }) : rxStep(x);
   }
   function rxSongPick(s) {
     while (s.songs.length) {
@@ -245,21 +292,18 @@
     if (s.teach) { const id = s.teach; s.teach = ""; if (!rxSt(id)) return { id, kind: "study" }; }   // tried and not known: now it is shown
     for (let guard = 0; guard < 12 && s.part; guard++) {
       // what was missed comes back a few questions later, whichever step that falls in
-      const rhythm = s.part === "rhythm", steps = s.steps.filter(x => rxIsRh(x.id) === rhythm).sort((a, b) => a.at - b.at), last = (s.recent || []).slice(rhythm ? -1 : -3), ready = steps.filter(x => x.at <= s.n && !last.includes(x.id));
-      if (s.part === "back") {
-        if (ready.length) return rxStep(ready[0]);
-        if (s.tests.length + s.offs.length) return rxNextBack(s);
-      } else if (s.part === "fresh" || s.part === "spot") {
+      const rhythm = s.part === "rhythm", steps = s.steps.filter(x => rxIsRh(x.id) === rhythm).sort((a, b) => a.at - b.at), last = (s.recent || []).slice(rhythm ? -1 : -3), ready = steps.filter(x => x.at <= s.n && !last.includes(x.id)), again = (x, all) => rxAgain(s, x, all ? steps : steps.filter(y => y.at <= s.n + 1));
+      if (s.part === "back" || s.part === "fresh" || s.part === "spot") {
         // but not in between the cards of one set
-        const list = s.part === "fresh" ? s.learn : s.spot, midSet = s.part === "fresh" && list[0] && list[0].k === "card" && s.lastKind === "study";
-        if (ready.length && !midSet) return rxStep(ready[0]);
-        const p = rxScriptPick(s, s.part === "fresh" ? "learn" : "spot"); if (p) return p;
+        const from = { back: "back", fresh: "learn", spot: "spot" }[s.part], list = s[from], midSet = s.part === "fresh" && list[0] && list[0].k === "card" && s.lastKind === "study";
+        if (ready.length && !midSet) return again(ready[0]);
+        const p = rxScriptPick(s, from); if (p) return p;
       } else if (s.part === "songs") {
-        // a question alone between one song and the next, at most
-        if (ready.length && s.run < 1) { s.run++; return rxStep(ready[0]); }
+        // one row of what was missed between one song and the next, at most
+        if (ready.length && s.run < 1) { s.run++; return again(ready[0]); }
         const r = rxSongPick(s); if (r) { s.run = 0; return r; }
-        // whatever is still waiting for its turn is asked now, if anything has come since; otherwise it has had enough for one day
-        const next = steps.find(x => !last.slice(-2).includes(x.id)); if (next) return rxStep(next);
+        // whatever is still waiting for its turn is asked now, so that nothing missed is left at that
+        const next = steps.find(x => !last.slice(-1).includes(x.id)); if (next) return again(next, true);
       } else if (rhythm) {
         if (ready.length) return rxStep(ready[0]);
         const both = s.rhythm.length && s.freshRh.length, open = new Set(steps.map(x => x.id)).size;
@@ -287,16 +331,16 @@
       s.steps = (s.steps || []).filter(x => !rxIsRh(x.id)); if (s.cur && !s.cur.done && rxIsRh(s.cur.id)) s.cur = null;
     }
     const items = rxM().items, due = new Set(rxDueIds(Date.now()));
-    s.tests = (s.tests || []).filter(id => items[id] && due.has(id)); s.rhythm = (s.rhythm || []).filter(id => items[id] ? due.has(id) : rxSure(id));
-    s.offs = (s.offs || []).filter(rxSure); s.freshRh = (s.freshRh || []).filter(id => !items[id]);
-    const coming = new Set((s.learn || []).filter(e => e.k === "card").flatMap(e => e.meets));
-    s.learn = (s.learn || []).filter(e => e.k === "card" ? e.meets.some(id => !items[id]) : rxFacet(e.id) === "row" || items[e.id] || coming.has(e.id));
-    s.spot = (s.spot || []).filter(e => e.k === "due" ? items[e.id] && due.has(e.id) : items[e.id] || coming.has(e.id)); s.songs = s.songs || [];
+    s.rhythm = (s.rhythm || []).filter(id => items[id] ? due.has(id) : rxSure(id)); s.freshRh = (s.freshRh || []).filter(id => !items[id]); s.songs = s.songs || [];
+    // rows are looked at again when their turn comes (rxRoles); one with nothing left to ask in it goes now
+    const coming = new Set((s.learn || []).filter(e => e.k === "card").flatMap(e => e.meets)), today = (id) => !!items[id] && items[id].introDay === rxMemToday();
+    const stands = (e) => e.k === "line" ? Object.entries(e.as).some(([id, how]) => how === "test" ? due.has(id) : how === "sure" ? rxSure(id) : items[id] || coming.has(id)) : e.k === "card" ? e.meets.some(id => !items[id]) || (!!e.twice && e.meets.some(today)) : e.k === "test" ? due.has(e.id) : e.k === "sure" ? rxSure(e.id) : items[e.id] || coming.has(e.id);
+    ["back", "learn", "spot"].forEach(k => { s[k] = (s[k] || []).filter(stands); });
     ["steps", "drill"].forEach(l => { s[l] = (s[l] || []).filter(x => items[x.id]); });
   }
 
   /* ---------- how far along ---------- */
-  const rxPartLeft = (s, k) => k === "back" ? s.tests.length + s.offs.length : k === "fresh" ? s.learn.length : k === "spot" ? s.spot.length : k === "songs" ? s.songs.length : 0;
+  const rxPartLeft = (s, k) => (s[{ back: "back", fresh: "learn", spot: "spot", songs: "songs" }[k]] || []).length;
   function rxDayDone(s) {
     const p = s.plan, steps = s.steps.filter(x => rxIsRh(x.id)).length, rh = p.rh.length + p.freshRh.length, frac = {}, now = s.cur && !s.cur.done && s.cur.pick && s.cur.pick.from ? 1 : 0;
     ["back", "fresh", "spot", "songs"].forEach(k => { const n = s.len[k]; frac[k] = n ? 1 - Math.min(n, rxPartLeft(s, k) + (s.part === k ? now : 0)) / n : 1; });
@@ -328,8 +372,8 @@
      What the step is, what is in it and why, for as long as it takes to read. Nothing has to be pressed. */
   function rxStepSay(s, part) {
     const p = s.plan, at = p.steps.indexOf(part), ids = p.fresh, chords = [...new Set(ids.filter(id => /^ch[ys]:/.test(id)).map(rxKey))];
-    const say = { back: "What you learned before, while it’s due.", fresh: rxFreshIdea(ids), spot: p.held.length && ids.some(id => RX_PAGE.test(id)) ? "Play what you see. Today’s are mixed in with older ones." : "Play what you see.", songs: "Four chords from each song, written out or by name.", rhythm: "Play it on G, with the beat.", read: "Music you haven’t seen. Keep going, even past a slip." }[part];
-    const what = part === "fresh" ? rxFreshNames(ids) : part === "songs" ? (chords.length ? `With ${rxAndList(chords.map(k => RX_CHORD[k].symbol))}` : "") : "";
+    const say = { back: "What you learned before, a line at a time.", fresh: rxFreshIdea(ids), spot: p.held.length && ids.some(id => RX_PAGE.test(id)) ? "Play what you see. Today’s are mixed in with older ones." : "Play what you see.", songs: "Four chords from each song, written out or by name.", rhythm: "Play it on G, with the beat.", read: "Music you haven’t seen. Keep going, even past a slip." }[part];
+    const what = part === "fresh" ? rxUp(rxFreshNames(ids)) : part === "songs" ? (chords.length ? `With ${rxAndList(chords.map(k => RX_CHORD[k].symbol))}` : "") : "";
     return { at: at + 1, of: p.steps.length, name: RX_PART[part], what, say };
   }
   // how long a card stays: the time it takes to read, and a moment to put your hands back
@@ -356,7 +400,6 @@
   function rxWhy() { const c = rxMem.s && rxMem.s.cur; return !c || rxPlaying !== "lesson" ? "" : c.why != null ? c.why : c.why = c.done ? "" : rxWhyNow(rxMem.s, c); }
   function rxWhyNow(s, c) {
     if (/^(chy|inv):/.test(c.id) && c.kind === "step") return "";   // the line over the name says it
-    const st = rxSt(c.id);
     if (c.kind === "study" && rxFacet(c.id) === "row") { const l = [...new Set(rxRowIds(c.id).flat().map(id => (RX_GROUP_OF[id] || {}).tip))].filter(Boolean); return l.length === 1 ? l[0] : ""; }
     if (c.kind === "step") return c.pick.step.again ? "You missed this one earlier" : c.pick.from === "learn" ? "Now without help" : "";
     if (c.kind === "quiz") return s.log.filter(q => q.kind === "quiz").length < 2 ? "Play it if you know it. If you don’t, just wait." : "";
@@ -365,10 +408,13 @@
     return "";
   }
   function rxRowWhy(c) {
-    if (c.pick.hit) return `${c.pick.hit[1]}, ${c.pick.hit[2]}`;
-    const s = rxMem.s, [kind, , list] = rxKey(c.id).split("|"); if (kind === "n") return c.pick.learn ? "Now without help, in another order" : "Read them as one line";
+    const s = rxMem.s, [kind, how, list] = rxKey(c.id).split("|"), hand = kind === "c" ? rxUp(RX_HAND[how]) : "";   // chords asked by name say which hand
+    if (c.pick.hit) return `${hand ? `${hand}. ` : ""}${c.pick.hit[1]}, ${c.pick.hit[2]}`;
+    if (c.pick.again) return hand || "You missed some of these earlier";
+    if (kind === "n") return c.pick.learn ? "The same notes in another order" : how !== "C" ? "Mind the key signature" : "Read them as one line";
     const song = rxRowSong(list.split(",")), fresh = [...new Set(list.split(",").map(x => x.split("/")[0]))].filter(x => (s.introduced || []).includes((kind === "s" ? "chs:" : "chy:") + x)).map(x => RX_CHORD[x].symbol);
-    return song ? `As in “${song}”` : fresh.length ? `With ${rxAndList(fresh)}, new today` : "";
+    const say = song ? `As in “${song}”` : fresh.length ? `With ${rxAndList(fresh)}, new today` : "";
+    return !hand ? say : say ? `${hand}, ${say[0].toLowerCase()}${say.slice(1)}` : hand;
   }
 
   /* ---------- the plan in words ---------- */

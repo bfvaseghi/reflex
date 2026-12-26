@@ -299,15 +299,22 @@
     if (!col || rxCard) return marks;   // under the card at the start of a step the keys are at rest
     if (rxPlaying === "lesson" && rxMemRhythm) { const c = rxMem.s && rxMem.s.cur; marks.set(67, { tone: c && c.kind === "study" && !c.done ? "new" : "blue", name: "G", fg: null }); return marks; }   // a rhythm is played on one key, and it stays lit
     const lit = (n, tone) => marks.set(n.midi, { tone, name: rxNoteName(n), fg: n.fg || n.finger || null });
+    // a line that is over: the keys rest if all of it was right, and otherwise show how the place that was missed goes. New notes stay lit together
+    const over = rxLineOver();
+    if (over) {
+      if (over.miss >= 0) currentCols[over.miss].notes.forEach(n => lit(n, "blue"));
+      else if (over.study) (col.notes.length > 1 ? [col] : currentCols).forEach(c => c.notes.forEach(n => lit(n, "ok")));
+      return marks;
+    }
     const given = currentCols.find(c => c.rxGiven);
     if (given) given.notes.forEach(n => lit(n, "pale"));
     const study = !!rxAns && (rxAns.kind === "study" || rxTrying());   // something new is purple; an answer shown is blue
-    if (study && currentCols.length > 1) currentCols.forEach((c, i) => { if (i !== activeColIdx && !c.rxGiven) c.notes.forEach(n => lit(n, n.solved ? "done" : "soon")); });
+    if (study && currentCols.length > 1 && !(rxShowing() && currentCols[0].notes.length > 1)) currentCols.forEach((c, i) => { if (i !== activeColIdx && !c.rxGiven) c.notes.forEach(n => lit(n, n.solved ? "done" : "soon")); });
     if (rxAns && rxAns.kind !== "warm") {
       if (rxAns.all && rxAns.kind === "reveal") currentCols.slice(activeColIdx + 1).forEach(c => c.notes.forEach(n => lit(n, "pale")));
       col.notes.forEach(n => lit(n, n.solved ? "ok" : study ? "new" : "blue"));
       if (!col.notes.every(n => n.solved)) rxHeardKeys().forEach(m => { if (!col.notes.some(n => n.midi === m)) marks.set(m, { tone: "no", name: (Array.isArray(rxAns.heard) && rxHeardNames[((m % 12) + 12) % 12]) || formatMidiNoteName(m, rxFlatsHere()).replace(/-?\d+$/, "").replace("#", "♯").replace("b", "♭") }); });
-    } else if (col.notes.length > 1) col.notes.filter(n => n.solved).forEach(n => lit(n, "ok"));   // the part of a chord heard so far
+    } else if (col.notes.length > 1 && !(rxPlaying === "lesson" && currentCols.length > 1 && col.notes.every(n => n.solved))) col.notes.filter(n => n.solved).forEach(n => lit(n, "ok"));   // the part of a chord heard so far. In a row the page itself turns green, and the keys stay at rest instead of flashing after every chord
     return marks;
   }
   function rxPanel() {
@@ -479,8 +486,15 @@
      joined by beams, the time signature once at the start and a bar number at the head of each line.
      A line for one hand has only that hand's staff. Chords are named over the bar where the piece names them.
      opt: size on a phone, staff "t" or "b" for one hand, now (the bar you are on), onBar(i) when one is tapped, color(k, column) for the marks after a take.
-     fit: a line to be read. It is set in two rows on a phone, more if they are full, and in one where there is room, as large as fit.most and the height
-     fit.H let it be; and its staves stand in the same places whatever is written on them. */
+     fit: a line to be read. It is set in two rows on a phone, more if they are full, and in one where there is room, in the size fit.most unless it holds
+     more than that leaves room for; and its staves stand in the same places on every page, whatever is written on them. */
+  // Those places, worked out for a full page on this screen of the height H: where the first staff begins, and how far it is from one to the next.
+  // The staves of two hands take every other step
+  function rxReadPlaces(H, most, narrow) {
+    const rows = (unit, top) => Math.max(1, Math.min(top, Math.floor(H / (unit * most)))), one = rows(96, narrow ? 4 : 2), two = rows(190, narrow ? 2 : 1), step = Math.floor(Math.min(H / one, 104 * most));
+    const left = Math.min(H - (one - 1) * step - 40 * most, H - (two - 1) * 2 * step - 134 * most);   // what a full page leaves over
+    return { first: Math.round(Math.min(left / 2 + Math.min(6, left / 20), left - 26 * most)), step };
+  }
   function rxEngrave(box, piece, idxs, opt) {
     const VF = window.Vex && window.Vex.Flow; box.innerHTML = ""; if (!VF || !idxs.length) return;
     const fit = opt.fit, one = opt.staff || "", gap = one ? 0 : 94, L = fit ? one ? 7 : 20 : one ? 3 : 15, R = fit ? 7 : 3, tail = fit ? 8 : 20, W = Math.max(280, box.clientWidth || 340);
@@ -511,10 +525,11 @@
       });
       const voice = (list) => new VF.Voice({ num_beats: 4, beat_value: 4 }).setMode(soft).addTickables(list), vs = (one ? [rs[one]] : [rs.t, rs.b]).map(voice), fmt = new VF.Formatter();
       vs.forEach(v => fmt.joinVoices([v]));
-      return { bi, rs, vs, cols, fmt, fingers, names: piece.bars[bi].names, need: fit ? plain + tail + Math.max(30, 20 * Math.max(new Set(cols.map(c => c.rxAt)).size, ...(one ? [one] : ["t", "b"]).map(h => rs[h].length)), fmt.preCalculateMinTotalWidth(vs) + 6) : Math.max(38 + 25 * new Set(cols.map(c => c.rxAt)).size, fmt.preCalculateMinTotalWidth(vs) * 1.06 + 26) };
+      const many = Math.max(new Set(cols.map(c => c.rxAt)).size, ...(one ? [one] : ["t", "b"]).map(h => rs[h].length)), min = fit ? fmt.preCalculateMinTotalWidth(vs) : 0;   // need: with air between the notes; least: as close as they still read well
+      return { bi, rs, vs, cols, fmt, fingers, names: piece.bars[bi].names, least: plain + tail + Math.max(26, 17 * many, min + 2), need: fit ? plain + tail + Math.max(30, 20 * many, min + 6) : Math.max(38 + 25 * new Set(cols.map(c => c.rxAt)).size, fmt.preCalculateMinTotalWidth(vs) * 1.06 + 26) };
     });
     // lines: as few as will hold the bars, and among those the split that fills them most evenly
-    const N = bars.length, leadOf = (i) => fit ? front(bars[i].bi === 0 && m.ts) - plain : head + (bars[i].bi === 0 && m.ts ? 24 : 0), row = (i, e) => { const own = bars.slice(i, e), lead = leadOf(i); return { bars: own, lead, sum: lead + own.reduce((t, x) => t + x.need, 0) }; }; let lines = [], tall = 0, lift = 0;
+    const N = bars.length, leadOf = (i) => fit ? front(bars[i].bi === 0 && m.ts) - plain : head + (bars[i].bi === 0 && m.ts ? 24 : 0), row = (i, e) => { const own = bars.slice(i, e), lead = leadOf(i); return { bars: own, lead, sum: lead + own.reduce((t, x) => t + x.need, 0), least: lead + own.reduce((t, x) => t + x.least, 0) }; }; let lines = [], first = 0, step = 0, up = 0;
     if (fit) {
       const over = bars.some(b => b.names) ? 26 : 0, unit = (one ? 96 : 190) + over, memo = {};   // how much height a row takes, with room for notes on two ledger lines, and for names over it
       const share = (i, r) => {   // the bars from i on in r rows, the fullest of them as light as can be
@@ -523,9 +538,14 @@
         return memo[key] = b;
       };
       const from = W < 560 && N > 1 ? 2 : 1, tries = [...new Set([from, 2, 3, 4, 1])].filter(r => r <= N); let pick = null;
-      tries.forEach(r => { const [w, ends] = share(0, r), q = Math.min(fit.most, W / (w + L + R), fit.H / (r * unit)); if (!pick || q > pick.q * 1.15) pick = { q, ends }; });
-      k = pick.q > 0.985 * fit.most ? pick.q : Math.floor(20 * pick.q) / 20 || pick.q; width = W / k; tall = Math.min(fit.H / pick.ends.length, unit * fit.most + 12); lift = over / 2;
+      // as few rows as hold it in full size, and otherwise as many as make it largest
+      tries.forEach(r => { const ends = share(0, r)[1], w = Math.max(...ends.map((e, x) => row(x ? ends[x - 1] : 0, e).least)), q = Math.min(fit.most, W / (w + L + R), fit.H / (r * unit)); if (!pick || (pick.q < 0.985 * fit.most && q > pick.q * 1.03)) pick = { q, ends }; });
+      k = pick.q > 0.97 * fit.most ? Math.min(fit.most, pick.q) : Math.floor(20 * pick.q) / 20 || pick.q; width = W / k;
       pick.ends.forEach((e, x, l) => lines.push(row(x ? l[x - 1] : 0, e)));
+      const at = rxReadPlaces(fit.H, fit.most, W < 560), deep = (one ? 40 : 134) * k, more = lines.length - 1, under = 26 * k; first = at.first; step = Math.max(at.step * (one ? 1 : 2), Math.ceil(unit * k));
+      // a page with more on it than that begins higher, and then its rows close up
+      if (first + more * step + deep + under > fit.H) { first = Math.max(Math.round((26 + over) * k), Math.floor(fit.H - more * step - deep - under)); step = Math.min(step, Math.floor((fit.H - first - deep - under) / Math.max(1, more))); }
+      up = Math.round((step - deep + over * k) / 2);   // how far a row reaches over its staff
     }
     const room = width - L - R, best = [[0, 0, -1]];
     for (let e = 1; !fit && e <= N; e++) {
@@ -538,15 +558,15 @@
       best[e] = top;
     }
     for (let e = N; !fit && e > 0; e = best[e][2]) lines.unshift(row(best[e][2], e));
-    const loose = 1.45 * Math.min(...lines.map(l => (room - l.lead) / (l.sum - l.lead))), full = !fit ? 0 : Math.min(room, Math.max(...lines.map(l => l.lead + (l.sum - l.lead) * Math.min(loose, W < 560 ? 9 : 1.9))));
-    lines.forEach((l) => {
-      const div = document.createElement("div"); div.className = "page-line"; box.appendChild(div);
+    const loose = (fit && W < 560 ? 2.4 : 1.45) * Math.min(...lines.map(l => (room - l.lead) / (l.sum - l.lead))), full = !fit ? 0 : Math.min(room, Math.max(...lines.map(l => l.lead + (l.sum - l.lead) * Math.min(loose, W < 560 ? 9 : 1.9))));
+    lines.forEach((l, ln) => {
+      const div = document.createElement("div"); div.className = "page-line"; if (fit && !ln) div.style.marginTop = `${first - up}px`; box.appendChild(div);
       const rend = new VF.Renderer(div, VF.Renderer.Backends.SVG); rend.resize(width, 260);
-      const ctx = rend.getContext(), natural = l.sum - l.lead, spread = fit ? Math.min(loose, (full - l.lead) / natural) : l.sum < room * 0.5 ? 1.5 : (room - l.lead) / natural;
+      const ctx = rend.getContext(), natural = l.sum - l.lead, spread = fit ? Math.min(loose, (full - l.lead) / natural) :  l.sum < room * 0.5 ? 1.5 : (room - l.lead) / natural;
       let x = L; const at = [], said = [], open = [];   // open: notes held over a barline
       l.bars.forEach((b, i) => {
         b.rs.ties = b.rs.ties.filter(([p, q]) => { if (p && q) return true; open.push({ i, h: b.rs.t.includes(p || q) ? "t" : "b", p, q }); return false; });
-        const w = b.need * spread + (i ? 0 : l.lead), o = { fill_style: RX_LINE }, make = (y) => { const v = new VF.Stave(x, y, w, o); v.setDefaultLedgerLineStyle({ strokeStyle: RX_LINE, lineWidth: 1.4 }); return v; }, T = make(26), B = one ? T : make(26 + gap), staves = one ? [[one === "t" ? "treble" : "bass", T]] : [["treble", T], ["bass", B]];
+        const w = (fit && spread < 1 ? b.least + (b.need - b.least) * Math.max(0, (full - l.least) / Math.max(1, l.sum - l.least)) : b.need * spread) + (i ? 0 : l.lead), o = { fill_style: RX_LINE }, make = (y) => { const v = new VF.Stave(x, y, w, o); v.setDefaultLedgerLineStyle({ strokeStyle: RX_LINE, lineWidth: 1.4 }); return v; }, T = make(26), B = one ? T : make(26 + gap), staves = one ? [[one === "t" ? "treble" : "bass", T]] : [["treble", T], ["bass", B]];
         if (!i) staves.forEach(([clef, v]) => { v.addClef(clef); if (vexKs) v.addKeySignature(vexKs); if (b.bi === 0 && m.ts) v.addTimeSignature(m.ts); });
         ctx.setFillStyle(RX_INK); ctx.setStrokeStyle(RX_INK);
         staves.forEach(([, v]) => v.setContext(ctx).draw());
@@ -572,8 +592,8 @@
       let top = fit ? 58 : 20, bot = 26 + (one ? 84 : gap + 84);   // the staff begins at 66; a page of a piece leaves more room between its lines
       try { svg.querySelectorAll("path,rect,text").forEach(el => { const q = el.getBBox(); if (q.width || q.height) { top = Math.min(top, q.y); bot = Math.max(bot, q.y + q.height); } }); } catch (_) {}
       // the names of the chords stand on one level, over everything in the line
-      if (said.length) { const y = Math.min(top - 7, 50); said.forEach(([nx, name]) => { const g = document.createElementNS(ns, "g"); g.innerHTML = muSym(nx, y, name, 21, "blue").replace('text-anchor="middle"', 'text-anchor="start"'); svg.appendChild(g); }); top = y - 19; }
-      const h = fit ? tall / k : Math.ceil(bot - Math.floor(top - 14) + 6), y0 = fit ? 86 + gap / 2 - h / 2 - lift : Math.floor(top - 14), num = document.createElementNS(ns, "text");
+      if (said.length) { const y = Math.min(top - 7, 50); said.forEach(([nx, name]) => { const g = document.createElementNS(ns, "g"); g.setAttribute("stroke", "none"); g.innerHTML = muSym(nx, y, name, 21, "blue").replace('text-anchor="middle"', 'text-anchor="start"'); svg.appendChild(g); }); top = y - 19; }
+      const h = fit ? step / k : Math.ceil(bot - Math.floor(top - 14) + 6), y0 = fit ? 66 - up / k : Math.floor(top - 14), num = document.createElementNS(ns, "text");
       // a line of a few bars needs no number until its second row, and an upbeat isn't counted
       if (!fit || l !== lines[0]) { num.setAttribute("x", L + 1); num.setAttribute("y", fit ? 54 : y0 + 11); num.setAttribute("class", "page-num"); num.setAttribute("stroke", "none"); num.textContent = l.bars[0].bi + (piece.up ? 0 : 1); svg.appendChild(num); }
       if (opt.onBar) at.forEach(b => {
@@ -583,8 +603,13 @@
         r.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); opt.onBar(b.bi); } });
         svg.insertBefore(r, svg.firstChild);
       });
-      svg.setAttribute("viewBox", `${fit ? ((L + full + R - width) / 2).toFixed(1) : 0} ${y0} ${width.toFixed(1)} ${h}`); svg.removeAttribute("width"); svg.removeAttribute("height"); svg.style.width = "100%"; svg.style.height = fit ? `${tall.toFixed(1)}px` : "auto";
+      svg.setAttribute("viewBox", `${fit ? ((L + full + R - width) / 2).toFixed(1) : 0} ${y0} ${width.toFixed(1)} ${h}`); svg.removeAttribute("width"); svg.removeAttribute("height"); svg.style.width = "100%"; svg.style.height = fit ? `${step}px` : "auto";
     });
+    // notes far under the last staff would run off a low screen: then, and only then, the page begins higher, as far as the highest note lets it
+    if (fit) {
+      const B = box.getBoundingClientRect(); let low = B.bottom, high = B.bottom; box.querySelectorAll(".vf-stavenote,.vf-beam,.page-line text").forEach(e => { const b = e.getBoundingClientRect(); if (b.height) { low = Math.max(low, b.bottom); high = Math.min(high, b.top); } });
+      const by = Math.min(Math.ceil(low - B.bottom), Math.floor(high - B.top)); if (by > 1) box.firstElementChild.style.marginTop = `${first - up - by}px`;
+    }
     return { rows: lines.map(l => l.bars.length), size: k };
   }
   /* Every note Reflex teaches, low to high on each staff, in the colour of how well it is known. The staff runs off both

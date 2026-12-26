@@ -1619,6 +1619,7 @@
     accidentals: false,
     showChordFirstCue: true,
     showTestStrip: false,
+    rhythmOn: false,
     micProfile: "room",
     tuningA4: 440,
     scaleKey: "C",
@@ -1670,6 +1671,7 @@
       state.accidentals = !!p.accidentals;
       if (typeof p.showChordFirstCue === "boolean") state.showChordFirstCue = p.showChordFirstCue;
       state.showTestStrip = !!p.showTestStrip;
+      state.rhythmOn = !!p.rhythmOn;
       if (["room", "digital", "quiet", "noisy"].includes(p.micProfile)) state.micProfile = p.micProfile;
       if ([438, 440, 442].includes(Number(p.tuningA4))) {
         state.tuningA4 = Number(p.tuningA4);
@@ -4628,6 +4630,16 @@
   // a track opens once the notes it reads have held a week
   const RX_TRACK_OPENS = { notes: [], rhythm: [], chords: [], scales: [], accidentals: RX_STAVES, intervals: ["N1", "N2", "N3", "N4"], keys: RX_STAVES.concat(["A1", "A2"]) };
   const RX_BLOCKS = ["read", "play", "rhythm"];
+  /* Rhythm is a subject of its own that a teacher does better, so it is off until it is switched on in Settings. Off, it is nowhere: not in the
+     lesson or the check, not under Memorize, and not counted in Stats. What was learned of it is kept for the day it comes back. */
+  const RX_BEAT_GROUPS = RX_GROUPS.filter(g => g.track === "rhythm"), RX_BEAT_AT = RX_GROUPS.indexOf(RX_BEAT_GROUPS[0]);
+  const rxHasRhythm = () => RX_GROUPS.includes(RX_BEAT_GROUPS[0]);
+  function rxRhythmSync() {
+    const on = !!state.rhythmOn; if (on === rxHasRhythm()) return;
+    if (on) RX_GROUPS.splice(RX_BEAT_AT, 0, ...RX_BEAT_GROUPS); else RX_GROUPS.splice(RX_BEAT_AT, RX_BEAT_GROUPS.length);
+    RX_BEAT_GROUPS.forEach(g => g.items.forEach(id => { if (on) RX_GROUP_OF[id] = g; else delete RX_GROUP_OF[id]; }));
+    [RX_TRACKS, RX_TOPICS].forEach(l => { const i = l.indexOf("rhythm"); if (on && i < 0) l.splice(1, 0, "rhythm"); else if (!on && i >= 0) l.splice(i, 1); });
+  }
 
   function rxM() {
     const t = rxTeacher();
@@ -4767,7 +4779,7 @@
     if (tr === "final" ? m.grad : m.cert[tr]) return false;
     const e = rxExam(tr), today = rxMemToday();
     if (e.passes.length >= 2 || e.attempts.some(a => a.d === today) || rxExamWaitDays(tr) > 0) return false;
-    if (tr === "final") return RX_TRACKS.every(t => m.cert[t]) && Object.keys(m.items).every(id => (m.items[id].stage || 1) >= 2);
+    if (tr === "final") return RX_TRACKS.every(t => m.cert[t]) && Object.keys(m.items).every(id => !RX_GROUP_OF[id] || (m.items[id].stage || 1) >= 2);
     return rxTrackReady(tr);
   }
   // one that has slipped since it was memorized only has to have held a week again
@@ -4794,14 +4806,14 @@
   // ahead: before the lesson, taking it that yesterday's new things will pass their check today
   function rxLoad(ahead) {
     const m = rxM(), today = rxMemToday(), now = Date.now();
-    const ids = Object.keys(m.items);
+    const ids = Object.keys(m.items).filter(id => RX_GROUP_OF[id]);
     const learning = ids.filter(id => (m.items[id].stage || 1) === 1 && m.items[id].introDay !== today && !(ahead && !m.items[id].fails && rxIsDue(m.items[id], now))).length;
     const struggling = ids.filter(id => (m.items[id].fails || 0) >= 2 && (m.items[id].stage || 1) === 1).length;
     return { learning, struggling, ok: learning <= 12 && struggling <= 4 };
   }
   function rxDueIds(now) {
     const m = rxM();
-    return Object.keys(m.items).filter(id => rxIsDue(m.items[id], now));
+    return Object.keys(m.items).filter(id => RX_GROUP_OF[id] && rxIsDue(m.items[id], now));
   }
   /* A review belongs to its day, so a lesson in the morning asks for the same things as one in the evening. What it does need is
      the gap itself: a night since it was last asked, and the whole wait of the stage it is at. */
@@ -11296,6 +11308,8 @@
       if (activeMode === "notes") dealPrompt();
     });
 
+    const optRhythmBtn = document.getElementById("optRhythmBtn"); rxSwitch(optRhythmBtn, state.rhythmOn);
+    optRhythmBtn.addEventListener("click", () => { state.rhythmOn = !state.rhythmOn; rxSwitch(optRhythmBtn, state.rhythmOn); rxRhythmSync(); saveState(); });
     const optTestBtn = document.getElementById("optTestStripBtn");
     const syncTestStripUI = () => rxSwitch(optTestBtn, state.showTestStrip);
     syncTestStripUI();
@@ -12194,6 +12208,7 @@
   function bootApp() {
     if (hasBooted || window.__REFLEX_GEN__ !== MY_BOOT_GEN) return;
     hasBooted = true;
+    rxRhythmSync();
     initDockAppIconAndManifest();
     ensureExternalLibrariesLoaded();
     buildBlankTestStrip();

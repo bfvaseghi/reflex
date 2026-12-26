@@ -24,6 +24,7 @@
 
   /* ---------- pages ---------- */
   function rxGo(view) {
+    rxRhythmSync();   // the record may have been brought in from another device
     if (view !== "topic" || rxView !== "topic") rxPicked.clear();
     rxView = view;
     document.body.dataset.view = view;
@@ -653,7 +654,7 @@
     rxTodayLine(check ? rxTodayList(RX_QUIZ.flatMap(l => rxQuizIds(l).slice(0, 2)), []) : done || rows.length ? rxTodayList(done ? seen : rows, []).map(x => ({ id: x.id, c: MU_K[rxShown(x.id)] })) : rxTodayList(back, fresh));
     // the plan, part by part, with the parts that are over ticked off; or, once it is over, what tomorrow brings
     rxEl("tdProgSub").textContent = rxProgramSay(); rxEl("tdProg").classList.toggle("hidden", check && !some);
-    rxEl("tdPlan").innerHTML = check ? `<div class="plan"><ol><li><b>First, the check</b><p>Notes, chords, rhythm and keys, quickly. What you know isn’t taught.</p></li><li><b>Then your lesson</b><p>Three new chords and a few notes, first from their names, then on the page, then in songs, and music to read.</p></li></ol></div>`
+    rxEl("tdPlan").innerHTML = check ? `<div class="plan"><ol><li><b>First, the check</b><p>Notes, chords, scales and keys, quickly. What you know isn’t taught.</p></li><li><b>Then your lesson</b><p>Three new chords and a few notes, first from their names, then on the page, then in songs, and music to read.</p></li></ol></div>`
       : done ? (rxTomorrowSay() ? `<p class="td-next">${rxEsc(rxTomorrowSay())}</p>` : "") : rxPlanHtml(plan);
     if (going && plan) { const f = rxMem.s.len ? rxDayDone(rxMem.s) : {}; rxEl("tdPlan").querySelectorAll("li").forEach(li => { const k = li.dataset.part; li.classList.toggle("is-over", f[k] >= 1); }); }
     const ios = /iPhone|iPad/.test(navigator.userAgent), alone = !!navigator.standalone || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);

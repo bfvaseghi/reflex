@@ -711,6 +711,8 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
         <button type="button" class="row row-btn" id="howBtn"><span><b>How a lesson works</b><small>What it does, and the studies behind it</small></span><svg class="chev"><use href="#i-next"/></svg></button>
         <div class="row"><span><b>What you know already</b><small id="quizHelp"></small></span>
           <button id="quizBtn" type="button" class="btn-soft">Check</button></div>
+        <div class="row"><span><b>Rhythm</b><small>A step of its own in the lesson, and a topic in Memorize</small></span>
+          <button id="optRhythmBtn" type="button" class="switch" role="switch">Off</button></div>
         <div class="row"><span><b>Answer on the screen</b><small>Tap the keys here instead of playing your piano</small></span>
           <button id="optTestStripBtn" type="button" class="switch" role="switch">Off</button></div>
         <div class="row"><span><b>Daily reminder</b><small id="remHelp">Repeats in your calendar</small></span>
@@ -2613,6 +2615,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     accidentals: false,
     showChordFirstCue: true,
     showTestStrip: false,
+    rhythmOn: false,
     micProfile: "room",
     tuningA4: 440,
     scaleKey: "C",
@@ -2664,6 +2667,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
       state.accidentals = !!p.accidentals;
       if (typeof p.showChordFirstCue === "boolean") state.showChordFirstCue = p.showChordFirstCue;
       state.showTestStrip = !!p.showTestStrip;
+      state.rhythmOn = !!p.rhythmOn;
       if (["room", "digital", "quiet", "noisy"].includes(p.micProfile)) state.micProfile = p.micProfile;
       if ([438, 440, 442].includes(Number(p.tuningA4))) {
         state.tuningA4 = Number(p.tuningA4);
@@ -4251,7 +4255,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
 
   /* ---------- stay current: a restored window can hold an old copy of the page, so ask the site which build is live ---------- */
   (function rxWatchBuild() {
-    const mine = "20261225-211148";
+    const mine = "20261225-212518";
     const check = () => {
       try {
         fetch("sw.js", { cache: "no-store" }).then(r => (r.ok ? r.text() : "")).then(txt => {
@@ -5622,6 +5626,16 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   // a track opens once the notes it reads have held a week
   const RX_TRACK_OPENS = { notes: [], rhythm: [], chords: [], scales: [], accidentals: RX_STAVES, intervals: ["N1", "N2", "N3", "N4"], keys: RX_STAVES.concat(["A1", "A2"]) };
   const RX_BLOCKS = ["read", "play", "rhythm"];
+  /* Rhythm is a subject of its own that a teacher does better, so it is off until it is switched on in Settings. Off, it is nowhere: not in the
+     lesson or the check, not under Memorize, and not counted in Stats. What was learned of it is kept for the day it comes back. */
+  const RX_BEAT_GROUPS = RX_GROUPS.filter(g => g.track === "rhythm"), RX_BEAT_AT = RX_GROUPS.indexOf(RX_BEAT_GROUPS[0]);
+  const rxHasRhythm = () => RX_GROUPS.includes(RX_BEAT_GROUPS[0]);
+  function rxRhythmSync() {
+    const on = !!state.rhythmOn; if (on === rxHasRhythm()) return;
+    if (on) RX_GROUPS.splice(RX_BEAT_AT, 0, ...RX_BEAT_GROUPS); else RX_GROUPS.splice(RX_BEAT_AT, RX_BEAT_GROUPS.length);
+    RX_BEAT_GROUPS.forEach(g => g.items.forEach(id => { if (on) RX_GROUP_OF[id] = g; else delete RX_GROUP_OF[id]; }));
+    [RX_TRACKS, RX_TOPICS].forEach(l => { const i = l.indexOf("rhythm"); if (on && i < 0) l.splice(1, 0, "rhythm"); else if (!on && i >= 0) l.splice(i, 1); });
+  }
 
   function rxM() {
     const t = rxTeacher();
@@ -5761,7 +5775,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     if (tr === "final" ? m.grad : m.cert[tr]) return false;
     const e = rxExam(tr), today = rxMemToday();
     if (e.passes.length >= 2 || e.attempts.some(a => a.d === today) || rxExamWaitDays(tr) > 0) return false;
-    if (tr === "final") return RX_TRACKS.every(t => m.cert[t]) && Object.keys(m.items).every(id => (m.items[id].stage || 1) >= 2);
+    if (tr === "final") return RX_TRACKS.every(t => m.cert[t]) && Object.keys(m.items).every(id => !RX_GROUP_OF[id] || (m.items[id].stage || 1) >= 2);
     return rxTrackReady(tr);
   }
   // one that has slipped since it was memorized only has to have held a week again
@@ -5788,14 +5802,14 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   // ahead: before the lesson, taking it that yesterday's new things will pass their check today
   function rxLoad(ahead) {
     const m = rxM(), today = rxMemToday(), now = Date.now();
-    const ids = Object.keys(m.items);
+    const ids = Object.keys(m.items).filter(id => RX_GROUP_OF[id]);
     const learning = ids.filter(id => (m.items[id].stage || 1) === 1 && m.items[id].introDay !== today && !(ahead && !m.items[id].fails && rxIsDue(m.items[id], now))).length;
     const struggling = ids.filter(id => (m.items[id].fails || 0) >= 2 && (m.items[id].stage || 1) === 1).length;
     return { learning, struggling, ok: learning <= 12 && struggling <= 4 };
   }
   function rxDueIds(now) {
     const m = rxM();
-    return Object.keys(m.items).filter(id => rxIsDue(m.items[id], now));
+    return Object.keys(m.items).filter(id => RX_GROUP_OF[id] && rxIsDue(m.items[id], now));
   }
   /* A review belongs to its day, so a lesson in the morning asks for the same things as one in the evening. What it does need is
      the gap itself: a night since it was last asked, and the whole wait of the stage it is at. */
@@ -12290,6 +12304,8 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
       if (activeMode === "notes") dealPrompt();
     });
 
+    const optRhythmBtn = document.getElementById("optRhythmBtn"); rxSwitch(optRhythmBtn, state.rhythmOn);
+    optRhythmBtn.addEventListener("click", () => { state.rhythmOn = !state.rhythmOn; rxSwitch(optRhythmBtn, state.rhythmOn); rxRhythmSync(); saveState(); });
     const optTestBtn = document.getElementById("optTestStripBtn");
     const syncTestStripUI = () => rxSwitch(optTestBtn, state.showTestStrip);
     syncTestStripUI();
@@ -13335,6 +13351,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
 
   /* ---------- pages ---------- */
   function rxGo(view) {
+    rxRhythmSync();   // the record may have been brought in from another device
     if (view !== "topic" || rxView !== "topic") rxPicked.clear();
     rxView = view;
     document.body.dataset.view = view;
@@ -13964,7 +13981,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     rxTodayLine(check ? rxTodayList(RX_QUIZ.flatMap(l => rxQuizIds(l).slice(0, 2)), []) : done || rows.length ? rxTodayList(done ? seen : rows, []).map(x => ({ id: x.id, c: MU_K[rxShown(x.id)] })) : rxTodayList(back, fresh));
     // the plan, part by part, with the parts that are over ticked off; or, once it is over, what tomorrow brings
     rxEl("tdProgSub").textContent = rxProgramSay(); rxEl("tdProg").classList.toggle("hidden", check && !some);
-    rxEl("tdPlan").innerHTML = check ? `<div class="plan"><ol><li><b>First, the check</b><p>Notes, chords, rhythm and keys, quickly. What you know isn’t taught.</p></li><li><b>Then your lesson</b><p>Three new chords and a few notes, first from their names, then on the page, then in songs, and music to read.</p></li></ol></div>`
+    rxEl("tdPlan").innerHTML = check ? `<div class="plan"><ol><li><b>First, the check</b><p>Notes, chords, scales and keys, quickly. What you know isn’t taught.</p></li><li><b>Then your lesson</b><p>Three new chords and a few notes, first from their names, then on the page, then in songs, and music to read.</p></li></ol></div>`
       : done ? (rxTomorrowSay() ? `<p class="td-next">${rxEsc(rxTomorrowSay())}</p>` : "") : rxPlanHtml(plan);
     if (going && plan) { const f = rxMem.s.len ? rxDayDone(rxMem.s) : {}; rxEl("tdPlan").querySelectorAll("li").forEach(li => { const k = li.dataset.part; li.classList.toggle("is-over", f[k] >= 1); }); }
     const ios = /iPhone|iPad/.test(navigator.userAgent), alone = !!navigator.standalone || (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
@@ -15988,7 +16005,7 @@ Is That All There Is|Peggy Lee|1969|1|0m 3m 10 0m`;
     return rxPlanHas.plan;
   }
   // changes whenever anything on the record does
-  function rxPlanMark(m) { let h = 0, n = 0; Object.keys(m.items).forEach(id => { const st = m.items[id]; n++; h = (h * 31 + (st.stage || 1) * 7 + Math.round((st.due || 0) / 60000) + (st.fails || 0)) % 2147483647; }); const d = rxM().daily; return `${n}|${h}|${d.date}${d.newCount}|${Object.keys(m.surely || {}).length}|${m.check ? 1 : 0}|${Object.keys(rxHitLog()).length}|${new Date().getHours()}`; }
+  function rxPlanMark(m) { let h = state.rhythmOn ? 5 : 0, n = 0; Object.keys(m.items).forEach(id => { const st = m.items[id]; n++; h = (h * 31 + (st.stage || 1) * 7 + Math.round((st.due || 0) / 60000) + (st.fails || 0)) % 2147483647; }); const d = rxM().daily; return `${n}|${h}|${d.date}${d.newCount}|${Object.keys(m.surely || {}).length}|${m.check ? 1 : 0}|${Object.keys(rxHitLog()).length}|${new Date().getHours()}`; }
   function rxWorkOut(more) {
     const now = Date.now(), T = (more ? Math.min(8, rxLessonMins()) : rxLessonMins()) * 60, pace = rxPace(), ex = more ? null : rxExamToday(), inExam = new Set(ex && ex !== "final" ? rxTrackItems(ex) : []);
     const cost = (ids, k) => ids.reduce((a, id) => a + pace[rxBlockOf(id)], 0) * (k || 1), due = rxDueIds(now).filter(id => RX_GROUP_OF[id] && !inExam.has(id));
@@ -16143,6 +16160,11 @@ Is That All There Is|Peggy Lee|1969|1|0m 3m 10 0m`;
   }
   // after time away from a lesson: whatever has been asked or taught since then isn't waiting in it any longer
   function rxDayTidy(s) {
+    // a lesson begun while there was still a rhythm step in it goes on without one
+    if (!rxHasRhythm() && s.plan) {
+      const p = s.plan; s.rhythm = []; s.freshRh = []; p.rh = []; p.freshRh = []; if (p.sec) p.sec.rhythm = 0; if (p.steps) p.steps = p.steps.filter(k => k !== "rhythm");
+      s.steps = (s.steps || []).filter(x => !rxIsRh(x.id)); if (s.cur && !s.cur.done && rxIsRh(s.cur.id)) s.cur = null;
+    }
     const items = rxM().items, due = new Set(rxDueIds(Date.now()));
     s.tests = (s.tests || []).filter(id => items[id] && due.has(id)); s.rhythm = (s.rhythm || []).filter(id => items[id] ? due.has(id) : rxSure(id));
     s.offs = (s.offs || []).filter(rxSure); s.freshRh = (s.freshRh || []).filter(id => !items[id]);
@@ -16472,7 +16494,7 @@ Is That All There Is|Peggy Lee|1969|1|0m 3m 10 0m`;
     return `<header class="tp-head"><button type="button" class="icon-btn" data-do="back" aria-label="Back"><svg><use href="#i-prev"/></svg></button><h1>The program</h1></header>
       <p class="tp-say pr-lead">A set of chords and a set of notes in each lesson, in the order music uses them. ${when}</p><div class="keyline">${RX_KEYLINE}</div>
       ${part("Chords", p.chords, byName === onPage ? `<b>${byName}</b> of 52` : `<b>${byName}</b> by name, <b>${onPage}</b> on the page`)}${part("Notes", p.notes, `<b>${p.notes.reduce((a, x) => a + x.ids.length - x.left.length, 0)}</b> of 44`)}
-      <section class="prog"><h2>Beside them</h2><p class="pr-more">From the third day, one other kind of thing at a time: rhythm, scales, chords turned upside down, sharps and flats, key signatures and intervals. All of them are under Memorize.</p></section>`;
+      <section class="prog"><h2>Beside them</h2><p class="pr-more">From the third day, one other kind of thing at a time: ${rxHasRhythm() ? "rhythm, " : ""}scales, chords turned upside down, sharps and flats, key signatures and intervals. All of them are under Memorize.</p></section>`;
   }
   // “Chords: step 3 of 17. Notes: step 3 of 10.”
   function rxProgramSay(kind) {
@@ -23392,6 +23414,7 @@ zzwjoh	6M4L16p71--	Rossie House	14		t	7FG|5H7I6HHFG|HFKHFD|5B7C6DEFD|CAA4A6-=0,0
   function bootApp() {
     if (hasBooted || window.__REFLEX_GEN__ !== MY_BOOT_GEN) return;
     hasBooted = true;
+    rxRhythmSync();
     initDockAppIconAndManifest();
     ensureExternalLibrariesLoaded();
     buildBlankTestStrip();

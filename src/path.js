@@ -65,7 +65,7 @@
     return `<header class="tp-head"><button type="button" class="icon-btn" data-do="back" aria-label="Back"><svg><use href="#i-prev"/></svg></button><h1>The program</h1></header>
       <p class="tp-say pr-lead">A set of chords and a set of notes in each lesson, in the order music uses them. ${when}</p><div class="keyline">${RX_KEYLINE}</div>
       ${part("Chords", p.chords, byName === onPage ? `<b>${byName}</b> of 52` : `<b>${byName}</b> by name, <b>${onPage}</b> on the page`)}${part("Notes", p.notes, `<b>${p.notes.reduce((a, x) => a + x.ids.length - x.left.length, 0)}</b> of 44`)}
-      <section class="prog"><h2>Beside them</h2><p class="pr-more">From the third day, one other kind of thing at a time: rhythm, scales, chords turned upside down, sharps and flats, key signatures and intervals. All of them are under Memorize.</p></section>`;
+      <section class="prog"><h2>Beside them</h2><p class="pr-more">From the third day, one other kind of thing at a time: ${rxHasRhythm() ? "rhythm, " : ""}scales, chords turned upside down, sharps and flats, key signatures and intervals. All of them are under Memorize.</p></section>`;
   }
   // “Chords: step 3 of 17. Notes: step 3 of 10.”
   function rxProgramSay(kind) {

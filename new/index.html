@@ -335,8 +335,7 @@ kbd{font:600 14px var(--font);background:var(--seg);border-radius:7px;padding:2p
 /* playing it through */
 .take{position:absolute;z-index:6;inset:0;background:linear-gradient(var(--p1),var(--p2));display:flex;flex-direction:column;overflow-y:auto}
 .take-in{width:100%;max-width:1040px;margin:0 auto;padding:calc(var(--top) + 12px) 18px calc(var(--bot) + 12px);display:flex;flex-direction:column;gap:10px;min-height:100%}
-.take-roll{display:contents} #rxTakePast:empty{display:none}
-.take-roll > .rx-take-bars{margin:auto 0}
+.take .rx-take-bars{margin:auto 0}
 .take-foot{display:flex;flex-direction:column;gap:10px;text-align:center}
 .rx-take-status{color:var(--mute);min-height:24px}
 .take-btns{display:flex;gap:10px;min-height:54px}   /* the same room with a button or without, so the music never moves as you begin */
@@ -345,26 +344,16 @@ kbd{font:600 14px var(--font);background:var(--seg);border-radius:7px;padding:2p
 .rx-take-report .rx-take-head{font-size:19px} .rx-take-report .rx-take-head b{font-size:32px;font-weight:650}
 .rx-take-report ul{margin:8px 0 0;padding-left:20px} .rx-take-report p{margin-top:6px}
 .rx-take-key{color:var(--mute);font-size:15px} .rx-k{display:inline-block;white-space:nowrap;margin-right:7px}
-/* reading: what has been played moves up in its colours, and the next line stands under it. Only the music scrolls */
-.take.is-line{overflow:hidden}
-.take .sheet-head > div{flex:1;min-width:0}
-.take.is-line .take-in{height:100%;min-height:0;gap:0}
-.take.is-line.has-keys .take-in{height:auto;flex:1;padding-bottom:12px} .take-keys{flex:none;border-top:4px solid var(--edge)}   /* tapped, on keys under the line */
-.take.is-line .sheet-head{padding-bottom:6px;margin:0}
-.take.is-line .sheet-head p{font-variant-numeric:tabular-nums}
-.take.is-line .take-roll{display:block;flex:1;min-height:0;overflow:hidden auto;overscroll-behavior:contain;scrollbar-width:none;margin:0 -18px;padding:0 18px;-webkit-mask:linear-gradient(transparent,#000 22px);mask:linear-gradient(transparent,#000 22px)}
-.take-roll::-webkit-scrollbar{display:none}
-.take.is-line .rx-take-bars{margin:0;padding:3px 0}
-.read-pic{display:flex;flex-direction:column;gap:14px;padding:3px 0}
-.read-say{padding:9px 0 26px;font-size:16.5px;line-height:1.36;color:var(--mute)}
-.read-more p{margin-top:3px}
-.read-one{display:flex;align-items:baseline;justify-content:space-between;gap:12px;font-variant-numeric:tabular-nums} .read-one b{color:var(--ink);font-size:19px;font-weight:650}
-.read-one > span{flex:none;display:flex;gap:18px;font-size:16.5px} .read-one .link{padding:9px 0;margin:-9px 0}
-.is-tight .read-say{padding:5px 0 14px} .is-tight .read-more{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden} .is-low .read-more{-webkit-line-clamp:2} .is-tight .read-more p{display:inline;margin:0 5px 0 0}
-.read-name b{color:var(--ink);font-weight:600} .read-pace{margin-left:7px;white-space:nowrap}
-.take.is-line .take-foot{flex-direction:row;align-items:center;justify-content:space-between;gap:14px;text-align:left;padding-top:8px}
-.take.is-line .rx-take-status{flex:1;min-height:0;line-height:1.3}
-.take.is-line .take-btns{flex:none;min-height:50px} .take.is-line .take-btns > *{flex:none;min-height:50px;min-width:112px;border-radius:25px}
+/* the last step: two rows of music you haven't seen, on a page like the one before. The bar at the top is the same one, the words and the buttons stand
+   the way they do in the rest of the lesson, and the staves are always in the same places */
+.is-reading .stage > :is(.st-head,.st-score,.ask,.panel),.is-reading .st-top > :is(.st-bar,.st-time,#stOptions){display:none}
+.read{flex:1;min-height:0;display:flex;flex-direction:column} .read[hidden]{display:none}
+.read .st-head{box-sizing:border-box;height:var(--head);min-height:0;padding-top:9px}
+.read .st-title{height:var(--th);line-height:var(--th);white-space:nowrap} .read .st-cue{height:var(--ch);line-height:var(--ch);margin-top:2px;white-space:nowrap}
+.rd-music{flex:1;min-height:0;width:100%;max-width:960px;margin:0 auto;display:flex;flex-direction:column;justify-content:center} .rd-music .page-line{flex:none}
+.read .panel-say{box-sizing:border-box;flex:1 1 0;min-width:0;height:102px;min-height:0;justify-content:flex-start} .read .say,.read .say.is-quiet{height:33px;line-height:33px;white-space:nowrap}
+.read .panel-tools{padding-bottom:calc(var(--bot) + 14px)} .take-keys{border-top:4px solid var(--edge)}
+#rdNext svg{width:16px;height:16px;margin-right:-4px} #rdHear.is-on{background:var(--blue-b);color:var(--on)}
 /* at the end of a lesson the button fills while it waits */
 .take-btns .btn-main.is-quiet{background:var(--seg);color:var(--blue);font-size:16px}
 #revealBtn.is-wait{position:relative;overflow:hidden}
@@ -560,9 +549,8 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   .panel-say{padding:0;text-align:center} .panel-tools{padding:0;flex-wrap:wrap;justify-content:center} .btn-tool{padding:0 14px 0 11px;font-size:16px;min-height:44px} .btn-mic{font-size:16px;min-height:46px;padding:0 18px}
   .result-in{padding-top:20px} .result h2{font-size:34px}
   .take-in{gap:4px;padding:calc(var(--top) + 6px) var(--gut) calc(var(--bot) + 8px)} .take .sheet-head{margin-bottom:0}
-  .take.is-line .sheet-head{padding-bottom:0} .take.is-line .sheet-head h2{display:inline;font-size:20px} .take.is-line .sheet-head p{display:inline;margin-left:10px}
-  .take.is-line .take-roll{margin:0 calc(-1*var(--gut));padding:0 var(--gut)} .take.is-line .take-foot{padding-top:2px} .take.is-line .take-btns,.take.is-line .take-btns > *{min-height:42px}
-  .read-say{font-size:15px} .read-one b{font-size:17px} .read-one > span{font-size:15px}
+  .read{grid-area:2/1/6/3;display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr) 312px} .read .st-head{grid-area:1/1/2/2} .rd-music{grid-area:2/1/3/2} .read .panel-in{grid-area:1/2/3/3} .read .take-keys{grid-area:3/1/4/3}
+  .read .panel-say{flex:none;width:100%;height:104px} .read .panel-tools{padding:0}
 }
 /* today's key goes down as the lesson ends */
 .week .just .kf path{animation:keyin .5s .5s both} .week .just .kf text{animation:keysay .3s .8s both}
@@ -612,6 +600,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   <symbol id="i-prev" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.700" d="M15.500 4L7.500 12l8 8"/></symbol>
   <symbol id="i-next" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.700" d="M8.500 4l8 8-8 8"/></symbol>
   <symbol id="i-mic" viewBox="0 0 24 24"><rect x="8" y="2" width="8" height="12.500" rx="4" fill="currentColor"/><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.100" d="M4.300 11.200a7.700 7.700 0 0 0 15.400 0M12 19v3"/></symbol>
+  <symbol id="i-again" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.300" d="M4.600 13.400A7.700 7.700 0 1 0 7.300 6M4.200 4.300l2.900 1.900-1.600 3.200"/></symbol>
   <symbol id="i-listen" viewBox="0 0 24 24"><path fill="currentColor" stroke="currentColor" stroke-width="1.800" stroke-linejoin="round" d="M3 9h3.600L12 4.500v15L6.600 15H3z"/><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.100" d="M15.600 8.700q2.800 3.300 0 6.600M18.800 6q5 6 0 12"/></symbol>
   <symbol id="i-show" viewBox="0 0 24 24"><path fill="currentColor" fill-rule="evenodd" d="M12 4.800c5.300 0 9 3.500 10.800 6.500.3.500.3 1 0 1.500C21 15.700 17.300 19.200 12 19.200S3 15.700 1.200 12.800c-.3-.5-.3-1 0-1.500C3 8.300 6.700 4.800 12 4.800zM12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></symbol>
   <symbol id="i-misheard" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.100" d="M6.300 13.200A6.200 6.200 0 0 1 5.500 10c0-1 .2-1.900.6-2.700M8.700 4.400A6.400 6.400 0 0 1 18.300 10c0 1.900-.8 3.100-1.700 4.100M8.300 15.300c.9 1.300.7 2.300 1.300 3.600.9 2 3.700 2.200 4.700.2M3.500 3.500l17 17"/></symbol>
@@ -708,7 +697,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
         <button type="button" class="row row-btn" id="howBtn"><span><b>How a lesson works</b><small>What it does, and the studies behind it</small></span><svg class="chev"><use href="#i-next"/></svg></button>
         <div class="row"><span><b>What you know already</b><small id="quizHelp"></small></span>
           <button id="quizBtn" type="button" class="btn-soft">Check</button></div>
-        <div class="row"><span><b>Rhythm</b><small>A step of its own in the lesson, and a topic in Memorize</small></span>
+        <div class="row"><span><b>Rhythm</b><small>A step of its own in the lesson, a topic in Memorize, and your timing when you read</small></span>
           <button id="optRhythmBtn" type="button" class="switch" role="switch">Off</button></div>
         <div class="row"><span><b>Answer on the screen</b><small>Tap the keys here instead of playing your piano</small></span>
           <button id="optTestStripBtn" type="button" class="switch" role="switch">Off</button></div>
@@ -828,6 +817,21 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     </div>
     <div class="felt" id="felt" aria-hidden="true"></div>
     <div class="panel-keys" id="panelKeys"></div>
+  </div>
+
+  <!-- the last step: two rows of music you haven't seen, on a page like the one before -->
+  <div class="read" id="readPage" hidden>
+    <div class="st-head"><h1 id="rdTitle" class="st-title is-hand"></h1><p id="rdCue" class="st-cue"></p></div>
+    <div id="rdMusic" class="rd-music"></div>
+    <div class="panel" id="rdPanel"><div class="panel-in">
+      <div class="panel-say"><div id="rdSay" class="say" aria-live="polite"></div><div id="rdMore" class="say-more"></div></div>
+      <div class="panel-tools">
+        <button id="rdAgain" type="button" class="btn-tool" title="From the top (R)"><svg><use href="#i-again"/></svg><span>Again</span></button>
+        <button id="rdHear" type="button" class="btn-tool" title="Hear it (P)"><svg><use href="#i-listen"/></svg><span>Listen</span></button>
+        <button id="rdNext" type="button" class="btn-tool" title="Go on (Space)"><span>Next</span><svg><use href="#i-next"/></svg></button>
+      </div>
+    </div></div>
+    <div id="rdKeys" class="panel-keys take-keys hidden"></div>
   </div>
 
   <!-- shown for a moment at the start of each step of a lesson: what it is, what is in it and why -->
@@ -4252,7 +4256,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
 
   /* ---------- stay current: a restored window can hold an old copy of the page, so ask the site which build is live ---------- */
   (function rxWatchBuild() {
-    const mine = "20261225-221638";
+    const mine = "20261225-224917";
     const check = () => {
       try {
         fetch("sw.js", { cache: "no-store" }).then(r => (r.ok ? r.text() : "")).then(txt => {
@@ -5098,41 +5102,22 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     m.className = "take hidden";
     m.innerHTML = `<div class="take-in">
         <header class="sheet-head"><div><h2 id="rxTakeTitle">Play it through</h2><p id="rxTakeSub"></p></div>
-          <button id="rxTakeMic" type="button" class="icon-btn mic-btn hidden" aria-label="Turn on the microphone" title="Turn on the microphone"><svg><use href="#i-mic"/></svg></button>
           <button id="rxTakeSkip" type="button" class="btn-soft">Close</button></header>
-        <div id="rxTakeRoll" class="take-roll">
-          <div id="rxTakePast"></div>
-          <div id="rxTakeReport" class="rx-take-report hidden"></div>
-          <div id="rxTakeBars" class="rx-take-bars"></div>
-        </div>
+        <div id="rxTakeReport" class="rx-take-report hidden"></div>
+        <div id="rxTakeBars" class="rx-take-bars"></div>
         <div class="take-foot"><span id="rxTakeStatus" class="rx-take-status" role="status"></span>
           <div class="take-btns">
-            <button id="rxTakeSwap" type="button" class="btn-soft hidden">Another</button>
-            <button id="rxTakeHear" type="button" class="btn-soft hidden">Listen</button>
             <button id="rxTakeAgain" type="button" class="btn-soft hidden">Play it again</button>
             <button id="rxTakeNext" type="button" class="btn-soft hidden">Next bars</button>
             <button id="rxTakeGo" type="button" class="btn-main">Start</button>
           </div></div>
-      </div>
-      <div id="rxTakeKeys" class="panel-keys take-keys hidden"></div>`;
+      </div>`;
     document.getElementById("stage").appendChild(m);
     const on = (id, f) => m.querySelector(id).addEventListener("click", f);
     on("#rxTakeSkip", () => rxCloseTake());
-    on("#rxTakeGo", () => {
-      if (!rxTake) return;
-      if (rxTake.line && rxTake.over) { rxReadStay(); rxSoundStop(); rxReadTimed(); rxReadNext(); }
-      else if (rxTake.rec) rxStopTake(); else rxStartTake();
-    });
+    on("#rxTakeGo", () => { if (!rxTake) return; if (rxTake.rec) rxStopTake(); else rxStartTake(); });
     on("#rxTakeAgain", () => { rxSoundStop(); rxShowTake(); });
-    on("#rxTakeHear", () => rxHearTake(rxTake));
-    on("#rxTakeSwap", () => rxReadSwap());
-    on("#rxTakeMic", async () => { const own = rxTake; try { await toggleMicrophone(); } catch (_) {} if (rxTake === own && own && !micActive) m.querySelector("#rxTakeStatus").textContent = "The microphone is blocked. Tapping works too."; });
-    m.querySelector("#rxTakeKeys").addEventListener("pointerdown", (e) => { const k = e.target.closest("[data-midi]"); if (!k) return; e.preventDefault(); handleDetectedPitch(Number(k.dataset.midi), "test"); });
-    on("#rxTakePast", (e) => { const b = e.target.closest("[data-read]"); if (b) (b.dataset.read === "hear" ? rxReadHear : rxReadAgain)(); });
     on("#rxTakeNext", () => { if (!rxTake) return; rxTake.from = Math.min(rxTake.piece.bars.length - 1, rxTake.from + rxTake.n); rxShowTake(); });
-    // touching anything but the button itself keeps the page where it is
-    m.addEventListener("pointerdown", (e) => { if (!e.target.closest("#rxTakeGo")) rxReadStay(); });
-    m.addEventListener("wheel", () => rxReadStay(), { passive: true });
     return m;
   }
   function rxOpenTake(opts) {
@@ -5140,40 +5125,28 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     rxShowTake();
   }
   function rxShowTake() {
-    const m = rxTakeModal(), $ = (id) => m.querySelector(id), line = rxTake.line;
-    const ev = rxTakeEvents(rxTake.pieceId, rxTake.from, rxTake.n);
+    if (rxTake.line) { rxShowLine(); return; }
+    const m = rxTakeModal(), $ = (id) => m.querySelector(id), ev = rxTakeEvents(rxTake.pieceId, rxTake.from, rxTake.n);
     if (!ev || !ev.events.length) { rxCloseTake(); return; }
     rxTakeOn = true; markGuidedActivity();   // whatever is played from here on belongs to this page
-    Object.assign(rxTake, ev, { result: null, rec: null, over: false, wide: m.querySelector("#rxTakeRoll").clientWidth, tall: m.clientHeight });
+    Object.assign(rxTake, ev, { result: null, rec: null, over: false });
     const first = ev.idxs[0] + 1, last = ev.idxs[ev.idxs.length - 1] + 1;
-    $("#rxTakeTitle").textContent = line ? rxReadWhat(line) : rxTake.lesson ? "Last, read this" : "Play it through";
-    $("#rxTakeSub").textContent = line ? rxReadSub(line) : rxTake.sub || `${rxPieceName(rxTake.pieceId)}, ${first === last ? `bar ${first}` : `bars ${first} to ${last}`}. Keep going at a speed you can hold.`;
-    ["#rxTakeReport", "#rxTakeAgain", "#rxTakeNext", "#rxTakeHear"].forEach(id => $(id).classList.add("hidden"));
-    $("#rxTakeSwap").classList.toggle("hidden", !line || !!line.marked);
-    const go = $("#rxTakeGo"); go.textContent = "Start"; go.classList.remove("hidden", "is-quiet"); go.disabled = false; rxReadStay();
-    const skip = $("#rxTakeSkip"); skip.textContent = line ? rxTake.lesson ? "Finish" : "Close" : rxTake.lesson ? "Skip" : "Close"; skip.classList.remove("hidden");
+    $("#rxTakeTitle").textContent = rxTake.lesson ? "Last, read this" : "Play it through";
+    $("#rxTakeSub").textContent = rxTake.sub || `${rxPieceName(rxTake.pieceId)}, ${first === last ? `bar ${first}` : `bars ${first} to ${last}`}. Keep going at a speed you can hold.`;
+    ["#rxTakeReport", "#rxTakeAgain", "#rxTakeNext"].forEach(id => $(id).classList.add("hidden"));
+    const go = $("#rxTakeGo"); go.textContent = "Start"; go.classList.remove("hidden", "is-quiet"); go.disabled = false;
+    const skip = $("#rxTakeSkip"); skip.textContent = rxTake.lesson ? "Skip" : "Close"; skip.classList.remove("hidden");
     $("#rxTakeStatus").textContent = "";
-    const keyed = rxByKeys() && !rxMicTrying, tap = keyed && rxTapping();
-    m.classList.remove("hidden");
-    m.classList.toggle("is-line", !!line);
-    if (m.classList.contains("has-keys") !== tap) $("#rxTakeRoll").style.paddingTop = $("#rxTakeRoll").style.paddingBottom = "0px";   // measured afresh when the keys come or go
-    m.classList.toggle("has-keys", tap); $("#rxTakeKeys").classList.toggle("hidden", !tap); $("#rxTakeMic").classList.toggle("hidden", !tap || !!state.showTestStrip); rxTakeKeysDraw();
-    m.scrollTop = 0;
-    if (!line) { $("#rxTakePast").innerHTML = ""; $("#rxTakeRoll").style.paddingTop = $("#rxTakeRoll").style.paddingBottom = ""; }
+    m.classList.remove("hidden"); m.scrollTop = 0;
     rxDrawTakeBars(null);
-    if (line) rxReadPlace($("#rxTakePast").children.length > 0);
-    // with the microphone on there is nothing to press: it waits for the first note. Without it, it waits for the first key
-    if (keyed || ((rxTake.lesson || line) && micActive)) rxStartTake();
-    else if (line) {
-      const t = rxTake, look = () => { if (rxTake !== t || t.rec || t.over) return; if (micActive) rxStartTake(); else if (rxMicTrying) setTimeout(look, 120); else rxShowTake(); };
-      $("#rxTakeGo").classList.add("hidden"); $("#rxTakeStatus").textContent = "Starting the microphone"; look();
-    }
+    // with the microphone on there is nothing to press: it waits for the first note
+    if (rxTake.lesson && micActive) rxStartTake();
   }
   function rxCloseTake() {
     if (rxRead) clearTimeout(rxRead.next);
     if (rxTake && rxTake.rec) rxStopTake(true);
     if (rxReadEar) { clearInterval(rxReadEar); rxReadEar = null; }
-    rxReadStay(); rxSoundStop();
+    rxReadStay(); rxSoundStop(); rxReadPage(false);
     const m = document.getElementById("rxTakeModal");
     if (m) m.classList.add("hidden");
     rxTakeOn = false;
@@ -5206,38 +5179,26 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   const rxCable = () => !!(midiAccess && midiAccess.inputs && midiAccess.inputs.size > 0);
   const rxByKeys = () => !!(rxTake && rxTake.line) && (!!state.showTestStrip || !micActive);
   function rxTakeKeysDraw(marks) {
-    const box = document.getElementById("rxTakeKeys"); if (!box || !rxTake || !rxTake.events || box.classList.contains("hidden")) return;
+    const box = document.getElementById("rdKeys"); if (!box || !rxTake || !rxTake.events || box.classList.contains("hidden")) return;
     rxKeysDraw(box, rxKeyRange(rxTake.events.flatMap(e => e.notes.map(n => n.midi))), marks || new Map(), true);
   }
-  // the phone was turned, or the window changed its size: the line is drawn again for the room there is, and what had been read goes
+  // the phone was turned, or the window changed its size: the line is drawn again for the room there is
   let rxTakeFitAt = 0;
   function rxTakeFit() {
-    rxTakeKeysDraw(); clearTimeout(rxTakeFitAt);
+    clearTimeout(rxTakeFitAt);
     rxTakeFitAt = setTimeout(() => {
-      const box = document.getElementById("rxTakeBars"), roll = document.getElementById("rxTakeRoll"); if (!rxTakeOn || !rxTake || !rxTake.line || !box || !roll) return;
-      const wide = roll.clientWidth !== rxTake.wide; if (!wide && roll.offsetParent && Math.abs(document.getElementById("rxTakeModal").clientHeight - rxTake.tall) < 2) return;
-      rxTake.wide = roll.clientWidth; rxTake.tall = document.getElementById("rxTakeModal").clientHeight; rxTake.size = 0;
-      if (wide) document.getElementById("rxTakePast").innerHTML = "";
-      roll.style.paddingTop = roll.style.paddingBottom = "0px"; rxTakeKeysDraw();
-      const live = rxTake.rec && rxTake.rec.keys && rxTake.rec.r; if (!rxTake.over) rxDrawTakeBars(live || null, !!live);
-      rxReadPlace(false);
+      if (!rxTakeOn || !rxTake || !rxTake.line) return;
+      const live = rxTake.rec && rxTake.rec.keys && rxTake.rec.r; rxTakeKeysDraw(); rxDrawTakeBars(rxTake.over ? rxTake.result : live || null, !rxTake.over && !!live);
     }, 120);
   }
-  function rxStartKeys(why) {
-    const own = rxTake, m = rxTakeModal(), go = m.querySelector("#rxTakeGo"), stat = m.querySelector("#rxTakeStatus");
-    own.rec = { keys: [], heard: false, t0: performance.now() };
-    go.textContent = "Stop"; go.classList.add("is-quiet", "hidden");
-    const few = !(rxRead && rxRead.lines > 2);
-    stat.textContent = (typeof why === "string" && why) || (rxTapping() ? few ? "Tap the keys, straight through." : "Tap it when you’re ready." : few ? "Play when you’re ready. It ends with the last note." : "Play when you’re ready.");
-    m.querySelector("#rxTakeSwap").classList.toggle("hidden", !!own.line.marked);
-  }
+  function rxStartKeys(why) { rxTake.rec = { keys: [], heard: false, t0: performance.now() }; rxReadSaid((typeof why === "string" && why) || rxReadHint()); }
   function rxTakeKey(midi, source) {
-    const own = rxTake, rec = own && own.rec; if (!rec || !rec.keys) return;
-    const now = performance.now(), tap = source !== "midi", N = own.events.length, m = rxTakeModal();
+    const own = rxTake, rec = own && own.rec; if (own && own.over) rxReadPlayed(); if (!rec || !rec.keys) return;
+    const now = performance.now(), tap = source !== "midi", N = own.events.length;
     if (tap && !micActive) playReferencePitches([midi], false, 0.9);
     rec.keys.push({ m: midi, t: now / 1000 });
     const r = rec.r = RXL.keys(rec.keys, 0, own.events, tap ? 2 : 1), at = rec.keys.length - 1;
-    if (!rec.heard) { rec.heard = true; m.querySelector("#rxTakeSwap").classList.add("hidden"); m.querySelector("#rxTakeGo").classList.remove("hidden"); m.querySelector("#rxTakeStatus").textContent = ""; }
+    if (!rec.heard) { rec.heard = true; rxReadSaid(""); }
     if (tap) {   // the key says what it was, for a moment
       const flats = (KEY_SIGS[own.piece.ks] || KEY_SIGS.C).type === "flat", hit = r.res.flatMap((q, i) => q.notes.map((n, j) => ({ n, e: own.events[i].notes[j] }))).find(x => x.n.q === at), ok = !!hit && hit.n.midi === midi;
       rxTakeKeysDraw(new Map([[midi, { tone: ok ? "ok" : "no", name: ok ? hit.e.name.replace(/n$/, "").replace("#", "♯").replace("b", "♭") : hit ? rxWrongName(midi, hit.e.name, flats) : rxNice(formatMidiNoteName(midi, flats).replace(/-?\d+$/, "")) }]]));
@@ -5248,43 +5209,29 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     const z = last === N - 1 ? r.res[last].notes : [], whole = z.length && z.every(q => q.ok || q.wrong != null) && n >= Math.min(N - 1, 0.75 * N);
     clearTimeout(rec.end); rec.end = setTimeout(() => { if (rxTake === own && own.rec === rec && !rec.away) rxStopTake(); }, whole ? z.every(q => q.ok) ? tap ? 500 : 900 : 1600 : z.length ? 3500 : 14000);
   }
-  // the bars, drawn like the full page; after a take each note is coloured by what Reflex heard. live: while it is still being tapped
+  // the bars, drawn as they are printed; after a take each note is coloured by what Reflex heard. live: while it is still being tapped
   function rxDrawTakeBars(result, live) {
-    const box = document.getElementById("rxTakeBars"); if (!box || !rxTake) return;
-    const byCol = {};
-    if (result) result.res.forEach((r, i) => { const e = rxTake.events[i]; byCol[e.barK + ":" + e.ci] = r; });
-    let last = -1; if (result) result.res.forEach((r, i) => { if (r.found) last = i; });
-    const GOOD = RX_OK, LATE = "var(--hm)", BAD = RX_NO, SOFT = RX_WAIT, only = rxTake.line && rxTake.line.h !== "2" ? rxTake.line.h : "", m = rxTakeModal();
-    // a line is drawn as large as the screen has room for, with its bars shared out evenly, and stays that size once it has been played if it can
-    const W = box.clientWidth || 340, most = W < 560 ? only ? 1.02 : 0.86 : W < 900 ? 1.45 : 1.75, draw = (size) => rxEngrave(box, rxTake.piece, rxTake.idxs, { size, staff: only, color: !result ? null : (k, ci) => {
+    if (!rxTake) return; const byCol = {}; let last = -1;
+    if (result) result.res.forEach((r, i) => { const e = rxTake.events[i]; byCol[e.barK + ":" + e.ci] = r; if (r.found) last = i; });
+    const GOOD = RX_OK, LATE = "var(--hm)", BAD = RX_NO, SOFT = RX_WAIT, color = !result ? null : (k, ci) => {
       const r = byCol[k + ":" + ci]; if (!r) return null;
       if (rxTake.line && r.i > last) return live ? null : { main: "var(--later)", of: () => null };   // not reached, which isn't the same as missed
       if (live && r.i === last && r.notes.length > 1) return { main: null, of: (midi) => { const hit = r.notes.find(x => x.midi === midi); return hit && (hit.ok ? GOOD : hit.wrong != null ? BAD : null); } };
       const main = !r.found ? BAD : state.rhythmOn && !live && (r.pause || r.timingOff) ? LATE : GOOD;
       return { main, of: (midi) => { const hit = r.notes.find(x => x.midi === midi); return hit && !hit.ok ? BAD : hit && hit.unsure ? SOFT : null; } };
-    } });
-    if (!rxTake.line) { draw(0.86); return; }
-    // over it there is room for how the line before went
-    const { H, say } = rxReadRoom(), room = H - say - 6, fits = () => box.offsetHeight <= room, n = rxTake.idxs.length, even = (rows) => { const d = Math.max(...rows) - Math.min(...rows); return !d || (d === 1 && rows.length === 2 && n % 2 === 1); }, start = result && rxTake.size || most; let good = 0, size = start;
-    for (let k = 0; k < 11; k++, size *= 0.92) {
-      const rows = draw(size); if (!fits()) continue;
-      if (!good) good = size;
-      if (even(rows)) { good = size; break; }
-      if (size < 0.72 * good) break;
-    }
-    if (!good) good = size / 0.92;
-    if (Math.abs(good - size) > 1e-6) draw(good);
-    rxTake.size = good;
+    };
+    if (rxTake.line) { const box = document.getElementById("rdMusic"); return rxEngrave(box, rxTake.piece, rxTake.idxs, { staff: rxTake.line.h !== "2" ? rxTake.line.h : "", fit: { H: box.clientHeight, most: box.clientWidth < 560 ? 1.4 : 1.7 }, color }); }
+    else rxEngrave(rxTakeModal().querySelector("#rxTakeBars"), rxTake.piece, rxTake.idxs, { size: 0.86, staff: "", color });
   }
   /* Recording. It waits for the first note as long as it takes. A note is counted each time the loudness jumps, and when it goes quiet the
      line is listened to as far as it has got. If its last note is there, that is the end; if not, you have only paused, and it waits. */
   function rxTakeSound(rec) { const x = new Float32Array(rec.chunks.reduce((a, c) => a + c.length, 0)); let o = 0; rec.chunks.forEach(c => { x.set(c, o); o += c.length; }); return x; }
   async function rxStartTake(why) {
     if (rxByKeys()) { if (!rxTake.rec) rxStartKeys(why); return; }
-    const m = rxTakeModal(), go = m.querySelector("#rxTakeGo"), stat = m.querySelector("#rxTakeStatus"), own = rxTake, shown = performance.now();
+    const own = rxTake, line = !!own.line, m = line ? null : rxTakeModal(), go = line ? null : m.querySelector("#rxTakeGo"), say = (t) => { if (line) rxReadSaid(t); else m.querySelector("#rxTakeStatus").textContent = t; }, shown = performance.now();
     try { if (!micActive) await toggleMicrophone(); } catch (_) {}
     if (rxTake !== own || !own || own.rec) return;
-    if (!micActive || !micSourceNode || !audioCtx) { stat.textContent = "Turn on the microphone first."; return; }
+    if (!micActive || !micSourceNode || !audioCtx) { say("Turn on the microphone first."); return; }
     const sp = audioCtx.createScriptProcessor(4096, 1, 1), sr = audioCtx.sampleRate, ev = own.events, N = ev.length, slice = 512, dt = slice / sr * 1000;
     const rec = { sp, chunks: [], sr, heard: false, lastLoud: 0, t0: performance.now(), on: [], db: [], room: null };
     const maxSec = own.beats * 60 / 22 + 12;          // slower than 22 beats a minute is treated as finished
@@ -5313,7 +5260,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
       rec.room = rec.room == null ? min : Math.min(rec.room + 0.03, min);   // how quiet it gets here: a note still ringing when the page opened dies away and lets it down
       const loud = top > Math.max(-50, rec.room + 8);
       if (loud || (rec.on.length && now - rec.on[rec.on.length - 1] < 200)) rec.lastLoud = now;
-      if (!rec.heard) { if (rec.on.length) { rec.heard = true; m.querySelector("#rxTakeSwap").classList.add("hidden"); go.classList.remove("hidden"); if (own.line) stat.textContent = ""; rxWantAwake = true; rxKeepAwake(); } else { rec.t0 = now; while (rec.chunks.length > 12) rec.chunks.shift(); if (now - shown > 6 * 60000 && rxWakeLock) rxAllowSleep(); return; } }
+      if (!rec.heard) { if (rec.on.length) { rec.heard = true; if (line) say(""); else go.classList.remove("hidden"); rxWantAwake = true; rxKeepAwake(); } else { rec.t0 = now; while (rec.chunks.length > 12) rec.chunks.shift(); if (now - shown > 6 * 60000 && rxWakeLock) rxAllowSleep(); return; } }
       const c = rec.on.length, since = now - rec.on[c - 1], q = rec.seen;
       if (!rec.asking && !(q && q.c === c) && (since > 2500 || (since > 1000 && c >= N * 0.5) || (q && now - q.at > 6000 && since > 300))) ask();
       let done = since > 16000;
@@ -5327,10 +5274,9 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     };
     micSourceNode.connect(sp); sp.connect(micZeroGainNode || audioCtx.destination);
     own.rec = rec;
-    go.textContent = "Stop"; go.classList.add("is-quiet", "hidden");   // while it waits there is nothing to press; this comes with the first note, where Another was
-    stat.textContent = (typeof why === "string" && why) || (own.line && rxRead && rxRead.lines > 2 ? "Play when you’re ready." : "Play when you’re ready. It stops when you do.");
-    if (own.line) m.querySelector("#rxTakeSwap").classList.toggle("hidden", !!own.line.marked);
-    m.querySelector("#rxTakeReport").classList.add("hidden");
+    if (line) { say((typeof why === "string" && why) || rxReadHint()); return; }
+    go.textContent = "Stop"; go.classList.add("is-quiet", "hidden");   // while it waits there is nothing to press; this comes with the first note
+    say("Play when you’re ready. It stops when you do."); m.querySelector("#rxTakeReport").classList.add("hidden");
   }
   // a call, another app or a microphone that had to start over: whatever was half played is dropped, and the line starts fresh
   function rxTakeAfresh() { if (rxTakeOn && rxTake && rxTake.rec) { rxStopTake(true); rxShowTake(); } }
@@ -5340,7 +5286,6 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     const rec = rxTake.rec, own = rxTake; rxTake.rec = null;
     if (rec.keys) {
       clearTimeout(rec.end); if (silent) return;
-      ["#rxTakeGo", "#rxTakeSwap"].forEach(id => rxTakeModal().querySelector(id).classList.add("hidden"));
       if (rec.r) rxReadOver(rec.r, { keys: rec.keys, n: rec.keys.length }); else rxStartKeys("");
       return;
     }
@@ -5349,16 +5294,17 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     try { rec.sp.disconnect(); } catch (_) {}
     rec.sp.onaudioprocess = null;
     if (silent) return;
-    const m = rxTakeModal(), stat = m.querySelector("#rxTakeStatus"), go = m.querySelector("#rxTakeGo");
-    if (!rec.heard) {
-      go.classList.remove("is-quiet");
-      if (own.line) { go.textContent = "Start"; go.classList.remove("hidden"); stat.textContent = "Reflex did not hear any playing."; return; }
-      go.classList.add("hidden"); stat.textContent = "Reflex did not hear any playing."; m.querySelector("#rxTakeAgain").classList.remove("hidden"); return;
+    if (own.line) {
+      if (!rec.heard) { rxStartTake(); return; }
+      const over = (r) => { clearTimeout(slow); if (rxTake !== own || own.rec) return; rxReadOver(r, { x: rxTakeSound(rec), sr: rec.sr, n: rec.on.length }); }, slow = setTimeout(() => { if (rxTake === own && !own.over && !own.rec) rxReadSaid("Checking…"); }, 900);
+      if (rec.seen && rec.seen.c === rec.on.length) over(rec.seen.r); else rxlAsk(rxTakeSound(rec), rec.sr, own.events, rec.on.length).then(over);   // mostly it was worked out while it was going quiet
+      return;
     }
-    go.classList.add("hidden"); m.querySelector("#rxTakeSwap").classList.add("hidden");
-    const show = (r) => { if (rxTake !== own || own.rec) return; if (own.line) rxReadOver(r, { x: rxTakeSound(rec), sr: rec.sr, n: rec.on.length }); else rxShowTakeResult(r); };
+    const m = rxTakeModal(), stat = m.querySelector("#rxTakeStatus"), go = m.querySelector("#rxTakeGo"); go.classList.add("hidden");
+    if (!rec.heard) { go.classList.remove("is-quiet"); stat.textContent = "Reflex did not hear any playing."; m.querySelector("#rxTakeAgain").classList.remove("hidden"); return; }
+    const show = (r) => { if (rxTake === own && !own.rec) rxShowTakeResult(r); };
     if (rec.seen && rec.seen.c === rec.on.length) { show(rec.seen.r); return; }   // it was worked out while it was going quiet
-    stat.textContent = own.line ? "Checking…" : "Checking your take…";
+    stat.textContent = "Checking your take…";
     rxlAsk(rxTakeSound(rec), rec.sr, own.events, rec.on.length).then(show);
   }
   function rxTakeLines(result) {
@@ -5396,7 +5342,6 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     return lines.join("");
   }
   function rxShowTakeResult(result) {
-    if (rxTake.line) { rxReadOver(result, null); return; }
     const m = rxTakeModal(), $ = (id) => m.querySelector(id), stat = $("#rxTakeStatus"), rep = $("#rxTakeReport"), bad = !result || !!result.error;
     $("#rxTakeAgain").classList.remove("hidden");
     m.scrollTop = 0;
@@ -6851,7 +6796,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     }
     if (s.reading && !s.reading.over) {
       // the last step has its card as well
-      if (!s.practice && s.plan.steps.length > 1 && s.shown !== "read" && !s.reading.i) { s.shown = "read"; rxCardShow(rxStepSay(s, "read")); rxAfterCard(() => rxMemFinish()); return; }
+      if (!s.practice && s.plan.steps.length > 1 && s.shown !== "read" && !s.reading.i) { s.shown = "read"; rxLessonBar(); rxCardShow(rxStepSay(s, "read")); rxAfterCard(() => rxMemFinish()); return; }
       rxReadStart({ lesson: true, n: s.reading.n, from: s.reading, onClose: (L) => { s.reading.over = true; s.read = L.done; s.readMiss = rxReadLost(L); saveState(); rxMemFinish(); } });
       return;
     }
@@ -8802,7 +8747,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   }
   // a line of words too long for its place is set smaller, so it never pushes the page about
   function rxFit(el) {
-    el.style.fontSize = ""; if (rxPlaying !== "lesson" || !el.textContent || el.classList.contains("is-two")) return;
+    el.style.fontSize = ""; if ((rxPlaying !== "lesson" && rxPlaying !== "read") || !el.textContent || el.classList.contains("is-two")) return;
     const W = el.clientWidth, w = el.scrollWidth; if (W && w > W + 1) el.style.fontSize = `${Math.max(0.62, W / w * 0.985) * parseFloat(getComputedStyle(el).fontSize)}px`;
   }
 
@@ -11260,7 +11205,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
       document.getElementById("mainMicCta").classList.remove("hidden");
       document.getElementById("micLevelBar").style.opacity = "0";
       rxMicSync();
-      rxQuiet();
+      rxQuiet(); rxTakeAfresh();
       return;
     }
     await startMicrophoneStream(selectedMicDeviceId || null);
@@ -12194,10 +12139,9 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
       if (e.code === "Escape") { rxEscape(); return; }
       if (!rxPlaying) { if (e.code === "Space" && rxView === "today" && tag !== "BUTTON") { e.preventDefault(); rxGoOn(); } return; }
       if (rxSheetOpen()) return;
-      if (rxTakeOn) {   // reading: space stops or goes on, N is another one, P plays the line before and R goes back to it
-        if (rxTake && rxTake.line && (e.code === "KeyP" || e.code === "KeyR")) { e.preventDefault(); (e.code === "KeyP" ? rxReadHear : rxReadAgain)(); return; }
-        if (rxTake && rxTake.line && e.code === "KeyN") { e.preventDefault(); if (!(rxTake.rec && rxTake.rec.heard)) rxReadSwap(); return; }
-        const id = { Space: "rxTakeGo", KeyP: "rxTakeHear", KeyR: "rxTakeAgain" }[e.code], b = id && document.getElementById(id); if (!b) return;
+      if (rxTakeOn) {   // reading: space goes on, P plays the line and R starts it again
+        if (rxTake && rxTake.line) { const f = { KeyP: rxReadHear, KeyR: rxReadAgain, KeyN: rxReadPress, Space: rxReadPress, KeyM: toggleMicrophone }[e.code]; if (f) { e.preventDefault(); f(); } return; }
+        const id = { Space: "rxTakeGo", KeyR: "rxTakeAgain" }[e.code], b = id && document.getElementById(id); if (!b) return;
         e.preventDefault(); if (!b.classList.contains("hidden") && !(rxTake && rxTake.rec && !rxTake.rec.heard)) b.click();
         return;
       }
@@ -13482,7 +13426,9 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     rxEl("memNext").addEventListener("click", e => { const b = e.target.closest("[data-next]"); if (b) rxNextDo(b.dataset.next); });
     rxEl("stTabs").addEventListener("click", e => { const b = e.target.closest("[data-st]"); if (b) { rxStTab = b.dataset.st; rxRenderStats(); } });
     rxEl("lookSelect").addEventListener("change", e => { try { if (e.target.value) localStorage.setItem("reflex_look", e.target.value); else localStorage.removeItem("reflex_look"); } catch (_) {} window.rxLook(); rxRenderSettings(); });
-    rxEl("stClose").addEventListener("click", () => rxCloseStage());
+    rxEl("stClose").addEventListener("click", () => { if (rxTake && rxTake.line) rxCloseTake(); else rxCloseStage(); });   // the reading is over when you say so
+    [["rdAgain", rxReadAgain], ["rdHear", rxReadHear], ["rdNext", rxReadPress]].forEach(([id, f]) => rxEl(id).addEventListener("click", f));
+    rxEl("rdKeys").addEventListener("pointerdown", e => { const k = e.target.closest("[data-midi]"); if (!k) return; e.preventDefault(); handleDetectedPitch(Number(k.dataset.midi), "test"); });
     rxEl("stepCard").addEventListener("click", () => rxCardEnd());
     rxEl("micBtn").addEventListener("click", () => toggleMicrophone());
     rxEl("stOptions").addEventListener("click", () => { rxOptionStrips(); rxEl("optSheet").classList.remove("hidden"); });
@@ -13715,7 +13661,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     }
     else if (s.plan) {
       const f = rxDayDone(s), live = ["exam", "back", "fresh", "spot", "songs", "rhythm", "read"].filter(k => s.plan.sec[k] > 0);
-      parts = live.map(k => Math.max(0.08, s.plan.sec[k] / Math.max(1, s.plan.total))); done = live.map(k => s.ending ? 1 : f[k]);
+      parts = live.map(k => Math.max(0.08, s.plan.sec[k] / Math.max(1, s.plan.total))); done = live.map(k => rxLessonShut(s) && s.runDone ? 1 : f[k]);
     }
     const [name, count] = rxPlaying === "lesson" ? rxPartNow(s) : ["", ""], sig = parts.map(p => p.toFixed(2)).join();
     if (el.dataset.sig !== sig) { el.dataset.sig = sig; el.innerHTML = `<p></p><div aria-hidden="true">${parts.map(p => `<span style="flex:${p.toFixed(3)}"><i></i></span>`).join("")}</div>`; }
@@ -13800,12 +13746,18 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   /* A page of music, the way it is printed: as many bars to a line as fit, spaced by how much is in them, eighth notes
      joined by beams, the time signature once at the start and a bar number at the head of each line.
      A line for one hand has only that hand's staff. Chords are named over the bar where the piece names them.
-     opt: size on a phone, staff "t" or "b" for one hand, now (the bar you are on), onBar(i) when one is tapped, color(k, column) for the marks after a take. */
+     opt: size on a phone, staff "t" or "b" for one hand, now (the bar you are on), onBar(i) when one is tapped, color(k, column) for the marks after a take.
+     fit: a line to be read. It is set in two rows on a phone, more if they are full, and in one where there is room, as large as fit.most and the height
+     fit.H let it be; and its staves stand in the same places whatever is written on them. */
   function rxEngrave(box, piece, idxs, opt) {
     const VF = window.Vex && window.Vex.Flow; box.innerHTML = ""; if (!VF || !idxs.length) return;
-    const W = Math.max(280, box.clientWidth || 340), k = piece.line ? opt.size : W < 560 ? opt.size || 0.72 : W < 900 ? Math.max(0.9, (opt.size || 0) * 1.05) : 1, width = W / k, L = opt.staff ? 3 : 15, gap = opt.staff ? 0 : 94, one = opt.staff || "";
+    const fit = opt.fit, one = opt.staff || "", gap = one ? 0 : 94, L = fit ? one ? 7 : 20 : one ? 3 : 15, R = fit ? 7 : 3, tail = fit ? 8 : 20, W = Math.max(280, box.clientWidth || 340);
+    let k = fit ? 1 : W < 560 ? opt.size || 0.72 : W < 900 ? Math.max(0.9, (opt.size || 0) * 1.05) : 1, width = W / k;
     const m = rxMeterOf(piece), ks = KEY_SIGS[piece.ks] || KEY_SIGS.C, vexKs = ks.vex && ks.vex !== "C" && ks.vex !== "Am" ? ks.vex : null;
     const head = 46 + ((ks.trebleD && ks.trebleD.length) || 0) * 11, soft = VF.Voice.Mode.SOFT, last = piece.bars.length - 1;
+    // where the first note of a bar can stand: after the clef, the key and the time at the head of a row, and just past the barline elsewhere
+    const start = (dress) => Math.max(...(one ? [one] : ["t", "b"]).map(h => { const v = new VF.Stave(0, 0, 500); dress(v, h === "t" ? "treble" : "bass"); return v.getNoteStartX(); })), plain = 9;
+    const front = (ts) => start((v, clef) => { v.addClef(clef); if (vexKs) v.addKeySignature(vexKs); if (ts) v.addTimeSignature(m.ts); });
     const held = {};   // the colour of the last note of each hand, for one held on into the next bar
     const bars = idxs.map((bi, n) => {
       const cols = rxMarkBar(buildSinglePieceBarCols(piece.bars[bi], false), piece, bi), fingers = [];
@@ -13827,11 +13779,24 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
       });
       const voice = (list) => new VF.Voice({ num_beats: 4, beat_value: 4 }).setMode(soft).addTickables(list), vs = (one ? [rs[one]] : [rs.t, rs.b]).map(voice), fmt = new VF.Formatter();
       vs.forEach(v => fmt.joinVoices([v]));
-      return { bi, rs, vs, cols, fmt, fingers, names: piece.bars[bi].names, need: piece.line ? Math.max(30 + 21 * Math.max(new Set(cols.map(c => c.rxAt)).size, ...(one ? [one] : ["t", "b"]).map(h => rs[h].length)), fmt.preCalculateMinTotalWidth(vs) * 1.02 + 22) : Math.max(38 + 25 * new Set(cols.map(c => c.rxAt)).size, fmt.preCalculateMinTotalWidth(vs) * 1.06 + 26) };
+      return { bi, rs, vs, cols, fmt, fingers, names: piece.bars[bi].names, need: fit ? plain + tail + Math.max(30, 20 * Math.max(new Set(cols.map(c => c.rxAt)).size, ...(one ? [one] : ["t", "b"]).map(h => rs[h].length)), fmt.preCalculateMinTotalWidth(vs) + 6) : Math.max(38 + 25 * new Set(cols.map(c => c.rxAt)).size, fmt.preCalculateMinTotalWidth(vs) * 1.06 + 26) };
     });
     // lines: as few as will hold the bars, and among those the split that fills them most evenly
-    const room = width - L - 3, N = bars.length, leadOf = (i) => head + (bars[i].bi === 0 && m.ts ? 24 : 0), best = [[0, 0, -1]];
-    for (let e = 1; e <= N; e++) {
+    const N = bars.length, leadOf = (i) => fit ? front(bars[i].bi === 0 && m.ts) - plain : head + (bars[i].bi === 0 && m.ts ? 24 : 0), row = (i, e) => { const own = bars.slice(i, e), lead = leadOf(i); return { bars: own, lead, sum: lead + own.reduce((t, x) => t + x.need, 0) }; }; let lines = [], tall = 0, lift = 0;
+    if (fit) {
+      const over = bars.some(b => b.names) ? 26 : 0, unit = (one ? 96 : 190) + over, memo = {};   // how much height a row takes, with room for notes on two ledger lines, and for names over it
+      const share = (i, r) => {   // the bars from i on in r rows, the fullest of them as light as can be
+        if (r === 1) return [row(i, N).sum, [N]]; const key = i + "," + r; if (memo[key]) return memo[key]; let b = null;
+        for (let j = i + 1; j <= N - r + 1; j++) { const rest = share(j, r - 1), top = Math.max(row(i, j).sum, rest[0]) + (piece.up && !i && j === 1 ? 60 : 0); if (!b || top < b[0] - 1e-6) b = [top, [j, ...rest[1]]]; }
+        return memo[key] = b;
+      };
+      const from = W < 560 && N > 1 ? 2 : 1, tries = [...new Set([from, 2, 3, 4, 1])].filter(r => r <= N); let pick = null;
+      tries.forEach(r => { const [w, ends] = share(0, r), q = Math.min(fit.most, W / (w + L + R), fit.H / (r * unit)); if (!pick || q > pick.q * 1.15) pick = { q, ends }; });
+      k = pick.q > 0.985 * fit.most ? pick.q : Math.floor(20 * pick.q) / 20 || pick.q; width = W / k; tall = Math.min(fit.H / pick.ends.length, unit * fit.most + 12); lift = over / 2;
+      pick.ends.forEach((e, x, l) => lines.push(row(x ? l[x - 1] : 0, e)));
+    }
+    const room = width - L - R, best = [[0, 0, -1]];
+    for (let e = 1; !fit && e <= N; e++) {
       let sum = 0, top = null;
       for (let i = e - 1; i >= 0 && e - i <= 8; i--) {
         sum += bars[i].need; const all = sum + leadOf(i); if (all > room && i < e - 1) break;
@@ -13840,11 +13805,12 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
       }
       best[e] = top;
     }
-    const lines = []; for (let e = N; e > 0; e = best[e][2]) { const i = best[e][2], own = bars.slice(i, e), lead = leadOf(i); lines.unshift({ bars: own, lead, sum: lead + own.reduce((t, x) => t + x.need, 0) }); }
+    for (let e = N; !fit && e > 0; e = best[e][2]) lines.unshift(row(best[e][2], e));
+    const loose = 1.45 * Math.min(...lines.map(l => (room - l.lead) / (l.sum - l.lead))), full = !fit ? 0 : Math.min(room, Math.max(...lines.map(l => l.lead + (l.sum - l.lead) * Math.min(loose, W < 560 ? 9 : 1.9))));
     lines.forEach((l) => {
       const div = document.createElement("div"); div.className = "page-line"; box.appendChild(div);
       const rend = new VF.Renderer(div, VF.Renderer.Backends.SVG); rend.resize(width, 260);
-      const ctx = rend.getContext(), natural = l.sum - l.lead, spread = l.sum < room * 0.5 ? 1.5 : (room - l.lead) / natural;
+      const ctx = rend.getContext(), natural = l.sum - l.lead, spread = fit ? Math.min(loose, (full - l.lead) / natural) : l.sum < room * 0.5 ? 1.5 : (room - l.lead) / natural;
       let x = L; const at = [], said = [], open = [];   // open: notes held over a barline
       l.bars.forEach((b, i) => {
         b.rs.ties = b.rs.ties.filter(([p, q]) => { if (p && q) return true; open.push({ i, h: b.rs.t.includes(p || q) ? "t" : "b", p, q }); return false; });
@@ -13855,8 +13821,8 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
         const join = (kind) => new VF.StaveConnector(T, B).setType(VF.StaveConnector.type[kind]).setContext(ctx).draw();
         if (!i && !one) { ctx.setFillStyle(RX_CLEF); ctx.setStrokeStyle(RX_CLEF); join("BRACE"); join("SINGLE_LEFT"); ctx.setFillStyle(RX_INK); ctx.setStrokeStyle(RX_INK); }
         ctx.setFillStyle(RX_CLEF); ctx.setStrokeStyle(RX_CLEF); join(b.bi === last && !piece.more ? "BOLD_DOUBLE_RIGHT" : "SINGLE_RIGHT"); ctx.setFillStyle(RX_INK); ctx.setStrokeStyle(RX_INK);
-        const from = Math.max(...staves.map(([, v]) => v.getNoteStartX())) + (i ? 4 : 0); staves.forEach(([, v]) => v.setNoteStartX(from));
-        b.fmt.format(b.vs, Math.max(20, x + w - from - 20));
+        const from = fit && i ? x + plain : Math.max(...staves.map(([, v]) => v.getNoteStartX())) + (i ? 4 : 0); staves.forEach(([, v]) => v.setNoteStartX(from));
+        b.fmt.format(b.vs, Math.max(20, x + w - from - tail));
         b.vs.forEach((v, j) => v.draw(ctx, staves[j][1]));
         rxDrawStaffExtras(VF, ctx, b.rs, T, B, !opt.color ? null : (own) => { const cs = own.map(c => { const r = opt.color(idxs.indexOf(b.bi), c); return r ? r.main : RX_INK; }); return cs.every(c => c === cs[0]) ? cs[0] : RX_INK; });
         rxDrawFingers(ctx, b.fingers, 12.5);
@@ -13871,13 +13837,13 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
       });
       const svg = div.querySelector("svg"), ns = "http://www.w3.org/2000/svg";
       svg.querySelectorAll("rect").forEach(r => { if (Number(r.getAttribute("width")) <= 2 && Number(r.getAttribute("height")) > 38) r.setAttribute("fill", RX_CLEF); });   // every barline in one colour, the clef's
-      let top = piece.line ? 58 : 20, bot = 26 + (one ? 84 : gap + 84);   // the staff begins at 66; a page of a piece leaves more room between its lines
+      let top = fit ? 58 : 20, bot = 26 + (one ? 84 : gap + 84);   // the staff begins at 66; a page of a piece leaves more room between its lines
       try { svg.querySelectorAll("path,rect,text").forEach(el => { const q = el.getBBox(); if (q.width || q.height) { top = Math.min(top, q.y); bot = Math.max(bot, q.y + q.height); } }); } catch (_) {}
       // the names of the chords stand on one level, over everything in the line
       if (said.length) { const y = Math.min(top - 7, 50); said.forEach(([nx, name]) => { const g = document.createElementNS(ns, "g"); g.innerHTML = muSym(nx, y, name, 21, "blue").replace('text-anchor="middle"', 'text-anchor="start"'); svg.appendChild(g); }); top = y - 19; }
-      const y0 = Math.floor(top - (piece.line ? 6 : 14)), h = Math.ceil(bot - y0 + 6), num = document.createElementNS(ns, "text");
+      const h = fit ? tall / k : Math.ceil(bot - Math.floor(top - 14) + 6), y0 = fit ? 86 + gap / 2 - h / 2 - lift : Math.floor(top - 14), num = document.createElementNS(ns, "text");
       // a line of a few bars needs no number until its second row, and an upbeat isn't counted
-      if (!piece.line || l !== lines[0]) { num.setAttribute("x", L + 1); num.setAttribute("y", piece.line ? 54 : y0 + 11); num.setAttribute("class", "page-num"); num.textContent = l.bars[0].bi + (piece.up ? 0 : 1); svg.appendChild(num); }
+      if (!fit || l !== lines[0]) { num.setAttribute("x", L + 1); num.setAttribute("y", fit ? 54 : y0 + 11); num.setAttribute("class", "page-num"); num.setAttribute("stroke", "none"); num.textContent = l.bars[0].bi + (piece.up ? 0 : 1); svg.appendChild(num); }
       if (opt.onBar) at.forEach(b => {
         const r = document.createElementNS(ns, "rect"), now = b.bi === opt.now;
         Object.entries({ x: b.x + 1.5, y: y0 + 16, width: b.w - 3, height: h - 18, rx: 10, class: "page-bar" + (now ? " is-now" : ""), role: "button", tabindex: 0, "aria-label": `Bar ${b.bi + 1}${now ? ", where you are" : ""}` }).forEach(([a, v]) => r.setAttribute(a, v));
@@ -13885,9 +13851,9 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
         r.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); opt.onBar(b.bi); } });
         svg.insertBefore(r, svg.firstChild);
       });
-      svg.setAttribute("viewBox", `0 ${y0} ${width.toFixed(1)} ${h}`); svg.removeAttribute("width"); svg.removeAttribute("height"); svg.style.width = "100%"; svg.style.height = "auto";
+      svg.setAttribute("viewBox", `${fit ? ((L + full + R - width) / 2).toFixed(1) : 0} ${y0} ${width.toFixed(1)} ${h}`); svg.removeAttribute("width"); svg.removeAttribute("height"); svg.style.width = "100%"; svg.style.height = fit ? `${tall.toFixed(1)}px` : "auto";
     });
-    return lines.map(l => l.bars.length);
+    return { rows: lines.map(l => l.bars.length), size: k };
   }
   /* Every note Reflex teaches, low to high on each staff, in the colour of how well it is known. The staff runs off both
      sides of the screen. Beyond it, each ledger line runs on for as long as there are notes that need it. */
@@ -16176,6 +16142,7 @@ Is That All There Is|Peggy Lee|1969|1|0m 3m 10 0m`;
       return [name, `${Math.max(1, Math.min(o.n, o.n - o.queue.length))} of ${o.n}`];
     }
     if (s.quiz) return ["What you know", ""];
+    if (s.reading && !s.reading.over) return [RX_PART.read, rxRead ? `${rxRead.i} of ${rxRead.n}` : `${Math.min(s.reading.n, s.reading.i + 1)} of ${s.reading.n}`];
     if (s.exam && s.phase === "exam") return [rxUp(rxExamName(s.exam.track)), `${Math.min(s.exam.n, s.exam.done + 1)} of ${s.exam.n}`];
     const p = s.plan; if (!p || !s.part || (c && c.kind === "warm")) return ["", ""];
     if (s.part === "rhythm") { const of = p.rh.length + p.freshRh.length; return [RX_PART.rhythm, of ? `${Math.max(1, Math.min(of, of - s.rhythm.length - s.freshRh.length))} of ${of}` : ""]; }
@@ -16565,7 +16532,7 @@ Is That All There Is|Peggy Lee|1969|1|0m 3m 10 0m`;
   function rxHowHtml() {
     return `<header class="tp-head"><button type="button" class="icon-btn" data-do="back" aria-label="Back"><svg><use href="#i-prev"/></svg></button><h1>How a lesson works</h1></header>
       <ol class="how">${RX_HOW.map(([a, b, who, url]) => `<li><b>${a}</b><p>${b} <a href="${url}" target="_blank" rel="noopener">${who}</a></p></li>`).join("")}</ol>
-      <p class="tp-say how-not">It hears which keys you play and when. It can’t see your hands, so fingering, posture and tone are for you and a teacher.</p>`;
+      <p class="tp-say how-not">It hears which keys you play${rxHasRhythm() ? " and when" : ""}. It can’t see your hands, so fingering, posture${rxHasRhythm() ? "" : ", rhythm"} and tone are for you and a teacher.</p>`;
   }
 
   /* ---------- the pages behind a page ---------- */
@@ -23153,7 +23120,6 @@ zzwjoh	6M4L16p71--	Rossie House	14		t	7FG|5H7I6HHFG|HFKHFD|5B7C6DEFD|CAA4A6-=0,0
   function rxReadStart(opts) {
     const from = opts.from || {};   // where a lesson left partway had got to
     rxRead = { lesson: !!opts.lesson, n: opts.n || 0, i: from.i || 0, songs: new Set(from.songs || []), kinds: {}, done: from.done || [], miss: from.miss || {}, keep: opts.from || null, onClose: opts.onClose, pool: rxReadPool(), t0: performance.now(), queue: [], held: null, was: null, tunes: (rxReadLog().turn || 0), sec: 0, lines: 0, notes: 0, ok: 0, since: 0 };
-    const past = document.getElementById("rxTakePast"); if (past) past.innerHTML = "";
     rxReadNext();
   }
   /* The next line: the one that was waiting while an earlier one was played again, the rest of the tune, or something new. */
@@ -23181,22 +23147,19 @@ zzwjoh	6M4L16p71--	Rossie House	14		t	7FG|5H7I6HHFG|HFKHFD|5B7C6DEFD|CAA4A6-=0,0
   // which hand and which key
   function rxReadWhat(c) { return RX_READ_HAND[c.h] + (c.o.home && c.o.home === c.o.sig && c.o.sig !== "C" ? c.g.mode === "m" ? `, in ${RX_REL_MINOR[c.o.sig]} minor` : c.g.mode ? "" : `, in ${rxNice(c.o.sig)}` : ""); }
   const rxSome = (n, w) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`;
-  function rxReadSub(c) {
-    const L = rxRead; if (c.marked) return "Once more, from the top";
-    if (L && L.n) return `Line ${L.i} of ${L.n}`;
-    if (rxReadLog().log.length < 3) return "Play it once, straight through, and keep going past a slip.";
-    const min = L ? Math.round(L.sec / 60) : 0; return L && L.lines ? min ? `${rxSome(min, "minute")}, ${rxSome(L.lines, "line")}` : rxSome(L.lines, "line") : "Play when you’re ready";
-  }
+  // what to do, in words: only for the first line. After that it is the same every time
+  function rxReadHint() { const L = rxRead; return !L || L.lines || (L.cur && L.cur.marked) ? "" : rxTapping() ? "Tap it on the keys, straight through." : "Play it when you’re ready, and keep going past a slip."; }
   // what it was, once it has been played to its end
   function rxReadName(c) {
     const g = c.g, by = g.by && g.by[0] === "@" ? g.by.slice(1) : "", who = !by && g.by || "", year = g.year && (g.kind === "p" || g.by) ? String(g.year) : "";
-    if (g.kind === "s") return `<b>${g.name}</b>, ${g.most ? "the four chords pop songs use most" : "four chords, the way songs play them"}.`;
-    return `<b>${g.name}</b>${by ? `, ${by}` : who ? ` by ${who}${year ? `, ${year}` : ""}` : year ? `, from ${year}` : ""}.`;
+    if (g.kind === "s") return `${g.name}: ${g.most ? "the four chords pop songs use most" : "four chords, the way songs play them"}`;
+    const long = by || [who, year].filter(Boolean).join(", "), from = long.length + g.name.length > 50 ? long.split(",")[0] : long; return from ? `“${g.name},” ${from}` : `“${g.name}”`;
   }
   // what a lesson's reading was, by name: the ones that went best, and how many others
   function rxReadSum(l) {
-    const named = l.filter(x => x.name).sort((a, b) => b.ok / b.n - a.ok / a.n), show = named.slice(0, named.length === 4 && l.length === 4 ? 4 : 3).map(x => x.name), more = l.length - show.length;
-    return !show.length ? `You read ${more === 1 ? "a row of chords" : `${more} rows of chords`}.` : `You read ${more ? `${show.join(", ")} and ${more} more line${more === 1 ? "" : "s"}` : rxAndList(show)}.`;
+    const named = l.filter(x => x.name).sort((a, b) => b.ok / b.n - a.ok / a.n), show = named.slice(0, named.length === 4 && l.length === 4 ? 4 : 3).map(x => ({ hit: [x.name] })), more = l.length - show.length;
+    if (!show.length) return `You read ${more === 1 ? "a row of chords" : `${more} rows of chords`}.`;
+    const say = rxHitSay(show, 4); return `You read ${more ? `${rxHitSay([...show, { hit: [""] }], show.length).replace(/ and 1 more$/, "")} and ${more} more line${more === 1 ? "" : "s"}.` : say.replace(/”$/, ".”")}`;
   }
   const rxAndList = (l) => l.length > 1 ? `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}` : l[0] || "";
   // a wrong key is named as the key signature would, unless the other name is the neighbour of what was asked: B♭ for C, not A♯
@@ -23211,7 +23174,7 @@ zzwjoh	6M4L16p71--	Rossie House	14		t	7FG|5H7I6HHFG|HFKHFD|5B7C6DEFD|CAA4A6-=0,0
     const timed = !!state.rhythmOn, short = result.res.length - 1 - last >= 2, stops = timed ? result.res.slice(0, last + 1).filter(r => r.pause).length : 0, at = (r) => `bar ${Math.max(1, r.bar - (p.up ? 1 : 0))}`;
     const wrong = [], lost = [], far = [];   // far: the right letter in another octave
     result.res.slice(0, last + 1).forEach((r, i) => r.notes.forEach((n, j) => { if (n.ok) return; const name = ev[i].notes[j].name; if (n.wrong != null && rxMod(n.wrong - n.midi, 12) === 0) far.push([`${name} in ${at(r)}`, n.wrong > n.midi ? "high" : "low"]); else if (n.wrong != null && !/n/.test(name)) wrong.push(`${nice(n.wrong, name)} for ${name} in ${at(r)}`); else lost.push([at(r), name, n.hand]); }));
-    const one = `<b>${result.right === result.total ? `All ${result.total}` : `${result.right} of ${result.total}`} notes</b>${timed && last >= 3 ? ` <span class="read-pace" title="${bpm} beats a minute">${p.six ? "♩." : "♩"} = ${bpm}</span>` : ""}`;
+    const say = `${result.right === result.total ? `All ${result.total}` : `${result.right} of ${result.total}`} notes${timed && last >= 3 ? `, ${bpm} beats a minute` : ""}`;
     const more = []; if (short) more.push(`You got as far as ${at(result.res[last])}.`);
     if (wrong.length) more.push(`You played ${rxAndList([...new Set(wrong)].slice(0, 3))}.`);
     if (far.length) more.push(`You played ${far.length > 2 ? `${far.length} notes` : rxAndList(far.map(x => x[0]))} an octave too ${far[0][1]}.`);
@@ -23221,8 +23184,8 @@ zzwjoh	6M4L16p71--	Rossie House	14		t	7FG|5H7I6HHFG|HFKHFD|5B7C6DEFD|CAA4A6-=0,0
     }
     if (stops) more.push(`You stopped ${rxTimes(stops)}.${stops > 1 ? " Slower is fine if it keeps going." : ""}`);
     const amber = timed && result.res.some(r => r.found && (r.pause || r.timingOff)), gray = result.res.some(r => r.notes.some(n => n.unsure)), red = result.res.slice(0, last + 1).some(r => r.notes.some(n => !n.ok));
-    const k = (c, t) => `<span class="rx-k"><span style="color:var(--${c})">■</span> ${t}</span>`, key = (amber || gray) && rxReadLog().log.length < 30 ? `<p class="rx-take-key">${[amber && k("hm", "late, early or after a stop"), gray && k("wait", "hidden by another note")].filter(Boolean).join(" ")}</p>` : "";
-    return [one, more.length ? `<p>${more.join(" ")}</p>` : "", key];
+    const k = (c, t) => `<span class="rx-k"><span style="color:var(--${c})">■</span> ${t}</span>`, key = (amber || gray) && rxReadLog().log.length < 30 ? [amber && k("hm", "late, early or after a stop"), gray && k("wait", "hidden by another note")].filter(Boolean).join(" ") : "";
+    return { say, more: more.concat(key || []).join(" "), all: result.right === result.total && !more.length, look: more.length > 0 };
   }
   /* What a line changes. Only the first time through counts. It moves how hard the next one is, and it is kept, so that Stats can say how
      well you read. A slip in the middle of a line is mostly the hand or the hurry, so a note is taken for forgotten only when it was missed at
@@ -23244,11 +23207,14 @@ zzwjoh	6M4L16p71--	Rossie House	14		t	7FG|5H7I6HHFG|HFKHFD|5B7C6DEFD|CAA4A6-=0,0
     rd.seen[c.tune && c.g.kind !== "c" && c.g.kind !== "s" ? c.tune : `${c.g.id}|${c.h}`] = rxDayNo(today);
     if (rd.log.length % 100 === 0) Object.keys(rd.seen).forEach(k => { if (rxDayNo(today) - rd.seen[k] > 300) delete rd.seen[k]; });
     if (got < 0.7) { L.queue = []; c.last = true; }   // a tune that is too hard isn't read any further
+    // what lies past the place where you stopped is not counted as missed
+    let end = result.res.length - 1; while (end > 0 && !result.res[end].found) end--;
+    const of = result.res.slice(0, end + 1).reduce((a, r) => a + r.notes.length, 0);
     // how long you have read, by the day: seconds, lines, notes, how many of them right, and how hard the lines were, added up; from the line coming up to its end, with a pause before it counted up to half a minute
     const long = Math.min(30, Math.max(0, (performance.now() - L.at) / 1000 - 60 / result.bpm * rxTake.beats)) + Math.min(120, 60 / result.bpm * rxTake.beats), days = rd.days = rd.days || {}, day = days[today] = days[today] || [0, 0, 0, 0, 0];
-    [long, 1, result.total, result.right, c.d].forEach((x, i) => { day[i] = Math.round((day[i] + x) * 10) / 10; }); L.sec += long; L.since += long; L.lines++; L.notes += result.total; L.ok += result.right;
-    rd.log.push({ d: today, id: c.g.id, h: c.h, n: result.total, ok: result.right, bpm: Math.round(result.bpm), lv: Math.round(10 * c.d) / 10, stops }); if (rd.log.length > 240) rd.log = rd.log.slice(-240);
-    L.done.push({ name: c.g.kind === "s" ? "" : c.g.name, n: result.total, ok: result.right });
+    [long, 1, of, result.right, c.d].forEach((x, i) => { day[i] = Math.round((day[i] + x) * 10) / 10; }); L.sec += long; L.since += long; L.lines++; L.notes += of; L.ok += result.right;
+    rd.log.push({ d: today, id: c.g.id, h: c.h, n: of, ok: result.right, bpm: Math.round(result.bpm), lv: Math.round(10 * c.d) / 10, stops }); if (rd.log.length > 240) rd.log = rd.log.slice(-240);
+    L.done.push({ name: c.g.kind === "s" ? "" : c.g.name, n: of, ok: result.right });
     {
       const m = rxM(), ks = (KEY_SIGS[rxTake.piece.ks] || KEY_SIGS.C).alter; let last = result.res.length - 1; while (last > 0 && !result.res[last].found) last--;
       result.res.slice(0, last + 1).forEach((r, i) => r.notes.forEach((n, j) => {
@@ -23281,97 +23247,102 @@ zzwjoh	6M4L16p71--	Rossie House	14		t	7FG|5H7I6HHFG|HFKHFD|5B7C6DEFD|CAA4A6-=0,0
     });
     return out.map(x => ({ midis: x.midis, at: x.b * beat, hold: Math.max(0.12, x.q * beat * 0.94), vel: x.h === "t" ? 0.72 : 0.56 }));
   }
-  /* ---------- the page that goes on ----------
-     Your hands are on the keys, so there is nothing to press between lines. When a line is over its notes take their colours, a sentence goes
-     under it, it moves up, and the next one stands where it stood, waiting for your first note for as long as you like. */
-  const rxReadEl = (id) => document.getElementById(id);
+  /* ---------- the page ----------
+     The last step looks like the ones before it: the same bar at the top, the words and three buttons where they were, and two rows of music, always in
+     the same two places and nearly always at the same size. Your hands are on the keys, so there is nothing to press. A line is over with its last note:
+     its notes take their colours, it says how it went, and then the next one stands where it stood, waiting for your first note for as long as you like. */
+  function rxReadPage(on) { rxEl("readPage").hidden = !on; document.body.classList.toggle("is-reading", on); }
+  function rxReadSaid(say, more, tone) {
+    const el = rxEl("rdSay"); el.textContent = say || ""; el.className = tone ? "say" : "say is-quiet"; rxEl("rdMore").innerHTML = more || "";
+    rxEl("rdPanel").className = `panel${tone === "hit" ? " state-hit" : ""}`; rxFit(el);
+  }
+  // the line you are at in a lesson, and otherwise how much you have read
+  function rxReadBar() {
+    const L = rxRead, el = rxEl("stProg"); if (!L) return;
+    if (L.lesson) { rxLessonBar(); return; }
+    const min = Math.round(L.sec / 60); el.dataset.sig = "read"; el.classList.remove("is-new"); el.innerHTML = `<p><b>Read</b> ${[L.lines ? rxSome(L.lines, "line") : "", min ? rxSome(min, "minute") : ""].filter(Boolean).join(", ")}</p>`;
+  }
+  function rxShowLine() {
+    const c = rxTake.line, ev = rxTakeEvents(rxTake.pieceId, 0, 99); if (!ev || !ev.events.length) { rxCloseTake(); return; }
+    rxTakeOn = true; markGuidedActivity(); rxReadStay();   // whatever is played from here on belongs to this page
+    Object.assign(rxTake, ev, { result: null, rec: null, over: false }); rxReadPage(true); rxReadBar();
+    const keyed = rxByKeys() && !rxMicTrying; rxEl("rdKeys").classList.toggle("hidden", !(keyed && rxTapping()));
+    const title = rxEl("rdTitle"); title.textContent = rxReadWhat(c); rxFit(title); rxEl("rdCue").textContent = c.marked ? "Once more" : ""; rxReadSaid("");
+    rxTakeKeysDraw(); const set = rxDrawTakeBars(null), p = c.piece, n = Math.ceil(p.bars.length / 2);
+    // more than the page can hold at a size worth reading comes in two halves
+    if (set && set.size < 0.95 && p.bars.length > 1 && !c.marked) {
+      rxRead.queue.unshift(Object.assign({}, c, { piece: Object.assign({}, p, { bars: p.bars.slice(n), up: false }) }));
+      c.last = false; BEGINNER_PIECES.rx_line = c.piece = Object.assign({}, p, { bars: p.bars.slice(0, n), more: true }); rxShowLine(); return;
+    }
+    if (keyed || micActive) { rxStartTake(); return; }
+    // the microphone is still starting. If it is refused, the keys come up instead
+    const t = rxTake, look = () => { if (rxTake !== t || t.rec || t.over) return; if (micActive) rxStartTake(); else if (rxMicTrying) setTimeout(look, 120); else rxShowTake(); };
+    rxReadSaid("Starting the microphone"); look();
+  }
   // result says how the line went, and rec is what was recorded
   function rxReadOver(result, rec) {
     const L = rxRead, own = rxTake; if (!L || !own) return;
-    if (!result || result.error) { rxReadAfresh((result && result.error) || "Reflex could not check this take."); return; }
-    const go = (stray) => { if (rxTake !== own || own.rec || rxRead !== L) return; if (stray) rxReadAfresh(stray); else rxReadDone(result); };
+    if (!result || result.error) { rxStartTake((result && result.error) || "Reflex could not check this one. Play it once more."); return; }
+    const go = (stray) => { if (rxTake !== own || own.rec || rxRead !== L) return; if (stray) rxStartTake(stray); else rxReadDone(result); };
     if (rec) rxReadStray(result, rec).then(go); else go("");
   }
   function rxReadDone(result) {
-    const L = rxRead, own = rxTake, c = L.cur, again = c.marked; own.over = true; own.result = window.__rxLastTake = result; rxReadEl("rxTakeStatus").textContent = "";
-    const say = rxReadSay(result); rxReadMark(result); rxDrawTakeBars(result);
-    const end = !!L.n && L.i >= L.n && !L.queue.length && !L.held;
-    L.was = { c, piece: own.piece, events: own.events, idxs: own.idxs, bpm: result.bpm };
-    rxReadUp(c, say, again);
-    const go = rxReadEl("rxTakeGo"); go.classList.add("hidden"); rxReadEl("rxTakeSwap").classList.add("hidden");
-    if (end) {   // the last line of a lesson: a look at it, and then the lesson is over
-      go.textContent = "Finish"; go.classList.remove("hidden", "is-quiet"); rxReadEl("rxTakeSkip").classList.add("hidden");
-      rxReadWait(result.right === result.total && !(state.rhythmOn && result.res.some(r => r.pause)) ? 6 : 12); return;
-    }
-    L.next = setTimeout(() => { if (rxRead === L && rxTake === own && own.over) { rxReadTimed(); rxReadNext(); } }, 650);
+    const L = rxRead, own = rxTake, c = L.cur; own.over = true; own.result = window.__rxLastTake = result;
+    const { say, more, all, look } = rxReadSay(result); rxReadMark(result); rxDrawTakeBars(result); rxReadBar(); L.was = { c, piece: own.piece, events: own.events };
+    if (c.last) { const cue = rxEl("rdCue"); cue.textContent = rxReadName(c); rxFit(cue); }   // its name, now that it has been played
+    const rest = L.since >= 45 * 60; if (rest) L.since = 0;
+    rxReadSaid(say, rest ? `That’s ${rxSome(Math.round(L.sec / 60), "minute")} of reading. Rest your hands for a few. The next line will wait.` : more, all ? "hit" : "part");
+    rxReadWait(look || rest ? 6 : 1.8);
   }
-  // the same line, listened to from the start
-  function rxReadAfresh(why) { rxStartTake(why); }
   /* Not every sound is a try at the line. When next to nothing of it was heard, that may have been talk, or the line before played once more, which
      is a good thing to do; so the line stays and waits. The second time that as much was played as it has notes, it counts. */
   async function rxReadStray(result, rec) {
     const L = rxRead, c = L.cur, got = result.right / Math.max(1, result.total); if (!rec || got >= 0.34 || result.right >= 7) return "";
-    if (L.was && !c.marked) { const r = rec.keys ? RXL.keys(rec.keys, 0, L.was.events, 1) : await rxlAsk(rec.x, rec.sr, L.was.events, rec.n); if (r && !r.error && r.right >= Math.max(3, result.right + 2)) return "That was the line before. This one is still waiting."; }
+    if (L.was && !c.marked) { const r = rec.keys ? RXL.keys(rec.keys, 0, L.was.events, 1) : await rxlAsk(rec.x, rec.sr, L.was.events, rec.n); if (r && !r.error && r.right >= Math.max(3, result.right + 2)) return "That was the line before. This one is waiting."; }
     if (rec.n >= 0.6 * rxTake.events.length && (c.tries = (c.tries || 0) + 1) > 1) return "";
-    return rec.keys && rxTapping() ? "That wasn’t much of this line. Tap it when you’re ready." : "That didn’t sound like this line. Play it when you’re ready.";
+    return rec.keys && rxTapping() ? "That wasn’t much of this line. Tap it again." : "That didn’t sound like this line. Play it again.";
   }
-  // the line just played moves up, in its colours, with how it went; three of them stay, for looking back
-  function rxReadUp(c, say, again) {
-    const L = rxRead, past = rxReadEl("rxTakePast"), box = rxReadEl("rxTakeBars"), was = document.createElement("section"), pic = document.createElement("div"), text = document.createElement("div"); was.className = "read-was"; pic.className = "read-pic"; text.className = "read-say";
-    const name = c.last && !again ? `<p class="read-name">${rxReadName(c)}</p>` : "", rest = L.since >= 45 * 60 ? (L.since = 0, `<p>That’s ${rxSome(Math.round(L.sec / 60), "minute")} of reading. Rest your hands for a few; the next line will wait.</p>`) : "";
-    text.innerHTML = `<div class="read-one"><p>${say[0]}</p><span><button type="button" class="link" data-read="hear">Listen</button><button type="button" class="link" data-read="again">Again</button></span></div><div class="read-more">${rest}${name}${say[1]}${say[2]}</div>`;
-    const top = box.getBoundingClientRect().top; pic.append(...box.childNodes); past.querySelectorAll("[data-read]").forEach(b => b.remove());
-    was.append(pic, text); past.append(was); while (past.children.length > 3) past.firstElementChild.remove();
-    const roll = rxReadEl("rxTakeRoll"); roll.style.paddingTop = "0px"; roll.style.paddingBottom = `${roll.clientHeight}px`; roll.scrollTop += pic.getBoundingClientRect().top - top;   // it hasn't moved yet
-  }
-  // where the line to play stands: in the middle, or lower when what was just said needs the room above it
-  const rxReadRoom = () => { const H = rxReadEl("rxTakeRoll").clientHeight; rxReadEl("rxTakeModal").classList.toggle("is-tight", H < 560); rxReadEl("rxTakeModal").classList.toggle("is-low", H < 330); return { H, say: H < 330 ? 54 : Math.max(76, Math.min(112, 0.17 * H)) }; };   // on a small screen the words run on in one paragraph
-  function rxReadPlace(glide) {
-    const roll = rxReadEl("rxTakeRoll"), past = rxReadEl("rxTakePast"), box = rxReadEl("rxTakeBars"), { H, say } = rxReadRoom(), h = box.offsetHeight, above = past.offsetHeight, said = past.lastElementChild ? Math.max(say, past.lastElementChild.lastElementChild.offsetHeight + 8) : 0;
-    const top = Math.max(0, above ? Math.max((H - h) / 2, Math.min(said, H - h)) : (H - h) / 2);
-    roll.style.paddingTop = `${Math.max(0, top - above)}px`; roll.style.paddingBottom = `${Math.max(0, H - h - top)}px`;
-    const to = Math.max(0, above - top), calm = !glide || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-    try { roll.scrollTo({ top: to, behavior: calm ? "auto" : "smooth" }); } catch (_) { roll.scrollTop = to; }
-  }
-  // the line before, once more; the one that was waiting comes back after it
-  function rxReadAgain() {
-    const L = rxRead, w = L && L.was; if (!w || !rxTake || !rxTake.line) return;
-    clearTimeout(L.next); rxReadStay(); rxSoundStop(); if (rxTake.rec) rxStopTake(true);
-    if (L.cur !== w.c) L.held = L.cur;
-    const last = rxReadEl("rxTakePast").lastElementChild; if (last) last.remove();
-    L.cur = w.c; L.was = null; BEGINNER_PIECES.rx_line = w.piece; Object.assign(rxTake, { line: w.c }); rxShowTake();
-  }
-  // the line before, played to you; the microphone waits until it is over
-  let rxReadEar = null;
-  function rxReadHear() {
-    const L = rxRead, w = L && L.was; if (!w || !rxTake) return; rxReadStay();
-    if (rxReadEar) { rxReadHush(); return; }
-    if (rxTake.rec) { if (rxTake.rec.heard) return; rxStopTake(true); }
-    clearTimeout(L.next); const own = rxTake, btn = document.querySelector('[data-read="hear"]'); if (btn) btn.textContent = "Stop";
-    rxHearTake(w); rxReadEar = setInterval(() => { if (rxTake === own && rxSound.busy && performance.now() < rxSound.busy + 350) return; rxReadHush(); }, 120);
-  }
-  function rxReadHush() {
-    if (!rxReadEar) return; clearInterval(rxReadEar); rxReadEar = null; rxSoundStop(); const btn = document.querySelector('[data-read="hear"]'); if (btn) btn.textContent = "Listen";
-    const L = rxRead; if (!L || !rxTake || !rxTake.line) return;
-    if (rxTake.over) { if (!(L.n && L.i >= L.n && !L.queue.length && !L.held)) { rxReadTimed(); rxReadNext(); } } else if (!rxTake.rec) rxStartTake();
-  }
-  // At the end of a lesson's reading the button fills up and presses itself: after a moment when the line went well, later when there is something to
-  // look at. Playing puts it off, and touching the page stops it.
-  let rxReadTick = null;
+  // on to the next one, or out when that was the last
+  function rxReadOn() { rxReadTimed(); rxReadNext(); }
+  /* It goes on by itself: soon when the line went well, later when there is something to look at. If you play in the meantime, going over the place
+     that slipped, it waits until you have finished. */
+  let rxReadTick = null, rxReadLeft = 0;
+  function rxReadStay() { clearInterval(rxReadTick); rxReadTick = null; }
+  function rxReadPlayed() { if (rxReadTick) rxReadLeft = Math.max(rxReadLeft, 2.2); }
   function rxReadWait(sec) {
-    rxReadStay(); const go = document.getElementById("rxTakeGo"); if (!go) return;
-    let left = sec, last = performance.now(); go.classList.add("is-next");
+    rxReadStay(); rxReadLeft = sec; let last = performance.now(); const own = rxTake;
     // someone is playing when it is well above how quiet the room was a moment ago, so a fan or a street outside doesn't hold it up
-    const hush = rxTake && rxTake.hush != null ? rxTake.hush : -45, level = () => micActive && rxmLastDebug ? 20 * Math.log10((rxmLastDebug.rms || 0) + 1e-9) : -120;
+    const hush = own && own.hush != null ? own.hush : -45, level = () => micActive && rxmLastDebug ? 20 * Math.log10((rxmLastDebug.rms || 0) + 1e-9) : -120; let low = !own || !!own.rec;
     rxReadTick = setInterval(() => {
-      const now = performance.now(), dt = (now - last) / 1000; last = now;
-      if (document.hidden) return;
-      if (now < ignoreMicUntilTs) left = Math.max(left, 4); else if (level() > hush) left = Math.max(left, Math.min(sec, 4)); else left -= dt;
-      go.style.setProperty("--left", Math.max(0, left / sec).toFixed(3));
-      if (left <= 0) { rxReadStay(); go.click(); }
+      const now = performance.now(), dt = (now - last) / 1000; last = now; if (document.hidden) return;
+      if (rxTake !== own || !own || !own.over) { rxReadStay(); return; }
+      if (level() > hush) { if (low) rxReadPlayed(); } else low = true;   // the last note dying away isn't more playing
+      rxReadLeft -= dt; if (rxReadLeft <= 0) { rxReadStay(); rxReadOn(); }
     }, 100);
   }
-  function rxReadStay() { clearInterval(rxReadTick); rxReadTick = null; const go = document.getElementById("rxTakeGo"); if (go) { go.classList.remove("is-next"); go.style.removeProperty("--left"); } }
+  /* The three buttons. “Again” is this line from the top, or the one before while a new one is waiting. “Listen” plays the line on the page. “Next”
+     goes on: past a line that is over, to the end of one you have stopped in, or to another in place of one you'd rather not play. */
+  function rxReadAgain() {
+    const L = rxRead, w = L && L.was; if (!L || !rxTake || !rxTake.line) return;
+    const top = rxTake.over || (rxTake.rec && rxTake.rec.heard); if (!top && !w) { rxToast("Play it when you’re ready."); return; }
+    rxReadStay(); rxReadQuiet(); if (rxTake.rec) rxStopTake(true);
+    if (!top) { if (L.cur !== w.c) L.held = L.cur; L.cur = w.c; L.was = null; BEGINNER_PIECES.rx_line = w.piece; Object.assign(rxTake, { line: w.c }); }
+    rxShowTake();
+  }
+  function rxReadPress() {
+    const L = rxRead; if (!L || !rxTake || !rxTake.line) return; rxReadStay(); rxReadQuiet();
+    if (rxTake.over) rxReadOn(); else if (rxTake.rec && rxTake.rec.heard) rxStopTake(); else rxReadSwap();
+  }
+  let rxReadEar = null;   // while Reflex plays, the microphone waits
+  function rxReadQuiet() { clearInterval(rxReadEar); rxReadEar = null; rxSoundStop(); rxEl("rdHear").classList.remove("is-on"); }
+  function rxReadHear() {
+    if (!rxRead || !rxTake || !rxTake.line) return;
+    if (rxReadEar) { rxReadHeard(); return; }
+    rxReadStay(); if (rxTake.rec) rxStopTake(true);
+    const own = rxTake; rxEl("rdHear").classList.add("is-on"); if (!own.over) { rxDrawTakeBars(null); rxReadSaid(""); }
+    rxHearTake(own); rxReadEar = setInterval(() => { if (rxTake === own && rxSound.busy && performance.now() < rxSound.busy + 350) return; rxReadHeard(); }, 120);
+  }
+  function rxReadHeard() { rxReadQuiet(); if (!rxRead || !rxTake || !rxTake.line) return; if (rxTake.over) rxReadWait(2.5); else if (!rxTake.rec) rxStartTake(); }
   // reading for as long as you like: one tune after another until you close it, and then a word on how much that was
   function rxOpenRead() {
     if (rxMem.s && rxMem.s.only) rxOnlyLeave();

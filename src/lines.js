@@ -469,7 +469,6 @@
   function rxReadStart(opts) {
     const from = opts.from || {};   // where a lesson left partway had got to
     rxRead = { lesson: !!opts.lesson, n: opts.n || 0, i: from.i || 0, songs: new Set(from.songs || []), kinds: {}, done: from.done || [], miss: from.miss || {}, keep: opts.from || null, onClose: opts.onClose, pool: rxReadPool(), t0: performance.now(), queue: [], held: null, was: null, tunes: (rxReadLog().turn || 0), sec: 0, lines: 0, notes: 0, ok: 0, since: 0 };
-    const past = document.getElementById("rxTakePast"); if (past) past.innerHTML = "";
     rxReadNext();
   }
   /* The next line: the one that was waiting while an earlier one was played again, the rest of the tune, or something new. */
@@ -497,22 +496,19 @@
   // which hand and which key
   function rxReadWhat(c) { return RX_READ_HAND[c.h] + (c.o.home && c.o.home === c.o.sig && c.o.sig !== "C" ? c.g.mode === "m" ? `, in ${RX_REL_MINOR[c.o.sig]} minor` : c.g.mode ? "" : `, in ${rxNice(c.o.sig)}` : ""); }
   const rxSome = (n, w) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`;
-  function rxReadSub(c) {
-    const L = rxRead; if (c.marked) return "Once more, from the top";
-    if (L && L.n) return `Line ${L.i} of ${L.n}`;
-    if (rxReadLog().log.length < 3) return "Play it once, straight through, and keep going past a slip.";
-    const min = L ? Math.round(L.sec / 60) : 0; return L && L.lines ? min ? `${rxSome(min, "minute")}, ${rxSome(L.lines, "line")}` : rxSome(L.lines, "line") : "Play when you’re ready";
-  }
+  // what to do, in words: only for the first line. After that it is the same every time
+  function rxReadHint() { const L = rxRead; return !L || L.lines || (L.cur && L.cur.marked) ? "" : rxTapping() ? "Tap it on the keys, straight through." : "Play it when you’re ready, and keep going past a slip."; }
   // what it was, once it has been played to its end
   function rxReadName(c) {
     const g = c.g, by = g.by && g.by[0] === "@" ? g.by.slice(1) : "", who = !by && g.by || "", year = g.year && (g.kind === "p" || g.by) ? String(g.year) : "";
-    if (g.kind === "s") return `<b>${g.name}</b>, ${g.most ? "the four chords pop songs use most" : "four chords, the way songs play them"}.`;
-    return `<b>${g.name}</b>${by ? `, ${by}` : who ? ` by ${who}${year ? `, ${year}` : ""}` : year ? `, from ${year}` : ""}.`;
+    if (g.kind === "s") return `${g.name}: ${g.most ? "the four chords pop songs use most" : "four chords, the way songs play them"}`;
+    const long = by || [who, year].filter(Boolean).join(", "), from = long.length + g.name.length > 50 ? long.split(",")[0] : long; return from ? `“${g.name},” ${from}` : `“${g.name}”`;
   }
   // what a lesson's reading was, by name: the ones that went best, and how many others
   function rxReadSum(l) {
-    const named = l.filter(x => x.name).sort((a, b) => b.ok / b.n - a.ok / a.n), show = named.slice(0, named.length === 4 && l.length === 4 ? 4 : 3).map(x => x.name), more = l.length - show.length;
-    return !show.length ? `You read ${more === 1 ? "a row of chords" : `${more} rows of chords`}.` : `You read ${more ? `${show.join(", ")} and ${more} more line${more === 1 ? "" : "s"}` : rxAndList(show)}.`;
+    const named = l.filter(x => x.name).sort((a, b) => b.ok / b.n - a.ok / a.n), show = named.slice(0, named.length === 4 && l.length === 4 ? 4 : 3).map(x => ({ hit: [x.name] })), more = l.length - show.length;
+    if (!show.length) return `You read ${more === 1 ? "a row of chords" : `${more} rows of chords`}.`;
+    const say = rxHitSay(show, 4); return `You read ${more ? `${rxHitSay([...show, { hit: [""] }], show.length).replace(/ and 1 more$/, "")} and ${more} more line${more === 1 ? "" : "s"}.` : say.replace(/”$/, ".”")}`;
   }
   const rxAndList = (l) => l.length > 1 ? `${l.slice(0, -1).join(", ")} and ${l[l.length - 1]}` : l[0] || "";
   // a wrong key is named as the key signature would, unless the other name is the neighbour of what was asked: B♭ for C, not A♯
@@ -527,7 +523,7 @@
     const timed = !!state.rhythmOn, short = result.res.length - 1 - last >= 2, stops = timed ? result.res.slice(0, last + 1).filter(r => r.pause).length : 0, at = (r) => `bar ${Math.max(1, r.bar - (p.up ? 1 : 0))}`;
     const wrong = [], lost = [], far = [];   // far: the right letter in another octave
     result.res.slice(0, last + 1).forEach((r, i) => r.notes.forEach((n, j) => { if (n.ok) return; const name = ev[i].notes[j].name; if (n.wrong != null && rxMod(n.wrong - n.midi, 12) === 0) far.push([`${name} in ${at(r)}`, n.wrong > n.midi ? "high" : "low"]); else if (n.wrong != null && !/n/.test(name)) wrong.push(`${nice(n.wrong, name)} for ${name} in ${at(r)}`); else lost.push([at(r), name, n.hand]); }));
-    const one = `<b>${result.right === result.total ? `All ${result.total}` : `${result.right} of ${result.total}`} notes</b>${timed && last >= 3 ? ` <span class="read-pace" title="${bpm} beats a minute">${p.six ? "♩." : "♩"} = ${bpm}</span>` : ""}`;
+    const say = `${result.right === result.total ? `All ${result.total}` : `${result.right} of ${result.total}`} notes${timed && last >= 3 ? `, ${bpm} beats a minute` : ""}`;
     const more = []; if (short) more.push(`You got as far as ${at(result.res[last])}.`);
     if (wrong.length) more.push(`You played ${rxAndList([...new Set(wrong)].slice(0, 3))}.`);
     if (far.length) more.push(`You played ${far.length > 2 ? `${far.length} notes` : rxAndList(far.map(x => x[0]))} an octave too ${far[0][1]}.`);
@@ -537,8 +533,8 @@
     }
     if (stops) more.push(`You stopped ${rxTimes(stops)}.${stops > 1 ? " Slower is fine if it keeps going." : ""}`);
     const amber = timed && result.res.some(r => r.found && (r.pause || r.timingOff)), gray = result.res.some(r => r.notes.some(n => n.unsure)), red = result.res.slice(0, last + 1).some(r => r.notes.some(n => !n.ok));
-    const k = (c, t) => `<span class="rx-k"><span style="color:var(--${c})">■</span> ${t}</span>`, key = (amber || gray) && rxReadLog().log.length < 30 ? `<p class="rx-take-key">${[amber && k("hm", "late, early or after a stop"), gray && k("wait", "hidden by another note")].filter(Boolean).join(" ")}</p>` : "";
-    return [one, more.length ? `<p>${more.join(" ")}</p>` : "", key];
+    const k = (c, t) => `<span class="rx-k"><span style="color:var(--${c})">■</span> ${t}</span>`, key = (amber || gray) && rxReadLog().log.length < 30 ? [amber && k("hm", "late, early or after a stop"), gray && k("wait", "hidden by another note")].filter(Boolean).join(" ") : "";
+    return { say, more: more.concat(key || []).join(" "), all: result.right === result.total && !more.length, look: more.length > 0 };
   }
   /* What a line changes. Only the first time through counts. It moves how hard the next one is, and it is kept, so that Stats can say how
      well you read. A slip in the middle of a line is mostly the hand or the hurry, so a note is taken for forgotten only when it was missed at
@@ -560,11 +556,14 @@
     rd.seen[c.tune && c.g.kind !== "c" && c.g.kind !== "s" ? c.tune : `${c.g.id}|${c.h}`] = rxDayNo(today);
     if (rd.log.length % 100 === 0) Object.keys(rd.seen).forEach(k => { if (rxDayNo(today) - rd.seen[k] > 300) delete rd.seen[k]; });
     if (got < 0.7) { L.queue = []; c.last = true; }   // a tune that is too hard isn't read any further
+    // what lies past the place where you stopped is not counted as missed
+    let end = result.res.length - 1; while (end > 0 && !result.res[end].found) end--;
+    const of = result.res.slice(0, end + 1).reduce((a, r) => a + r.notes.length, 0);
     // how long you have read, by the day: seconds, lines, notes, how many of them right, and how hard the lines were, added up; from the line coming up to its end, with a pause before it counted up to half a minute
     const long = Math.min(30, Math.max(0, (performance.now() - L.at) / 1000 - 60 / result.bpm * rxTake.beats)) + Math.min(120, 60 / result.bpm * rxTake.beats), days = rd.days = rd.days || {}, day = days[today] = days[today] || [0, 0, 0, 0, 0];
-    [long, 1, result.total, result.right, c.d].forEach((x, i) => { day[i] = Math.round((day[i] + x) * 10) / 10; }); L.sec += long; L.since += long; L.lines++; L.notes += result.total; L.ok += result.right;
-    rd.log.push({ d: today, id: c.g.id, h: c.h, n: result.total, ok: result.right, bpm: Math.round(result.bpm), lv: Math.round(10 * c.d) / 10, stops }); if (rd.log.length > 240) rd.log = rd.log.slice(-240);
-    L.done.push({ name: c.g.kind === "s" ? "" : c.g.name, n: result.total, ok: result.right });
+    [long, 1, of, result.right, c.d].forEach((x, i) => { day[i] = Math.round((day[i] + x) * 10) / 10; }); L.sec += long; L.since += long; L.lines++; L.notes += of; L.ok += result.right;
+    rd.log.push({ d: today, id: c.g.id, h: c.h, n: of, ok: result.right, bpm: Math.round(result.bpm), lv: Math.round(10 * c.d) / 10, stops }); if (rd.log.length > 240) rd.log = rd.log.slice(-240);
+    L.done.push({ name: c.g.kind === "s" ? "" : c.g.name, n: of, ok: result.right });
     {
       const m = rxM(), ks = (KEY_SIGS[rxTake.piece.ks] || KEY_SIGS.C).alter; let last = result.res.length - 1; while (last > 0 && !result.res[last].found) last--;
       result.res.slice(0, last + 1).forEach((r, i) => r.notes.forEach((n, j) => {
@@ -597,97 +596,102 @@
     });
     return out.map(x => ({ midis: x.midis, at: x.b * beat, hold: Math.max(0.12, x.q * beat * 0.94), vel: x.h === "t" ? 0.72 : 0.56 }));
   }
-  /* ---------- the page that goes on ----------
-     Your hands are on the keys, so there is nothing to press between lines. When a line is over its notes take their colours, a sentence goes
-     under it, it moves up, and the next one stands where it stood, waiting for your first note for as long as you like. */
-  const rxReadEl = (id) => document.getElementById(id);
+  /* ---------- the page ----------
+     The last step looks like the ones before it: the same bar at the top, the words and three buttons where they were, and two rows of music, always in
+     the same two places and nearly always at the same size. Your hands are on the keys, so there is nothing to press. A line is over with its last note:
+     its notes take their colours, it says how it went, and then the next one stands where it stood, waiting for your first note for as long as you like. */
+  function rxReadPage(on) { rxEl("readPage").hidden = !on; document.body.classList.toggle("is-reading", on); }
+  function rxReadSaid(say, more, tone) {
+    const el = rxEl("rdSay"); el.textContent = say || ""; el.className = tone ? "say" : "say is-quiet"; rxEl("rdMore").innerHTML = more || "";
+    rxEl("rdPanel").className = `panel${tone === "hit" ? " state-hit" : ""}`; rxFit(el);
+  }
+  // the line you are at in a lesson, and otherwise how much you have read
+  function rxReadBar() {
+    const L = rxRead, el = rxEl("stProg"); if (!L) return;
+    if (L.lesson) { rxLessonBar(); return; }
+    const min = Math.round(L.sec / 60); el.dataset.sig = "read"; el.classList.remove("is-new"); el.innerHTML = `<p><b>Read</b> ${[L.lines ? rxSome(L.lines, "line") : "", min ? rxSome(min, "minute") : ""].filter(Boolean).join(", ")}</p>`;
+  }
+  function rxShowLine() {
+    const c = rxTake.line, ev = rxTakeEvents(rxTake.pieceId, 0, 99); if (!ev || !ev.events.length) { rxCloseTake(); return; }
+    rxTakeOn = true; markGuidedActivity(); rxReadStay();   // whatever is played from here on belongs to this page
+    Object.assign(rxTake, ev, { result: null, rec: null, over: false }); rxReadPage(true); rxReadBar();
+    const keyed = rxByKeys() && !rxMicTrying; rxEl("rdKeys").classList.toggle("hidden", !(keyed && rxTapping()));
+    const title = rxEl("rdTitle"); title.textContent = rxReadWhat(c); rxFit(title); rxEl("rdCue").textContent = c.marked ? "Once more" : ""; rxReadSaid("");
+    rxTakeKeysDraw(); const set = rxDrawTakeBars(null), p = c.piece, n = Math.ceil(p.bars.length / 2);
+    // more than the page can hold at a size worth reading comes in two halves
+    if (set && set.size < 0.95 && p.bars.length > 1 && !c.marked) {
+      rxRead.queue.unshift(Object.assign({}, c, { piece: Object.assign({}, p, { bars: p.bars.slice(n), up: false }) }));
+      c.last = false; BEGINNER_PIECES.rx_line = c.piece = Object.assign({}, p, { bars: p.bars.slice(0, n), more: true }); rxShowLine(); return;
+    }
+    if (keyed || micActive) { rxStartTake(); return; }
+    // the microphone is still starting. If it is refused, the keys come up instead
+    const t = rxTake, look = () => { if (rxTake !== t || t.rec || t.over) return; if (micActive) rxStartTake(); else if (rxMicTrying) setTimeout(look, 120); else rxShowTake(); };
+    rxReadSaid("Starting the microphone"); look();
+  }
   // result says how the line went, and rec is what was recorded
   function rxReadOver(result, rec) {
     const L = rxRead, own = rxTake; if (!L || !own) return;
-    if (!result || result.error) { rxReadAfresh((result && result.error) || "Reflex could not check this take."); return; }
-    const go = (stray) => { if (rxTake !== own || own.rec || rxRead !== L) return; if (stray) rxReadAfresh(stray); else rxReadDone(result); };
+    if (!result || result.error) { rxStartTake((result && result.error) || "Reflex could not check this one. Play it once more."); return; }
+    const go = (stray) => { if (rxTake !== own || own.rec || rxRead !== L) return; if (stray) rxStartTake(stray); else rxReadDone(result); };
     if (rec) rxReadStray(result, rec).then(go); else go("");
   }
   function rxReadDone(result) {
-    const L = rxRead, own = rxTake, c = L.cur, again = c.marked; own.over = true; own.result = window.__rxLastTake = result; rxReadEl("rxTakeStatus").textContent = "";
-    const say = rxReadSay(result); rxReadMark(result); rxDrawTakeBars(result);
-    const end = !!L.n && L.i >= L.n && !L.queue.length && !L.held;
-    L.was = { c, piece: own.piece, events: own.events, idxs: own.idxs, bpm: result.bpm };
-    rxReadUp(c, say, again);
-    const go = rxReadEl("rxTakeGo"); go.classList.add("hidden"); rxReadEl("rxTakeSwap").classList.add("hidden");
-    if (end) {   // the last line of a lesson: a look at it, and then the lesson is over
-      go.textContent = "Finish"; go.classList.remove("hidden", "is-quiet"); rxReadEl("rxTakeSkip").classList.add("hidden");
-      rxReadWait(result.right === result.total && !(state.rhythmOn && result.res.some(r => r.pause)) ? 6 : 12); return;
-    }
-    L.next = setTimeout(() => { if (rxRead === L && rxTake === own && own.over) { rxReadTimed(); rxReadNext(); } }, 650);
+    const L = rxRead, own = rxTake, c = L.cur; own.over = true; own.result = window.__rxLastTake = result;
+    const { say, more, all, look } = rxReadSay(result); rxReadMark(result); rxDrawTakeBars(result); rxReadBar(); L.was = { c, piece: own.piece, events: own.events };
+    if (c.last) { const cue = rxEl("rdCue"); cue.textContent = rxReadName(c); rxFit(cue); }   // its name, now that it has been played
+    const rest = L.since >= 45 * 60; if (rest) L.since = 0;
+    rxReadSaid(say, rest ? `That’s ${rxSome(Math.round(L.sec / 60), "minute")} of reading. Rest your hands for a few. The next line will wait.` : more, all ? "hit" : "part");
+    rxReadWait(look || rest ? 6 : 1.8);
   }
-  // the same line, listened to from the start
-  function rxReadAfresh(why) { rxStartTake(why); }
   /* Not every sound is a try at the line. When next to nothing of it was heard, that may have been talk, or the line before played once more, which
      is a good thing to do; so the line stays and waits. The second time that as much was played as it has notes, it counts. */
   async function rxReadStray(result, rec) {
     const L = rxRead, c = L.cur, got = result.right / Math.max(1, result.total); if (!rec || got >= 0.34 || result.right >= 7) return "";
-    if (L.was && !c.marked) { const r = rec.keys ? RXL.keys(rec.keys, 0, L.was.events, 1) : await rxlAsk(rec.x, rec.sr, L.was.events, rec.n); if (r && !r.error && r.right >= Math.max(3, result.right + 2)) return "That was the line before. This one is still waiting."; }
+    if (L.was && !c.marked) { const r = rec.keys ? RXL.keys(rec.keys, 0, L.was.events, 1) : await rxlAsk(rec.x, rec.sr, L.was.events, rec.n); if (r && !r.error && r.right >= Math.max(3, result.right + 2)) return "That was the line before. This one is waiting."; }
     if (rec.n >= 0.6 * rxTake.events.length && (c.tries = (c.tries || 0) + 1) > 1) return "";
-    return rec.keys && rxTapping() ? "That wasn’t much of this line. Tap it when you’re ready." : "That didn’t sound like this line. Play it when you’re ready.";
+    return rec.keys && rxTapping() ? "That wasn’t much of this line. Tap it again." : "That didn’t sound like this line. Play it again.";
   }
-  // the line just played moves up, in its colours, with how it went; three of them stay, for looking back
-  function rxReadUp(c, say, again) {
-    const L = rxRead, past = rxReadEl("rxTakePast"), box = rxReadEl("rxTakeBars"), was = document.createElement("section"), pic = document.createElement("div"), text = document.createElement("div"); was.className = "read-was"; pic.className = "read-pic"; text.className = "read-say";
-    const name = c.last && !again ? `<p class="read-name">${rxReadName(c)}</p>` : "", rest = L.since >= 45 * 60 ? (L.since = 0, `<p>That’s ${rxSome(Math.round(L.sec / 60), "minute")} of reading. Rest your hands for a few; the next line will wait.</p>`) : "";
-    text.innerHTML = `<div class="read-one"><p>${say[0]}</p><span><button type="button" class="link" data-read="hear">Listen</button><button type="button" class="link" data-read="again">Again</button></span></div><div class="read-more">${rest}${name}${say[1]}${say[2]}</div>`;
-    const top = box.getBoundingClientRect().top; pic.append(...box.childNodes); past.querySelectorAll("[data-read]").forEach(b => b.remove());
-    was.append(pic, text); past.append(was); while (past.children.length > 3) past.firstElementChild.remove();
-    const roll = rxReadEl("rxTakeRoll"); roll.style.paddingTop = "0px"; roll.style.paddingBottom = `${roll.clientHeight}px`; roll.scrollTop += pic.getBoundingClientRect().top - top;   // it hasn't moved yet
-  }
-  // where the line to play stands: in the middle, or lower when what was just said needs the room above it
-  const rxReadRoom = () => { const H = rxReadEl("rxTakeRoll").clientHeight; rxReadEl("rxTakeModal").classList.toggle("is-tight", H < 560); rxReadEl("rxTakeModal").classList.toggle("is-low", H < 330); return { H, say: H < 330 ? 54 : Math.max(76, Math.min(112, 0.17 * H)) }; };   // on a small screen the words run on in one paragraph
-  function rxReadPlace(glide) {
-    const roll = rxReadEl("rxTakeRoll"), past = rxReadEl("rxTakePast"), box = rxReadEl("rxTakeBars"), { H, say } = rxReadRoom(), h = box.offsetHeight, above = past.offsetHeight, said = past.lastElementChild ? Math.max(say, past.lastElementChild.lastElementChild.offsetHeight + 8) : 0;
-    const top = Math.max(0, above ? Math.max((H - h) / 2, Math.min(said, H - h)) : (H - h) / 2);
-    roll.style.paddingTop = `${Math.max(0, top - above)}px`; roll.style.paddingBottom = `${Math.max(0, H - h - top)}px`;
-    const to = Math.max(0, above - top), calm = !glide || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
-    try { roll.scrollTo({ top: to, behavior: calm ? "auto" : "smooth" }); } catch (_) { roll.scrollTop = to; }
-  }
-  // the line before, once more; the one that was waiting comes back after it
-  function rxReadAgain() {
-    const L = rxRead, w = L && L.was; if (!w || !rxTake || !rxTake.line) return;
-    clearTimeout(L.next); rxReadStay(); rxSoundStop(); if (rxTake.rec) rxStopTake(true);
-    if (L.cur !== w.c) L.held = L.cur;
-    const last = rxReadEl("rxTakePast").lastElementChild; if (last) last.remove();
-    L.cur = w.c; L.was = null; BEGINNER_PIECES.rx_line = w.piece; Object.assign(rxTake, { line: w.c }); rxShowTake();
-  }
-  // the line before, played to you; the microphone waits until it is over
-  let rxReadEar = null;
-  function rxReadHear() {
-    const L = rxRead, w = L && L.was; if (!w || !rxTake) return; rxReadStay();
-    if (rxReadEar) { rxReadHush(); return; }
-    if (rxTake.rec) { if (rxTake.rec.heard) return; rxStopTake(true); }
-    clearTimeout(L.next); const own = rxTake, btn = document.querySelector('[data-read="hear"]'); if (btn) btn.textContent = "Stop";
-    rxHearTake(w); rxReadEar = setInterval(() => { if (rxTake === own && rxSound.busy && performance.now() < rxSound.busy + 350) return; rxReadHush(); }, 120);
-  }
-  function rxReadHush() {
-    if (!rxReadEar) return; clearInterval(rxReadEar); rxReadEar = null; rxSoundStop(); const btn = document.querySelector('[data-read="hear"]'); if (btn) btn.textContent = "Listen";
-    const L = rxRead; if (!L || !rxTake || !rxTake.line) return;
-    if (rxTake.over) { if (!(L.n && L.i >= L.n && !L.queue.length && !L.held)) { rxReadTimed(); rxReadNext(); } } else if (!rxTake.rec) rxStartTake();
-  }
-  // At the end of a lesson's reading the button fills up and presses itself: after a moment when the line went well, later when there is something to
-  // look at. Playing puts it off, and touching the page stops it.
-  let rxReadTick = null;
+  // on to the next one, or out when that was the last
+  function rxReadOn() { rxReadTimed(); rxReadNext(); }
+  /* It goes on by itself: soon when the line went well, later when there is something to look at. If you play in the meantime, going over the place
+     that slipped, it waits until you have finished. */
+  let rxReadTick = null, rxReadLeft = 0;
+  function rxReadStay() { clearInterval(rxReadTick); rxReadTick = null; }
+  function rxReadPlayed() { if (rxReadTick) rxReadLeft = Math.max(rxReadLeft, 2.2); }
   function rxReadWait(sec) {
-    rxReadStay(); const go = document.getElementById("rxTakeGo"); if (!go) return;
-    let left = sec, last = performance.now(); go.classList.add("is-next");
+    rxReadStay(); rxReadLeft = sec; let last = performance.now(); const own = rxTake;
     // someone is playing when it is well above how quiet the room was a moment ago, so a fan or a street outside doesn't hold it up
-    const hush = rxTake && rxTake.hush != null ? rxTake.hush : -45, level = () => micActive && rxmLastDebug ? 20 * Math.log10((rxmLastDebug.rms || 0) + 1e-9) : -120;
+    const hush = own && own.hush != null ? own.hush : -45, level = () => micActive && rxmLastDebug ? 20 * Math.log10((rxmLastDebug.rms || 0) + 1e-9) : -120; let low = !own || !!own.rec;
     rxReadTick = setInterval(() => {
-      const now = performance.now(), dt = (now - last) / 1000; last = now;
-      if (document.hidden) return;
-      if (now < ignoreMicUntilTs) left = Math.max(left, 4); else if (level() > hush) left = Math.max(left, Math.min(sec, 4)); else left -= dt;
-      go.style.setProperty("--left", Math.max(0, left / sec).toFixed(3));
-      if (left <= 0) { rxReadStay(); go.click(); }
+      const now = performance.now(), dt = (now - last) / 1000; last = now; if (document.hidden) return;
+      if (rxTake !== own || !own || !own.over) { rxReadStay(); return; }
+      if (level() > hush) { if (low) rxReadPlayed(); } else low = true;   // the last note dying away isn't more playing
+      rxReadLeft -= dt; if (rxReadLeft <= 0) { rxReadStay(); rxReadOn(); }
     }, 100);
   }
-  function rxReadStay() { clearInterval(rxReadTick); rxReadTick = null; const go = document.getElementById("rxTakeGo"); if (go) { go.classList.remove("is-next"); go.style.removeProperty("--left"); } }
+  /* The three buttons. “Again” is this line from the top, or the one before while a new one is waiting. “Listen” plays the line on the page. “Next”
+     goes on: past a line that is over, to the end of one you have stopped in, or to another in place of one you'd rather not play. */
+  function rxReadAgain() {
+    const L = rxRead, w = L && L.was; if (!L || !rxTake || !rxTake.line) return;
+    const top = rxTake.over || (rxTake.rec && rxTake.rec.heard); if (!top && !w) { rxToast("Play it when you’re ready."); return; }
+    rxReadStay(); rxReadQuiet(); if (rxTake.rec) rxStopTake(true);
+    if (!top) { if (L.cur !== w.c) L.held = L.cur; L.cur = w.c; L.was = null; BEGINNER_PIECES.rx_line = w.piece; Object.assign(rxTake, { line: w.c }); }
+    rxShowTake();
+  }
+  function rxReadPress() {
+    const L = rxRead; if (!L || !rxTake || !rxTake.line) return; rxReadStay(); rxReadQuiet();
+    if (rxTake.over) rxReadOn(); else if (rxTake.rec && rxTake.rec.heard) rxStopTake(); else rxReadSwap();
+  }
+  let rxReadEar = null;   // while Reflex plays, the microphone waits
+  function rxReadQuiet() { clearInterval(rxReadEar); rxReadEar = null; rxSoundStop(); rxEl("rdHear").classList.remove("is-on"); }
+  function rxReadHear() {
+    if (!rxRead || !rxTake || !rxTake.line) return;
+    if (rxReadEar) { rxReadHeard(); return; }
+    rxReadStay(); if (rxTake.rec) rxStopTake(true);
+    const own = rxTake; rxEl("rdHear").classList.add("is-on"); if (!own.over) { rxDrawTakeBars(null); rxReadSaid(""); }
+    rxHearTake(own); rxReadEar = setInterval(() => { if (rxTake === own && rxSound.busy && performance.now() < rxSound.busy + 350) return; rxReadHeard(); }, 120);
+  }
+  function rxReadHeard() { rxReadQuiet(); if (!rxRead || !rxTake || !rxTake.line) return; if (rxTake.over) rxReadWait(2.5); else if (!rxTake.rec) rxStartTake(); }
   // reading for as long as you like: one tune after another until you close it, and then a word on how much that was
   function rxOpenRead() {
     if (rxMem.s && rxMem.s.only) rxOnlyLeave();

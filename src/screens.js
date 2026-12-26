@@ -158,7 +158,9 @@
     rxEl("memNext").addEventListener("click", e => { const b = e.target.closest("[data-next]"); if (b) rxNextDo(b.dataset.next); });
     rxEl("stTabs").addEventListener("click", e => { const b = e.target.closest("[data-st]"); if (b) { rxStTab = b.dataset.st; rxRenderStats(); } });
     rxEl("lookSelect").addEventListener("change", e => { try { if (e.target.value) localStorage.setItem("reflex_look", e.target.value); else localStorage.removeItem("reflex_look"); } catch (_) {} window.rxLook(); rxRenderSettings(); });
-    rxEl("stClose").addEventListener("click", () => rxCloseStage());
+    rxEl("stClose").addEventListener("click", () => { if (rxTake && rxTake.line) rxCloseTake(); else rxCloseStage(); });   // the reading is over when you say so
+    [["rdAgain", rxReadAgain], ["rdHear", rxReadHear], ["rdNext", rxReadPress]].forEach(([id, f]) => rxEl(id).addEventListener("click", f));
+    rxEl("rdKeys").addEventListener("pointerdown", e => { const k = e.target.closest("[data-midi]"); if (!k) return; e.preventDefault(); handleDetectedPitch(Number(k.dataset.midi), "test"); });
     rxEl("stepCard").addEventListener("click", () => rxCardEnd());
     rxEl("micBtn").addEventListener("click", () => toggleMicrophone());
     rxEl("stOptions").addEventListener("click", () => { rxOptionStrips(); rxEl("optSheet").classList.remove("hidden"); });
@@ -391,7 +393,7 @@
     }
     else if (s.plan) {
       const f = rxDayDone(s), live = ["exam", "back", "fresh", "spot", "songs", "rhythm", "read"].filter(k => s.plan.sec[k] > 0);
-      parts = live.map(k => Math.max(0.08, s.plan.sec[k] / Math.max(1, s.plan.total))); done = live.map(k => s.ending ? 1 : f[k]);
+      parts = live.map(k => Math.max(0.08, s.plan.sec[k] / Math.max(1, s.plan.total))); done = live.map(k => rxLessonShut(s) && s.runDone ? 1 : f[k]);
     }
     const [name, count] = rxPlaying === "lesson" ? rxPartNow(s) : ["", ""], sig = parts.map(p => p.toFixed(2)).join();
     if (el.dataset.sig !== sig) { el.dataset.sig = sig; el.innerHTML = `<p></p><div aria-hidden="true">${parts.map(p => `<span style="flex:${p.toFixed(3)}"><i></i></span>`).join("")}</div>`; }
@@ -476,12 +478,18 @@
   /* A page of music, the way it is printed: as many bars to a line as fit, spaced by how much is in them, eighth notes
      joined by beams, the time signature once at the start and a bar number at the head of each line.
      A line for one hand has only that hand's staff. Chords are named over the bar where the piece names them.
-     opt: size on a phone, staff "t" or "b" for one hand, now (the bar you are on), onBar(i) when one is tapped, color(k, column) for the marks after a take. */
+     opt: size on a phone, staff "t" or "b" for one hand, now (the bar you are on), onBar(i) when one is tapped, color(k, column) for the marks after a take.
+     fit: a line to be read. It is set in two rows on a phone, more if they are full, and in one where there is room, as large as fit.most and the height
+     fit.H let it be; and its staves stand in the same places whatever is written on them. */
   function rxEngrave(box, piece, idxs, opt) {
     const VF = window.Vex && window.Vex.Flow; box.innerHTML = ""; if (!VF || !idxs.length) return;
-    const W = Math.max(280, box.clientWidth || 340), k = piece.line ? opt.size : W < 560 ? opt.size || 0.72 : W < 900 ? Math.max(0.9, (opt.size || 0) * 1.05) : 1, width = W / k, L = opt.staff ? 3 : 15, gap = opt.staff ? 0 : 94, one = opt.staff || "";
+    const fit = opt.fit, one = opt.staff || "", gap = one ? 0 : 94, L = fit ? one ? 7 : 20 : one ? 3 : 15, R = fit ? 7 : 3, tail = fit ? 8 : 20, W = Math.max(280, box.clientWidth || 340);
+    let k = fit ? 1 : W < 560 ? opt.size || 0.72 : W < 900 ? Math.max(0.9, (opt.size || 0) * 1.05) : 1, width = W / k;
     const m = rxMeterOf(piece), ks = KEY_SIGS[piece.ks] || KEY_SIGS.C, vexKs = ks.vex && ks.vex !== "C" && ks.vex !== "Am" ? ks.vex : null;
     const head = 46 + ((ks.trebleD && ks.trebleD.length) || 0) * 11, soft = VF.Voice.Mode.SOFT, last = piece.bars.length - 1;
+    // where the first note of a bar can stand: after the clef, the key and the time at the head of a row, and just past the barline elsewhere
+    const start = (dress) => Math.max(...(one ? [one] : ["t", "b"]).map(h => { const v = new VF.Stave(0, 0, 500); dress(v, h === "t" ? "treble" : "bass"); return v.getNoteStartX(); })), plain = 9;
+    const front = (ts) => start((v, clef) => { v.addClef(clef); if (vexKs) v.addKeySignature(vexKs); if (ts) v.addTimeSignature(m.ts); });
     const held = {};   // the colour of the last note of each hand, for one held on into the next bar
     const bars = idxs.map((bi, n) => {
       const cols = rxMarkBar(buildSinglePieceBarCols(piece.bars[bi], false), piece, bi), fingers = [];
@@ -503,11 +511,24 @@
       });
       const voice = (list) => new VF.Voice({ num_beats: 4, beat_value: 4 }).setMode(soft).addTickables(list), vs = (one ? [rs[one]] : [rs.t, rs.b]).map(voice), fmt = new VF.Formatter();
       vs.forEach(v => fmt.joinVoices([v]));
-      return { bi, rs, vs, cols, fmt, fingers, names: piece.bars[bi].names, need: piece.line ? Math.max(30 + 21 * Math.max(new Set(cols.map(c => c.rxAt)).size, ...(one ? [one] : ["t", "b"]).map(h => rs[h].length)), fmt.preCalculateMinTotalWidth(vs) * 1.02 + 22) : Math.max(38 + 25 * new Set(cols.map(c => c.rxAt)).size, fmt.preCalculateMinTotalWidth(vs) * 1.06 + 26) };
+      return { bi, rs, vs, cols, fmt, fingers, names: piece.bars[bi].names, need: fit ? plain + tail + Math.max(30, 20 * Math.max(new Set(cols.map(c => c.rxAt)).size, ...(one ? [one] : ["t", "b"]).map(h => rs[h].length)), fmt.preCalculateMinTotalWidth(vs) + 6) : Math.max(38 + 25 * new Set(cols.map(c => c.rxAt)).size, fmt.preCalculateMinTotalWidth(vs) * 1.06 + 26) };
     });
     // lines: as few as will hold the bars, and among those the split that fills them most evenly
-    const room = width - L - 3, N = bars.length, leadOf = (i) => head + (bars[i].bi === 0 && m.ts ? 24 : 0), best = [[0, 0, -1]];
-    for (let e = 1; e <= N; e++) {
+    const N = bars.length, leadOf = (i) => fit ? front(bars[i].bi === 0 && m.ts) - plain : head + (bars[i].bi === 0 && m.ts ? 24 : 0), row = (i, e) => { const own = bars.slice(i, e), lead = leadOf(i); return { bars: own, lead, sum: lead + own.reduce((t, x) => t + x.need, 0) }; }; let lines = [], tall = 0, lift = 0;
+    if (fit) {
+      const over = bars.some(b => b.names) ? 26 : 0, unit = (one ? 96 : 190) + over, memo = {};   // how much height a row takes, with room for notes on two ledger lines, and for names over it
+      const share = (i, r) => {   // the bars from i on in r rows, the fullest of them as light as can be
+        if (r === 1) return [row(i, N).sum, [N]]; const key = i + "," + r; if (memo[key]) return memo[key]; let b = null;
+        for (let j = i + 1; j <= N - r + 1; j++) { const rest = share(j, r - 1), top = Math.max(row(i, j).sum, rest[0]) + (piece.up && !i && j === 1 ? 60 : 0); if (!b || top < b[0] - 1e-6) b = [top, [j, ...rest[1]]]; }
+        return memo[key] = b;
+      };
+      const from = W < 560 && N > 1 ? 2 : 1, tries = [...new Set([from, 2, 3, 4, 1])].filter(r => r <= N); let pick = null;
+      tries.forEach(r => { const [w, ends] = share(0, r), q = Math.min(fit.most, W / (w + L + R), fit.H / (r * unit)); if (!pick || q > pick.q * 1.15) pick = { q, ends }; });
+      k = pick.q > 0.985 * fit.most ? pick.q : Math.floor(20 * pick.q) / 20 || pick.q; width = W / k; tall = Math.min(fit.H / pick.ends.length, unit * fit.most + 12); lift = over / 2;
+      pick.ends.forEach((e, x, l) => lines.push(row(x ? l[x - 1] : 0, e)));
+    }
+    const room = width - L - R, best = [[0, 0, -1]];
+    for (let e = 1; !fit && e <= N; e++) {
       let sum = 0, top = null;
       for (let i = e - 1; i >= 0 && e - i <= 8; i--) {
         sum += bars[i].need; const all = sum + leadOf(i); if (all > room && i < e - 1) break;
@@ -516,11 +537,12 @@
       }
       best[e] = top;
     }
-    const lines = []; for (let e = N; e > 0; e = best[e][2]) { const i = best[e][2], own = bars.slice(i, e), lead = leadOf(i); lines.unshift({ bars: own, lead, sum: lead + own.reduce((t, x) => t + x.need, 0) }); }
+    for (let e = N; !fit && e > 0; e = best[e][2]) lines.unshift(row(best[e][2], e));
+    const loose = 1.45 * Math.min(...lines.map(l => (room - l.lead) / (l.sum - l.lead))), full = !fit ? 0 : Math.min(room, Math.max(...lines.map(l => l.lead + (l.sum - l.lead) * Math.min(loose, W < 560 ? 9 : 1.9))));
     lines.forEach((l) => {
       const div = document.createElement("div"); div.className = "page-line"; box.appendChild(div);
       const rend = new VF.Renderer(div, VF.Renderer.Backends.SVG); rend.resize(width, 260);
-      const ctx = rend.getContext(), natural = l.sum - l.lead, spread = l.sum < room * 0.5 ? 1.5 : (room - l.lead) / natural;
+      const ctx = rend.getContext(), natural = l.sum - l.lead, spread = fit ? Math.min(loose, (full - l.lead) / natural) : l.sum < room * 0.5 ? 1.5 : (room - l.lead) / natural;
       let x = L; const at = [], said = [], open = [];   // open: notes held over a barline
       l.bars.forEach((b, i) => {
         b.rs.ties = b.rs.ties.filter(([p, q]) => { if (p && q) return true; open.push({ i, h: b.rs.t.includes(p || q) ? "t" : "b", p, q }); return false; });
@@ -531,8 +553,8 @@
         const join = (kind) => new VF.StaveConnector(T, B).setType(VF.StaveConnector.type[kind]).setContext(ctx).draw();
         if (!i && !one) { ctx.setFillStyle(RX_CLEF); ctx.setStrokeStyle(RX_CLEF); join("BRACE"); join("SINGLE_LEFT"); ctx.setFillStyle(RX_INK); ctx.setStrokeStyle(RX_INK); }
         ctx.setFillStyle(RX_CLEF); ctx.setStrokeStyle(RX_CLEF); join(b.bi === last && !piece.more ? "BOLD_DOUBLE_RIGHT" : "SINGLE_RIGHT"); ctx.setFillStyle(RX_INK); ctx.setStrokeStyle(RX_INK);
-        const from = Math.max(...staves.map(([, v]) => v.getNoteStartX())) + (i ? 4 : 0); staves.forEach(([, v]) => v.setNoteStartX(from));
-        b.fmt.format(b.vs, Math.max(20, x + w - from - 20));
+        const from = fit && i ? x + plain : Math.max(...staves.map(([, v]) => v.getNoteStartX())) + (i ? 4 : 0); staves.forEach(([, v]) => v.setNoteStartX(from));
+        b.fmt.format(b.vs, Math.max(20, x + w - from - tail));
         b.vs.forEach((v, j) => v.draw(ctx, staves[j][1]));
         rxDrawStaffExtras(VF, ctx, b.rs, T, B, !opt.color ? null : (own) => { const cs = own.map(c => { const r = opt.color(idxs.indexOf(b.bi), c); return r ? r.main : RX_INK; }); return cs.every(c => c === cs[0]) ? cs[0] : RX_INK; });
         rxDrawFingers(ctx, b.fingers, 12.5);
@@ -547,13 +569,13 @@
       });
       const svg = div.querySelector("svg"), ns = "http://www.w3.org/2000/svg";
       svg.querySelectorAll("rect").forEach(r => { if (Number(r.getAttribute("width")) <= 2 && Number(r.getAttribute("height")) > 38) r.setAttribute("fill", RX_CLEF); });   // every barline in one colour, the clef's
-      let top = piece.line ? 58 : 20, bot = 26 + (one ? 84 : gap + 84);   // the staff begins at 66; a page of a piece leaves more room between its lines
+      let top = fit ? 58 : 20, bot = 26 + (one ? 84 : gap + 84);   // the staff begins at 66; a page of a piece leaves more room between its lines
       try { svg.querySelectorAll("path,rect,text").forEach(el => { const q = el.getBBox(); if (q.width || q.height) { top = Math.min(top, q.y); bot = Math.max(bot, q.y + q.height); } }); } catch (_) {}
       // the names of the chords stand on one level, over everything in the line
       if (said.length) { const y = Math.min(top - 7, 50); said.forEach(([nx, name]) => { const g = document.createElementNS(ns, "g"); g.innerHTML = muSym(nx, y, name, 21, "blue").replace('text-anchor="middle"', 'text-anchor="start"'); svg.appendChild(g); }); top = y - 19; }
-      const y0 = Math.floor(top - (piece.line ? 6 : 14)), h = Math.ceil(bot - y0 + 6), num = document.createElementNS(ns, "text");
+      const h = fit ? tall / k : Math.ceil(bot - Math.floor(top - 14) + 6), y0 = fit ? 86 + gap / 2 - h / 2 - lift : Math.floor(top - 14), num = document.createElementNS(ns, "text");
       // a line of a few bars needs no number until its second row, and an upbeat isn't counted
-      if (!piece.line || l !== lines[0]) { num.setAttribute("x", L + 1); num.setAttribute("y", piece.line ? 54 : y0 + 11); num.setAttribute("class", "page-num"); num.textContent = l.bars[0].bi + (piece.up ? 0 : 1); svg.appendChild(num); }
+      if (!fit || l !== lines[0]) { num.setAttribute("x", L + 1); num.setAttribute("y", fit ? 54 : y0 + 11); num.setAttribute("class", "page-num"); num.setAttribute("stroke", "none"); num.textContent = l.bars[0].bi + (piece.up ? 0 : 1); svg.appendChild(num); }
       if (opt.onBar) at.forEach(b => {
         const r = document.createElementNS(ns, "rect"), now = b.bi === opt.now;
         Object.entries({ x: b.x + 1.5, y: y0 + 16, width: b.w - 3, height: h - 18, rx: 10, class: "page-bar" + (now ? " is-now" : ""), role: "button", tabindex: 0, "aria-label": `Bar ${b.bi + 1}${now ? ", where you are" : ""}` }).forEach(([a, v]) => r.setAttribute(a, v));
@@ -561,9 +583,9 @@
         r.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); opt.onBar(b.bi); } });
         svg.insertBefore(r, svg.firstChild);
       });
-      svg.setAttribute("viewBox", `0 ${y0} ${width.toFixed(1)} ${h}`); svg.removeAttribute("width"); svg.removeAttribute("height"); svg.style.width = "100%"; svg.style.height = "auto";
+      svg.setAttribute("viewBox", `${fit ? ((L + full + R - width) / 2).toFixed(1) : 0} ${y0} ${width.toFixed(1)} ${h}`); svg.removeAttribute("width"); svg.removeAttribute("height"); svg.style.width = "100%"; svg.style.height = fit ? `${tall.toFixed(1)}px` : "auto";
     });
-    return lines.map(l => l.bars.length);
+    return { rows: lines.map(l => l.bars.length), size: k };
   }
   /* Every note Reflex teaches, low to high on each staff, in the colour of how well it is known. The staff runs off both
      sides of the screen. Beyond it, each ledger line runs on for as long as there are notes that need it. */

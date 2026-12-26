@@ -1,9 +1,9 @@
 # Reflex
 
-A piano trainer that listens through the microphone. It teaches the fundamentals until they are known by heart: the notes of the staff, chords, scales in both hands, sharps and flats, intervals, key signatures and rhythm. It starts by finding out what you know. Then a short lesson each day brings back what is due, teaches a few new things that belong together, puts them into the chord rows of songs, and ends with music you haven’t seen.
+A piano trainer that listens through the microphone. It teaches the notes of the staff and the chords, by name and on the page, until they are known by heart, and beside them scales, inversions, sharps and flats, intervals and key signatures. It starts by finding out what you know. Then a short lesson each day brings back what is due, teaches three chords and a set of notes, asks for them on the staff, plays them in songs, and ends with music you haven’t seen.
 
 - **Today** is the lesson. It says what the lesson holds before you start, part by part, and which chords are new and what they bring.
-- **Memorize** is for choosing. At the top are the chords to work on now; under them each topic, where you can learn the next few things, be tested on what you have, play notes or chords in a row, or tap exactly the ones you want. “Read something new” gives one line of music after another. It all goes on the same record as the lesson.
+- **Memorize** is for choosing. At the top are the chords to work on now; under them each topic, where you can learn the next few things, be tested on what you have, play notes or chords in a row, or tap exactly the ones you want. “The program” shows every chord and note in the order they come, how far you are and when you will have met them all. “Songs with your chords” is every song you can play four chords of. “Read something new” gives one line of music after another. It all goes on the same record as the lesson.
 - **Stats** answers seven questions: how much is memorized, how much stays, how fast you are, what you mix up, what is coming, how long you have played, and how your reading is going. Each has one picture and the study behind it.
 
 Live at https://bfvaseghi.github.io/reflex/
@@ -12,9 +12,9 @@ Live at https://bfvaseghi.github.io/reflex/
 
 | | |
 |---|---|
-| `index.html`, `sw.js`, `manifest.webmanifest`, fonts, icons, libraries, `piano.bin` | the live page, version 10 since December 25, 2026 |
-| `new/` | where a version is tried before it goes live; nothing is on trial now, so it leads to the live page |
-| `src/`, `build.py` | the live page’s parts (version 9’s are at commit 8dbe3f6) |
+| `index.html`, `sw.js`, `manifest.webmanifest`, fonts, icons, libraries, `piano.bin` | the live page: version 10 with everything on the lesson page standing still and rhythm out of the lessons. Its source is the branch `live10-still` |
+| `new/` | version 11, to try before it goes live |
+| `src/`, `build.py` | version 11’s parts (version 9’s are at commit 8dbe3f6) |
 | `licenses/` | the licenses of the type, the icons, the piano and the lead sheets |
 
 ## How it looks
@@ -31,31 +31,39 @@ The spacing follows Rawson and Dunlosky (2011), Bahrick and Phelps (1987) and Ba
 
 ## What you know already
 
-Before the first lesson there is a check of about two minutes (`src/quiz.js`). Each kind of thing is a ladder, from what nearly everyone knows to what fewer do, and the ladders take turns: notes on each staff, major, minor and seventh chords, key signatures, scales, rhythm. Two misses end a ladder. Nothing is asked twice, and a question left alone for a few seconds counts as not known and moves on. What was right and quick is never taught; it counts as held overnight and is asked again in a week to ten days. A ladder climbed to the top without a miss says the rest of its kind is known too, and lessons ask those a few at a time to be sure.
-
-In a lesson a new thing is asked before it is shown whenever it can be worked out from something already met: the second major chord, the third note on a staff, the scales that share their fingers. What counts as alike is `rxFamily` in `src/app.js`. Somebody who knew none of a kind at the check is shown the first three of it instead. Right and quick means you knew it, and it takes none of the day’s room. Having tried first is no loss (Richland, Kornell and Kao 2009).
+Before the first lesson there is a check of about two minutes (`src/quiz.js`). Each kind of thing is a ladder, from what nearly everyone knows to what fewer do, and the ladders take turns: notes on each staff, major, minor and seventh chords, key signatures, scales. Two misses end a ladder. Nothing is asked twice, and a question left alone for a few seconds counts as not known and moves on. What was right and quick is never taught; it counts as held overnight and is asked again in a week to ten days. A ladder climbed to the top without a miss says the rest of its kind is known too, and lessons ask those a few at a time to be sure.
 
 ## The day’s lesson
 
-It is worked out from the record before it starts, so what Today says is what it holds (`rxWorkOut` in `src/lesson.js`). There are five parts, and each is over when its list is done:
+It is worked out from the record before it starts, so what Today says is what it holds (`rxWorkOut` in `src/lesson.js`). It has the same five steps every day, in the same order. Each opens with a card that says what it is, what is in it and why, and each is over when its list is done:
 
-1. **Bring back.** What is due, all kinds mixed, each asked once. A miss is asked again a few questions later.
-2. **New today.** Eight to ten things in sets with a name: three chords, four notes, a scale. Each is shown or tried, then asked twice more with at least four others in between.
-3. **In songs.** Chords in the rows songs use, the new ones first, each row with a song that has it, and notes in a row. No row comes twice.
-4. **Rhythm.** Patterns due and new, with the beat.
-5. **Read.** Lines of music you haven’t seen, for the time that is left.
+1. **Warm up.** What is due, all kinds mixed, each asked once. A miss is asked again a few questions later.
+2. **Learn.** Three chords and a set of notes, in the order of the program, and from the third day one other kind of thing beside them. Each is shown first with what gives it away, on both staves and on the keys, and then asked for without help.
+3. **On the page.** The same chords and notes where they stand on the staff, mixed with older ones.
+4. **In songs.** Four chords from each of a few hit songs, moved to a key where you know them all, on the staff and by name in turn. A song doesn’t come back for a month (`src/hits.js`).
+5. **Read.** Music you haven’t seen, for the time that is left.
 
-Nothing is asked more than five times in a lesson, however it goes, and time left over goes to reading and never to repeats. The reasons:
+Names and pages are kept together. A chord asked for by name has its name over the staff, as on a lead sheet, and is written under it as it is played; in a row read from the staff, each chord gets its name as it is played.
 
+A new chord is asked for by itself twice on its first day, once from its name and once from the page, and after that it is met in songs. Time left over goes to reading and never to repeats. The reasons:
+
+- Of seven tests, the one that best told how well pianists read at sight was remembering chords seen for a moment (Waters, Townsend and Underwood 1998), so a chord is learned as a shape on the page on the day it is learned from its name.
+- Beginners who drilled patterns before they read improved in pitch, rhythm and flow; those who only read improved in pitch alone (Pike and Carter 2010).
 - Once a thing has been right a time or two, more of it the same day does next to nothing for a month from now (Rohrer and others 2005; Vaughn, Dunlosky and Rawson 2016). Right once in each of three sessions beat right three times in one, 68% to 26% a week later (Rawson and Dunlosky 2022).
-- One big pile gone through a few times beat four small ones for nine people in ten (Kornell 2009), so everything new is learned together with some of what is due mixed in.
+- Doing a thing again in a new setting carries further than doing it again in the same one (Butler and others 2017), so what follows the first two tries is a different song each time.
 - Pianists played melodies faster two days later when they had practised them in mixed order, though one at a time felt better to them (Abushanab and Bishara 2013).
 
-A row never holds anything new that hasn’t been right on its own first, and being met in one doesn’t count as being asked. A slip brings the one that was missed back on its own, and again tomorrow if it had been passed. The rows, how common each is, the keys and the songs are in `src/rows.js`.
+**Rhythm** is out of the lessons, the check, Memorize, the program and Stats, and reading listens to the notes alone. A switch in Settings, off to begin with, brings all of it back (`rxRhythmSync`). What was learned of it stays on the record either way.
+
+## Nothing moves
+
+You look up from the keys and down again, so nothing on the lesson page changes its place from the first question to the last: one staff at one size (`rxSteady`, `RX_ROOM`), one keyboard of four octaves (`rxKeySpan`), a line of its own for each kind of words, and three buttons that are always there. Notes appear and change colour without fading, and a right answer is followed by the next question after about half a second. A row too wide for a phone is not set on a phone (`rxRowFits`).
 
 ## Reading at the end of a lesson
 
-A lesson ends with lines of real music that haven’t been seen before: tunes, four bars at a time, from folk songs and carols to Berlin and Gershwin, the 65 piano pieces, and the chords of songs with the bottom note in the left hand. Afterwards “Keep reading” goes on for as long as you like. One line follows another by itself with nothing to press, a tune is taken to its end before the next one comes, and there are about 6,000 of them, enough for some seventy hours before anything comes round again within four months. A line uses only the notes, keys and rhythms that have been met. It is moved to any key and octave where that holds, and written with sharps and flats when its key hasn’t been met. Right hand, left hand and both take turns, each with a level of its own that rises when a line goes well and falls when it doesn’t. A line doesn’t come back for months, carols come around Christmas, and the name of a tune comes after it has been played, so that it is read and not remembered.
+A lesson ends with real music that hasn’t been seen before: tunes, four bars at a time, from folk songs and carols to Berlin and Gershwin, the 65 piano pieces, and the chords of songs with the bottom note in the left hand. It is set in two rows at close to the size of printed music, always in the same two places on the page (`fit` in `rxEngrave`). A line is over with its last note: its notes take their colours, it says how it went and what the tune was, and the next one takes its place by itself, sooner when all of it was right and later when there is something to look at. “Again” starts it from the top, “Listen” plays it, and “Next” goes on. Afterwards “Keep reading” goes on for as long as you like: a tune is taken to its end before the next one comes, and there are about 6,000 of them, enough for some seventy hours before anything comes round again within four months.
+
+A line uses only the notes and keys that have been met, and its rhythms grow with how well you read. It is moved to any key and octave where that holds, and written with sharps and flats when its key hasn’t been met. Right hand, left hand and both take turns, each with a level of its own that rises when a line goes well and falls when it doesn’t. A line doesn’t come back for months, carols come around Christmas, and one too dense for the page is split in two.
 
 How much someone has practised accounts for nearly half of the difference between one sight reader and another (Meinz and Hambrick 2010), which is why a lesson spends time on it. A note missed at least twice in one lesson’s reading, and at least half the times it came, is asked alone the next day. The choosing is in `src/lines.js`. The tunes most people know are in `src/songs-data.js`, where a line looks like `"G4e A4e|B4 D5 D5 E5"`, and the thousands of others, packed small, in `src/tunes-data.js`.
 
@@ -75,7 +83,7 @@ A note or chord asked on its own gets the same second look. It turns green as so
 
 ## A lesson left partway
 
-After every answer and every line the state of the lesson is written to the browser under the record’s name with `_open` added, so a page the phone has dropped goes on where it was the same day. One blue button starts the lesson or goes on with it, on Today and, until the day’s lesson is over, on every other page as well. A lesson that is still open at midnight can be finished within three hours of the last answer, and counts for the day it was begun. After twenty minutes away the page opens on Today.
+After every answer and every line the state of the lesson is written to the browser under the record’s name with `_open` added, so a page the phone has dropped goes on where it was the same day. One blue button starts the lesson or goes on with it, on Today and, until the day’s lesson is over, on every other page as well. Closing the reading ends the lesson, since everything else in it has been done by then. A lesson that is still open at midnight can be finished within three hours of the last answer, and counts for the day it was begun. After twenty minutes away the page opens on Today.
 
 ## The order of the chords
 
@@ -96,11 +104,12 @@ Commit and push to `main`. An open copy of the page notices the new build and re
 
 Restore the root files from an earlier commit, then commit and push:
 
+    git checkout live10-still -- index.html sw.js                                                                    version 10, standing still
     git checkout 8dbe3f6 -- index.html sw.js manifest.webmanifest apple-touch-icon.png icon-192.png icon-512.png    version 9
     git checkout 7fd9fe2 -- index.html sw.js manifest.webmanifest apple-touch-icon.png icon-192.png icon-512.png    version 8
     git checkout 351f44b -- index.html sw.js manifest.webmanifest apple-touch-icon.png icon-192.png icon-512.png    version 7
 
-Versions 8, 9 and 10 keep the same record; an older one passes over the chords it doesn’t teach. The fonts and the library that only version 7 used (`cormorant-*.woff2`, `instrument-sans-*.woff2`, `tone-14.8.49.js`) are still in the folder, and the record as version 7 last left it is kept in the browser under `reflex_before_8`.
+Versions 8 to 11 keep the same record; an older one passes over the chords it doesn’t teach. The fonts and the library that only version 7 used (`cormorant-*.woff2`, `instrument-sans-*.woff2`, `tone-14.8.49.js`) are still in the folder, and the record as version 7 last left it is kept in the browser under `reflex_before_8`.
 
 ## Made with
 
@@ -116,6 +125,7 @@ Versions 8, 9 and 10 keep the same record; an older one passes over the chords i
 | [OpenEWLD](https://github.com/00sapo/OpenEWLD) | the lead sheets that most of the popular songs and carols were cut from (MIT); every song was published in 1930 or before |
 | [music21](https://github.com/cuthbertLab/music21) | the lead sheet of Alexander’s Ragtime Band and Bach’s chorales, from its collection (BSD) |
 | The Essen Folksong Collection, begun by Helmut Schaffrath and kept by Ewa Dahlig-Turek, in Seymour Shlien’s ABC; Ryan’s Mammoth Collection (1883), O’Neill’s Music of Ireland and Aird’s Airs, typed in by their volunteers | the thousands of folk songs and dance tunes to read (`licenses/tunes.txt`) |
-| [The McGill Billboard Project](https://ddmal.music.mcgill.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/) | the chords of 739 songs, for which chords come first and which songs they open (CC0) |
+| [The McGill Billboard Project](https://ddmal.music.mcgill.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/) | the chords of 739 songs, for which chords come first and which songs they open, and the four chords the older songs in `src/hits-data.js` go round on (CC0) |
+| Wikipedia’s lists of songs built on [I V vi IV](https://en.wikipedia.org/wiki/List_of_songs_containing_the_I%E2%80%93V%E2%80%93vi%E2%80%93IV_progression) and [I vi IV V](https://en.wikipedia.org/wiki/%2750s_progression) | which newer songs go round on which four chords. Only the order of the chords is here, never a melody or a word |
 | [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) | the memory model behind the stats (MIT) |
 | [Pitchy](https://github.com/ianprime0509/pitchy), [Tonal](https://github.com/tonaljs/tonal), [@tonejs/midi](https://github.com/Tonejs/Midi) | pitch from the microphone, note names, MIDI files |

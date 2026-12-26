@@ -155,7 +155,7 @@
   function rxHowHtml() {
     return `<header class="tp-head"><button type="button" class="icon-btn" data-do="back" aria-label="Back"><svg><use href="#i-prev"/></svg></button><h1>How a lesson works</h1></header>
       <ol class="how">${RX_HOW.map(([a, b, who, url]) => `<li><b>${a}</b><p>${b} <a href="${url}" target="_blank" rel="noopener">${who}</a></p></li>`).join("")}</ol>
-      <p class="tp-say how-not">It hears which keys you play and when. It can’t see your hands, so fingering, posture and tone are for you and a teacher.</p>`;
+      <p class="tp-say how-not">It hears which keys you play${rxHasRhythm() ? " and when" : ""}. It can’t see your hands, so fingering, posture${rxHasRhythm() ? "" : ", rhythm"} and tone are for you and a teacher.</p>`;
   }
 
   /* ---------- the pages behind a page ---------- */

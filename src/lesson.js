@@ -317,6 +317,7 @@
       return [name, `${Math.max(1, Math.min(o.n, o.n - o.queue.length))} of ${o.n}`];
     }
     if (s.quiz) return ["What you know", ""];
+    if (s.reading && !s.reading.over) return [RX_PART.read, rxRead ? `${rxRead.i} of ${rxRead.n}` : `${Math.min(s.reading.n, s.reading.i + 1)} of ${s.reading.n}`];
     if (s.exam && s.phase === "exam") return [rxUp(rxExamName(s.exam.track)), `${Math.min(s.exam.n, s.exam.done + 1)} of ${s.exam.n}`];
     const p = s.plan; if (!p || !s.part || (c && c.kind === "warm")) return ["", ""];
     if (s.part === "rhythm") { const of = p.rh.length + p.freshRh.length; return [RX_PART.rhythm, of ? `${Math.max(1, Math.min(of, of - s.rhythm.length - s.freshRh.length))} of ${of}` : ""]; }

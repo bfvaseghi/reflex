@@ -4105,41 +4105,22 @@
     m.className = "take hidden";
     m.innerHTML = `<div class="take-in">
         <header class="sheet-head"><div><h2 id="rxTakeTitle">Play it through</h2><p id="rxTakeSub"></p></div>
-          <button id="rxTakeMic" type="button" class="icon-btn mic-btn hidden" aria-label="Turn on the microphone" title="Turn on the microphone"><svg><use href="#i-mic"/></svg></button>
           <button id="rxTakeSkip" type="button" class="btn-soft">Close</button></header>
-        <div id="rxTakeRoll" class="take-roll">
-          <div id="rxTakePast"></div>
-          <div id="rxTakeReport" class="rx-take-report hidden"></div>
-          <div id="rxTakeBars" class="rx-take-bars"></div>
-        </div>
+        <div id="rxTakeReport" class="rx-take-report hidden"></div>
+        <div id="rxTakeBars" class="rx-take-bars"></div>
         <div class="take-foot"><span id="rxTakeStatus" class="rx-take-status" role="status"></span>
           <div class="take-btns">
-            <button id="rxTakeSwap" type="button" class="btn-soft hidden">Another</button>
-            <button id="rxTakeHear" type="button" class="btn-soft hidden">Listen</button>
             <button id="rxTakeAgain" type="button" class="btn-soft hidden">Play it again</button>
             <button id="rxTakeNext" type="button" class="btn-soft hidden">Next bars</button>
             <button id="rxTakeGo" type="button" class="btn-main">Start</button>
           </div></div>
-      </div>
-      <div id="rxTakeKeys" class="panel-keys take-keys hidden"></div>`;
+      </div>`;
     document.getElementById("stage").appendChild(m);
     const on = (id, f) => m.querySelector(id).addEventListener("click", f);
     on("#rxTakeSkip", () => rxCloseTake());
-    on("#rxTakeGo", () => {
-      if (!rxTake) return;
-      if (rxTake.line && rxTake.over) { rxReadStay(); rxSoundStop(); rxReadTimed(); rxReadNext(); }
-      else if (rxTake.rec) rxStopTake(); else rxStartTake();
-    });
+    on("#rxTakeGo", () => { if (!rxTake) return; if (rxTake.rec) rxStopTake(); else rxStartTake(); });
     on("#rxTakeAgain", () => { rxSoundStop(); rxShowTake(); });
-    on("#rxTakeHear", () => rxHearTake(rxTake));
-    on("#rxTakeSwap", () => rxReadSwap());
-    on("#rxTakeMic", async () => { const own = rxTake; try { await toggleMicrophone(); } catch (_) {} if (rxTake === own && own && !micActive) m.querySelector("#rxTakeStatus").textContent = "The microphone is blocked. Tapping works too."; });
-    m.querySelector("#rxTakeKeys").addEventListener("pointerdown", (e) => { const k = e.target.closest("[data-midi]"); if (!k) return; e.preventDefault(); handleDetectedPitch(Number(k.dataset.midi), "test"); });
-    on("#rxTakePast", (e) => { const b = e.target.closest("[data-read]"); if (b) (b.dataset.read === "hear" ? rxReadHear : rxReadAgain)(); });
     on("#rxTakeNext", () => { if (!rxTake) return; rxTake.from = Math.min(rxTake.piece.bars.length - 1, rxTake.from + rxTake.n); rxShowTake(); });
-    // touching anything but the button itself keeps the page where it is
-    m.addEventListener("pointerdown", (e) => { if (!e.target.closest("#rxTakeGo")) rxReadStay(); });
-    m.addEventListener("wheel", () => rxReadStay(), { passive: true });
     return m;
   }
   function rxOpenTake(opts) {
@@ -4147,40 +4128,28 @@
     rxShowTake();
   }
   function rxShowTake() {
-    const m = rxTakeModal(), $ = (id) => m.querySelector(id), line = rxTake.line;
-    const ev = rxTakeEvents(rxTake.pieceId, rxTake.from, rxTake.n);
+    if (rxTake.line) { rxShowLine(); return; }
+    const m = rxTakeModal(), $ = (id) => m.querySelector(id), ev = rxTakeEvents(rxTake.pieceId, rxTake.from, rxTake.n);
     if (!ev || !ev.events.length) { rxCloseTake(); return; }
     rxTakeOn = true; markGuidedActivity();   // whatever is played from here on belongs to this page
-    Object.assign(rxTake, ev, { result: null, rec: null, over: false, wide: m.querySelector("#rxTakeRoll").clientWidth, tall: m.clientHeight });
+    Object.assign(rxTake, ev, { result: null, rec: null, over: false });
     const first = ev.idxs[0] + 1, last = ev.idxs[ev.idxs.length - 1] + 1;
-    $("#rxTakeTitle").textContent = line ? rxReadWhat(line) : rxTake.lesson ? "Last, read this" : "Play it through";
-    $("#rxTakeSub").textContent = line ? rxReadSub(line) : rxTake.sub || `${rxPieceName(rxTake.pieceId)}, ${first === last ? `bar ${first}` : `bars ${first} to ${last}`}. Keep going at a speed you can hold.`;
-    ["#rxTakeReport", "#rxTakeAgain", "#rxTakeNext", "#rxTakeHear"].forEach(id => $(id).classList.add("hidden"));
-    $("#rxTakeSwap").classList.toggle("hidden", !line || !!line.marked);
-    const go = $("#rxTakeGo"); go.textContent = "Start"; go.classList.remove("hidden", "is-quiet"); go.disabled = false; rxReadStay();
-    const skip = $("#rxTakeSkip"); skip.textContent = line ? rxTake.lesson ? "Finish" : "Close" : rxTake.lesson ? "Skip" : "Close"; skip.classList.remove("hidden");
+    $("#rxTakeTitle").textContent = rxTake.lesson ? "Last, read this" : "Play it through";
+    $("#rxTakeSub").textContent = rxTake.sub || `${rxPieceName(rxTake.pieceId)}, ${first === last ? `bar ${first}` : `bars ${first} to ${last}`}. Keep going at a speed you can hold.`;
+    ["#rxTakeReport", "#rxTakeAgain", "#rxTakeNext"].forEach(id => $(id).classList.add("hidden"));
+    const go = $("#rxTakeGo"); go.textContent = "Start"; go.classList.remove("hidden", "is-quiet"); go.disabled = false;
+    const skip = $("#rxTakeSkip"); skip.textContent = rxTake.lesson ? "Skip" : "Close"; skip.classList.remove("hidden");
     $("#rxTakeStatus").textContent = "";
-    const keyed = rxByKeys() && !rxMicTrying, tap = keyed && rxTapping();
-    m.classList.remove("hidden");
-    m.classList.toggle("is-line", !!line);
-    if (m.classList.contains("has-keys") !== tap) $("#rxTakeRoll").style.paddingTop = $("#rxTakeRoll").style.paddingBottom = "0px";   // measured afresh when the keys come or go
-    m.classList.toggle("has-keys", tap); $("#rxTakeKeys").classList.toggle("hidden", !tap); $("#rxTakeMic").classList.toggle("hidden", !tap || !!state.showTestStrip); rxTakeKeysDraw();
-    m.scrollTop = 0;
-    if (!line) { $("#rxTakePast").innerHTML = ""; $("#rxTakeRoll").style.paddingTop = $("#rxTakeRoll").style.paddingBottom = ""; }
+    m.classList.remove("hidden"); m.scrollTop = 0;
     rxDrawTakeBars(null);
-    if (line) rxReadPlace($("#rxTakePast").children.length > 0);
-    // with the microphone on there is nothing to press: it waits for the first note. Without it, it waits for the first key
-    if (keyed || ((rxTake.lesson || line) && micActive)) rxStartTake();
-    else if (line) {
-      const t = rxTake, look = () => { if (rxTake !== t || t.rec || t.over) return; if (micActive) rxStartTake(); else if (rxMicTrying) setTimeout(look, 120); else rxShowTake(); };
-      $("#rxTakeGo").classList.add("hidden"); $("#rxTakeStatus").textContent = "Starting the microphone"; look();
-    }
+    // with the microphone on there is nothing to press: it waits for the first note
+    if (rxTake.lesson && micActive) rxStartTake();
   }
   function rxCloseTake() {
     if (rxRead) clearTimeout(rxRead.next);
     if (rxTake && rxTake.rec) rxStopTake(true);
     if (rxReadEar) { clearInterval(rxReadEar); rxReadEar = null; }
-    rxReadStay(); rxSoundStop();
+    rxReadStay(); rxSoundStop(); rxReadPage(false);
     const m = document.getElementById("rxTakeModal");
     if (m) m.classList.add("hidden");
     rxTakeOn = false;
@@ -4213,38 +4182,26 @@
   const rxCable = () => !!(midiAccess && midiAccess.inputs && midiAccess.inputs.size > 0);
   const rxByKeys = () => !!(rxTake && rxTake.line) && (!!state.showTestStrip || !micActive);
   function rxTakeKeysDraw(marks) {
-    const box = document.getElementById("rxTakeKeys"); if (!box || !rxTake || !rxTake.events || box.classList.contains("hidden")) return;
+    const box = document.getElementById("rdKeys"); if (!box || !rxTake || !rxTake.events || box.classList.contains("hidden")) return;
     rxKeysDraw(box, rxKeyRange(rxTake.events.flatMap(e => e.notes.map(n => n.midi))), marks || new Map(), true);
   }
-  // the phone was turned, or the window changed its size: the line is drawn again for the room there is, and what had been read goes
+  // the phone was turned, or the window changed its size: the line is drawn again for the room there is
   let rxTakeFitAt = 0;
   function rxTakeFit() {
-    rxTakeKeysDraw(); clearTimeout(rxTakeFitAt);
+    clearTimeout(rxTakeFitAt);
     rxTakeFitAt = setTimeout(() => {
-      const box = document.getElementById("rxTakeBars"), roll = document.getElementById("rxTakeRoll"); if (!rxTakeOn || !rxTake || !rxTake.line || !box || !roll) return;
-      const wide = roll.clientWidth !== rxTake.wide; if (!wide && roll.offsetParent && Math.abs(document.getElementById("rxTakeModal").clientHeight - rxTake.tall) < 2) return;
-      rxTake.wide = roll.clientWidth; rxTake.tall = document.getElementById("rxTakeModal").clientHeight; rxTake.size = 0;
-      if (wide) document.getElementById("rxTakePast").innerHTML = "";
-      roll.style.paddingTop = roll.style.paddingBottom = "0px"; rxTakeKeysDraw();
-      const live = rxTake.rec && rxTake.rec.keys && rxTake.rec.r; if (!rxTake.over) rxDrawTakeBars(live || null, !!live);
-      rxReadPlace(false);
+      if (!rxTakeOn || !rxTake || !rxTake.line) return;
+      const live = rxTake.rec && rxTake.rec.keys && rxTake.rec.r; rxTakeKeysDraw(); rxDrawTakeBars(rxTake.over ? rxTake.result : live || null, !rxTake.over && !!live);
     }, 120);
   }
-  function rxStartKeys(why) {
-    const own = rxTake, m = rxTakeModal(), go = m.querySelector("#rxTakeGo"), stat = m.querySelector("#rxTakeStatus");
-    own.rec = { keys: [], heard: false, t0: performance.now() };
-    go.textContent = "Stop"; go.classList.add("is-quiet", "hidden");
-    const few = !(rxRead && rxRead.lines > 2);
-    stat.textContent = (typeof why === "string" && why) || (rxTapping() ? few ? "Tap the keys, straight through." : "Tap it when you’re ready." : few ? "Play when you’re ready. It ends with the last note." : "Play when you’re ready.");
-    m.querySelector("#rxTakeSwap").classList.toggle("hidden", !!own.line.marked);
-  }
+  function rxStartKeys(why) { rxTake.rec = { keys: [], heard: false, t0: performance.now() }; rxReadSaid((typeof why === "string" && why) || rxReadHint()); }
   function rxTakeKey(midi, source) {
-    const own = rxTake, rec = own && own.rec; if (!rec || !rec.keys) return;
-    const now = performance.now(), tap = source !== "midi", N = own.events.length, m = rxTakeModal();
+    const own = rxTake, rec = own && own.rec; if (own && own.over) rxReadPlayed(); if (!rec || !rec.keys) return;
+    const now = performance.now(), tap = source !== "midi", N = own.events.length;
     if (tap && !micActive) playReferencePitches([midi], false, 0.9);
     rec.keys.push({ m: midi, t: now / 1000 });
     const r = rec.r = RXL.keys(rec.keys, 0, own.events, tap ? 2 : 1), at = rec.keys.length - 1;
-    if (!rec.heard) { rec.heard = true; m.querySelector("#rxTakeSwap").classList.add("hidden"); m.querySelector("#rxTakeGo").classList.remove("hidden"); m.querySelector("#rxTakeStatus").textContent = ""; }
+    if (!rec.heard) { rec.heard = true; rxReadSaid(""); }
     if (tap) {   // the key says what it was, for a moment
       const flats = (KEY_SIGS[own.piece.ks] || KEY_SIGS.C).type === "flat", hit = r.res.flatMap((q, i) => q.notes.map((n, j) => ({ n, e: own.events[i].notes[j] }))).find(x => x.n.q === at), ok = !!hit && hit.n.midi === midi;
       rxTakeKeysDraw(new Map([[midi, { tone: ok ? "ok" : "no", name: ok ? hit.e.name.replace(/n$/, "").replace("#", "♯").replace("b", "♭") : hit ? rxWrongName(midi, hit.e.name, flats) : rxNice(formatMidiNoteName(midi, flats).replace(/-?\d+$/, "")) }]]));
@@ -4255,43 +4212,29 @@
     const z = last === N - 1 ? r.res[last].notes : [], whole = z.length && z.every(q => q.ok || q.wrong != null) && n >= Math.min(N - 1, 0.75 * N);
     clearTimeout(rec.end); rec.end = setTimeout(() => { if (rxTake === own && own.rec === rec && !rec.away) rxStopTake(); }, whole ? z.every(q => q.ok) ? tap ? 500 : 900 : 1600 : z.length ? 3500 : 14000);
   }
-  // the bars, drawn like the full page; after a take each note is coloured by what Reflex heard. live: while it is still being tapped
+  // the bars, drawn as they are printed; after a take each note is coloured by what Reflex heard. live: while it is still being tapped
   function rxDrawTakeBars(result, live) {
-    const box = document.getElementById("rxTakeBars"); if (!box || !rxTake) return;
-    const byCol = {};
-    if (result) result.res.forEach((r, i) => { const e = rxTake.events[i]; byCol[e.barK + ":" + e.ci] = r; });
-    let last = -1; if (result) result.res.forEach((r, i) => { if (r.found) last = i; });
-    const GOOD = RX_OK, LATE = "var(--hm)", BAD = RX_NO, SOFT = RX_WAIT, only = rxTake.line && rxTake.line.h !== "2" ? rxTake.line.h : "", m = rxTakeModal();
-    // a line is drawn as large as the screen has room for, with its bars shared out evenly, and stays that size once it has been played if it can
-    const W = box.clientWidth || 340, most = W < 560 ? only ? 1.02 : 0.86 : W < 900 ? 1.45 : 1.75, draw = (size) => rxEngrave(box, rxTake.piece, rxTake.idxs, { size, staff: only, color: !result ? null : (k, ci) => {
+    if (!rxTake) return; const byCol = {}; let last = -1;
+    if (result) result.res.forEach((r, i) => { const e = rxTake.events[i]; byCol[e.barK + ":" + e.ci] = r; if (r.found) last = i; });
+    const GOOD = RX_OK, LATE = "var(--hm)", BAD = RX_NO, SOFT = RX_WAIT, color = !result ? null : (k, ci) => {
       const r = byCol[k + ":" + ci]; if (!r) return null;
       if (rxTake.line && r.i > last) return live ? null : { main: "var(--later)", of: () => null };   // not reached, which isn't the same as missed
       if (live && r.i === last && r.notes.length > 1) return { main: null, of: (midi) => { const hit = r.notes.find(x => x.midi === midi); return hit && (hit.ok ? GOOD : hit.wrong != null ? BAD : null); } };
       const main = !r.found ? BAD : state.rhythmOn && !live && (r.pause || r.timingOff) ? LATE : GOOD;
       return { main, of: (midi) => { const hit = r.notes.find(x => x.midi === midi); return hit && !hit.ok ? BAD : hit && hit.unsure ? SOFT : null; } };
-    } });
-    if (!rxTake.line) { draw(0.86); return; }
-    // over it there is room for how the line before went
-    const { H, say } = rxReadRoom(), room = H - say - 6, fits = () => box.offsetHeight <= room, n = rxTake.idxs.length, even = (rows) => { const d = Math.max(...rows) - Math.min(...rows); return !d || (d === 1 && rows.length === 2 && n % 2 === 1); }, start = result && rxTake.size || most; let good = 0, size = start;
-    for (let k = 0; k < 11; k++, size *= 0.92) {
-      const rows = draw(size); if (!fits()) continue;
-      if (!good) good = size;
-      if (even(rows)) { good = size; break; }
-      if (size < 0.72 * good) break;
-    }
-    if (!good) good = size / 0.92;
-    if (Math.abs(good - size) > 1e-6) draw(good);
-    rxTake.size = good;
+    };
+    if (rxTake.line) { const box = document.getElementById("rdMusic"); return rxEngrave(box, rxTake.piece, rxTake.idxs, { staff: rxTake.line.h !== "2" ? rxTake.line.h : "", fit: { H: box.clientHeight, most: box.clientWidth < 560 ? 1.4 : 1.7 }, color }); }
+    else rxEngrave(rxTakeModal().querySelector("#rxTakeBars"), rxTake.piece, rxTake.idxs, { size: 0.86, staff: "", color });
   }
   /* Recording. It waits for the first note as long as it takes. A note is counted each time the loudness jumps, and when it goes quiet the
      line is listened to as far as it has got. If its last note is there, that is the end; if not, you have only paused, and it waits. */
   function rxTakeSound(rec) { const x = new Float32Array(rec.chunks.reduce((a, c) => a + c.length, 0)); let o = 0; rec.chunks.forEach(c => { x.set(c, o); o += c.length; }); return x; }
   async function rxStartTake(why) {
     if (rxByKeys()) { if (!rxTake.rec) rxStartKeys(why); return; }
-    const m = rxTakeModal(), go = m.querySelector("#rxTakeGo"), stat = m.querySelector("#rxTakeStatus"), own = rxTake, shown = performance.now();
+    const own = rxTake, line = !!own.line, m = line ? null : rxTakeModal(), go = line ? null : m.querySelector("#rxTakeGo"), say = (t) => { if (line) rxReadSaid(t); else m.querySelector("#rxTakeStatus").textContent = t; }, shown = performance.now();
     try { if (!micActive) await toggleMicrophone(); } catch (_) {}
     if (rxTake !== own || !own || own.rec) return;
-    if (!micActive || !micSourceNode || !audioCtx) { stat.textContent = "Turn on the microphone first."; return; }
+    if (!micActive || !micSourceNode || !audioCtx) { say("Turn on the microphone first."); return; }
     const sp = audioCtx.createScriptProcessor(4096, 1, 1), sr = audioCtx.sampleRate, ev = own.events, N = ev.length, slice = 512, dt = slice / sr * 1000;
     const rec = { sp, chunks: [], sr, heard: false, lastLoud: 0, t0: performance.now(), on: [], db: [], room: null };
     const maxSec = own.beats * 60 / 22 + 12;          // slower than 22 beats a minute is treated as finished
@@ -4320,7 +4263,7 @@
       rec.room = rec.room == null ? min : Math.min(rec.room + 0.03, min);   // how quiet it gets here: a note still ringing when the page opened dies away and lets it down
       const loud = top > Math.max(-50, rec.room + 8);
       if (loud || (rec.on.length && now - rec.on[rec.on.length - 1] < 200)) rec.lastLoud = now;
-      if (!rec.heard) { if (rec.on.length) { rec.heard = true; m.querySelector("#rxTakeSwap").classList.add("hidden"); go.classList.remove("hidden"); if (own.line) stat.textContent = ""; rxWantAwake = true; rxKeepAwake(); } else { rec.t0 = now; while (rec.chunks.length > 12) rec.chunks.shift(); if (now - shown > 6 * 60000 && rxWakeLock) rxAllowSleep(); return; } }
+      if (!rec.heard) { if (rec.on.length) { rec.heard = true; if (line) say(""); else go.classList.remove("hidden"); rxWantAwake = true; rxKeepAwake(); } else { rec.t0 = now; while (rec.chunks.length > 12) rec.chunks.shift(); if (now - shown > 6 * 60000 && rxWakeLock) rxAllowSleep(); return; } }
       const c = rec.on.length, since = now - rec.on[c - 1], q = rec.seen;
       if (!rec.asking && !(q && q.c === c) && (since > 2500 || (since > 1000 && c >= N * 0.5) || (q && now - q.at > 6000 && since > 300))) ask();
       let done = since > 16000;
@@ -4334,10 +4277,9 @@
     };
     micSourceNode.connect(sp); sp.connect(micZeroGainNode || audioCtx.destination);
     own.rec = rec;
-    go.textContent = "Stop"; go.classList.add("is-quiet", "hidden");   // while it waits there is nothing to press; this comes with the first note, where Another was
-    stat.textContent = (typeof why === "string" && why) || (own.line && rxRead && rxRead.lines > 2 ? "Play when you’re ready." : "Play when you’re ready. It stops when you do.");
-    if (own.line) m.querySelector("#rxTakeSwap").classList.toggle("hidden", !!own.line.marked);
-    m.querySelector("#rxTakeReport").classList.add("hidden");
+    if (line) { say((typeof why === "string" && why) || rxReadHint()); return; }
+    go.textContent = "Stop"; go.classList.add("is-quiet", "hidden");   // while it waits there is nothing to press; this comes with the first note
+    say("Play when you’re ready. It stops when you do."); m.querySelector("#rxTakeReport").classList.add("hidden");
   }
   // a call, another app or a microphone that had to start over: whatever was half played is dropped, and the line starts fresh
   function rxTakeAfresh() { if (rxTakeOn && rxTake && rxTake.rec) { rxStopTake(true); rxShowTake(); } }
@@ -4347,7 +4289,6 @@
     const rec = rxTake.rec, own = rxTake; rxTake.rec = null;
     if (rec.keys) {
       clearTimeout(rec.end); if (silent) return;
-      ["#rxTakeGo", "#rxTakeSwap"].forEach(id => rxTakeModal().querySelector(id).classList.add("hidden"));
       if (rec.r) rxReadOver(rec.r, { keys: rec.keys, n: rec.keys.length }); else rxStartKeys("");
       return;
     }
@@ -4356,16 +4297,17 @@
     try { rec.sp.disconnect(); } catch (_) {}
     rec.sp.onaudioprocess = null;
     if (silent) return;
-    const m = rxTakeModal(), stat = m.querySelector("#rxTakeStatus"), go = m.querySelector("#rxTakeGo");
-    if (!rec.heard) {
-      go.classList.remove("is-quiet");
-      if (own.line) { go.textContent = "Start"; go.classList.remove("hidden"); stat.textContent = "Reflex did not hear any playing."; return; }
-      go.classList.add("hidden"); stat.textContent = "Reflex did not hear any playing."; m.querySelector("#rxTakeAgain").classList.remove("hidden"); return;
+    if (own.line) {
+      if (!rec.heard) { rxStartTake(); return; }
+      const over = (r) => { clearTimeout(slow); if (rxTake !== own || own.rec) return; rxReadOver(r, { x: rxTakeSound(rec), sr: rec.sr, n: rec.on.length }); }, slow = setTimeout(() => { if (rxTake === own && !own.over && !own.rec) rxReadSaid("Checking…"); }, 900);
+      if (rec.seen && rec.seen.c === rec.on.length) over(rec.seen.r); else rxlAsk(rxTakeSound(rec), rec.sr, own.events, rec.on.length).then(over);   // mostly it was worked out while it was going quiet
+      return;
     }
-    go.classList.add("hidden"); m.querySelector("#rxTakeSwap").classList.add("hidden");
-    const show = (r) => { if (rxTake !== own || own.rec) return; if (own.line) rxReadOver(r, { x: rxTakeSound(rec), sr: rec.sr, n: rec.on.length }); else rxShowTakeResult(r); };
+    const m = rxTakeModal(), stat = m.querySelector("#rxTakeStatus"), go = m.querySelector("#rxTakeGo"); go.classList.add("hidden");
+    if (!rec.heard) { go.classList.remove("is-quiet"); stat.textContent = "Reflex did not hear any playing."; m.querySelector("#rxTakeAgain").classList.remove("hidden"); return; }
+    const show = (r) => { if (rxTake === own && !own.rec) rxShowTakeResult(r); };
     if (rec.seen && rec.seen.c === rec.on.length) { show(rec.seen.r); return; }   // it was worked out while it was going quiet
-    stat.textContent = own.line ? "Checking…" : "Checking your take…";
+    stat.textContent = "Checking your take…";
     rxlAsk(rxTakeSound(rec), rec.sr, own.events, rec.on.length).then(show);
   }
   function rxTakeLines(result) {
@@ -4403,7 +4345,6 @@
     return lines.join("");
   }
   function rxShowTakeResult(result) {
-    if (rxTake.line) { rxReadOver(result, null); return; }
     const m = rxTakeModal(), $ = (id) => m.querySelector(id), stat = $("#rxTakeStatus"), rep = $("#rxTakeReport"), bad = !result || !!result.error;
     $("#rxTakeAgain").classList.remove("hidden");
     m.scrollTop = 0;
@@ -5858,7 +5799,7 @@
     }
     if (s.reading && !s.reading.over) {
       // the last step has its card as well
-      if (!s.practice && s.plan.steps.length > 1 && s.shown !== "read" && !s.reading.i) { s.shown = "read"; rxCardShow(rxStepSay(s, "read")); rxAfterCard(() => rxMemFinish()); return; }
+      if (!s.practice && s.plan.steps.length > 1 && s.shown !== "read" && !s.reading.i) { s.shown = "read"; rxLessonBar(); rxCardShow(rxStepSay(s, "read")); rxAfterCard(() => rxMemFinish()); return; }
       rxReadStart({ lesson: true, n: s.reading.n, from: s.reading, onClose: (L) => { s.reading.over = true; s.read = L.done; s.readMiss = rxReadLost(L); saveState(); rxMemFinish(); } });
       return;
     }
@@ -7809,7 +7750,7 @@
   }
   // a line of words too long for its place is set smaller, so it never pushes the page about
   function rxFit(el) {
-    el.style.fontSize = ""; if (rxPlaying !== "lesson" || !el.textContent || el.classList.contains("is-two")) return;
+    el.style.fontSize = ""; if ((rxPlaying !== "lesson" && rxPlaying !== "read") || !el.textContent || el.classList.contains("is-two")) return;
     const W = el.clientWidth, w = el.scrollWidth; if (W && w > W + 1) el.style.fontSize = `${Math.max(0.62, W / w * 0.985) * parseFloat(getComputedStyle(el).fontSize)}px`;
   }
 
@@ -10267,7 +10208,7 @@
       document.getElementById("mainMicCta").classList.remove("hidden");
       document.getElementById("micLevelBar").style.opacity = "0";
       rxMicSync();
-      rxQuiet();
+      rxQuiet(); rxTakeAfresh();
       return;
     }
     await startMicrophoneStream(selectedMicDeviceId || null);
@@ -11201,10 +11142,9 @@
       if (e.code === "Escape") { rxEscape(); return; }
       if (!rxPlaying) { if (e.code === "Space" && rxView === "today" && tag !== "BUTTON") { e.preventDefault(); rxGoOn(); } return; }
       if (rxSheetOpen()) return;
-      if (rxTakeOn) {   // reading: space stops or goes on, N is another one, P plays the line before and R goes back to it
-        if (rxTake && rxTake.line && (e.code === "KeyP" || e.code === "KeyR")) { e.preventDefault(); (e.code === "KeyP" ? rxReadHear : rxReadAgain)(); return; }
-        if (rxTake && rxTake.line && e.code === "KeyN") { e.preventDefault(); if (!(rxTake.rec && rxTake.rec.heard)) rxReadSwap(); return; }
-        const id = { Space: "rxTakeGo", KeyP: "rxTakeHear", KeyR: "rxTakeAgain" }[e.code], b = id && document.getElementById(id); if (!b) return;
+      if (rxTakeOn) {   // reading: space goes on, P plays the line and R starts it again
+        if (rxTake && rxTake.line) { const f = { KeyP: rxReadHear, KeyR: rxReadAgain, KeyN: rxReadPress, Space: rxReadPress, KeyM: toggleMicrophone }[e.code]; if (f) { e.preventDefault(); f(); } return; }
+        const id = { Space: "rxTakeGo", KeyR: "rxTakeAgain" }[e.code], b = id && document.getElementById(id); if (!b) return;
         e.preventDefault(); if (!b.classList.contains("hidden") && !(rxTake && rxTake.rec && !rxTake.rec.heard)) b.click();
         return;
       }

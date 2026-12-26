@@ -117,7 +117,7 @@
     const p = { more: !!more, ex, due: due.length, late, wait: !fine && !ex, back: one(back), off: one(off), fresh: one(fresh), rh: rh(back).concat(rh(off)), freshRh: rh(fresh), rows: { c: chords, n: notes }, lines: 0 };
     p.sec = { exam, back: cost(p.back, again) + cost(p.off), fresh: p.fresh.reduce((a, id) => a + rxNewSec(id), 0), songs: chords * rowSec.play + notes * rowSec.read, rhythm: cost(p.rh, again) + p.freshRh.reduce((a, id) => a + rxNewSec(id), 0), read: 0 };
     const spent = Object.values(p.sec).reduce((a, x) => a + x, 0);
-    if (ex === "final") p.sec.read = 90;
+    if (ex === "final") { if (state.rhythmOn) p.sec.read = 90; else if (reads) p.sec.read = (p.lines = 2) * rxReadSec(); }
     else if (reads || (fresh.some(id => /^note:/.test(id)) && rxReadWith(fresh))) { p.lines = more ? 2 : Math.max(2, Math.min(rxLinesMost(nNo), Math.round(0.5 * T / rxReadSec()), Math.round((T - spent) / rxReadSec()))); p.sec.read = p.lines * rxReadSec(); }
     p.total = spent + p.sec.read; p.mins = Math.max(1, Math.round(p.total / 60));
     p.songs = p.fresh.length ? rxSongsSay(p.fresh, true) : "";   // said once, before the lesson, so it doesn't change halfway through
@@ -314,7 +314,7 @@
     if (p.fresh.length) rows.push(["fresh", RX_PART.fresh, `${rxFreshSay(p.fresh).join(". ")}.`, p.sec.fresh]);
     if (p.rows.c + p.rows.n) { const c = p.fresh.filter(id => rxFacet(id) === "chy").map(rxChipText); rows.push(["songs", p.rows.c ? RX_PART.songs : "In a row", p.rows.c ? `${c.length ? rxAndList(c) : "Your chords"} as songs use ${c.length === 1 ? "it" : "them"}${p.rows.n ? ", and notes in a row" : ""}` : "The notes you know, read as lines", p.sec.songs]); }
     if (p.rh.length + p.freshRh.length) rows.push(["rhythm", RX_PART.rhythm, [p.rh.length ? `${many(p.rh.length, "pattern")} to bring back` : "", p.freshRh.length ? `${p.rh.length ? "and " : ""}${p.freshRh.length} new` + (p.rh.length ? "" : `: ${lc(RX_GROUP_OF[p.freshRh[0]].title)}`) : ""].filter(Boolean).join(" "), p.sec.rhythm]);
-    if (p.ex === "final") rows.push(["read", RX_PART.read, "A page to read in time", p.sec.read]);
+    if (p.ex === "final" && !p.lines) { if (p.sec.read) rows.push(["read", RX_PART.read, "A page to read in time", p.sec.read]); }
     else if (p.lines) rows.push(["read", RX_PART.read, `${many(p.lines, "line")} of music you haven’t seen`, p.sec.read]);
     const mins = rxMinutes(rows.map(r => r[3]), p.mins); rows.forEach((r, i) => { r[3] = mins[i]; });
     return rows;

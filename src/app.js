@@ -4163,7 +4163,7 @@
     const W = box.clientWidth || 340, most = W < 560 ? only ? 1.02 : 0.86 : W < 900 ? 1.45 : 1.75, draw = (size) => rxEngrave(box, rxTake.piece, rxTake.idxs, { size, staff: only, color: !result ? null : (k, ci) => {
       const r = byCol[k + ":" + ci]; if (!r) return null;
       if (rxTake.line && r.i > last) return { main: "var(--later)", of: () => null };   // not reached, which isn't the same as missed
-      const main = !r.found ? BAD : r.pause || r.timingOff ? LATE : GOOD;
+      const main = !r.found ? BAD : state.rhythmOn && (r.pause || r.timingOff) ? LATE : GOOD;
       return { main, of: (midi) => { const hit = r.notes.find(x => x.midi === midi); return hit && !hit.ok ? BAD : hit && hit.unsure ? SOFT : null; } };
     } });
     if (!rxTake.line) { draw(0.86); return; }
@@ -5704,7 +5704,7 @@
     if (!s.runDone) {
       s.runDone = true;
       // the final exam reads a page made for it; every other day ends with lines of real music
-      const final = !!(s.exam && s.exam.track === "final"), plan = final ? rxMemRunPlan(true) : null;
+      const final = !!(s.exam && s.exam.track === "final"), plan = final && state.rhythmOn ? rxMemRunPlan(true) : null;
       if (plan) {
         const built = rxMemRunPiece(plan);
         s.runSeq = built.seq; s.runBpm = plan.bpm; s.runKey = plan.key;
@@ -5713,7 +5713,7 @@
         return;
       }
       // as many lines as there is time left for, and two whatever the time
-      if (!final && rxReadReady()) s.reading = { n: s.practice ? 2 : Math.max(2, Math.min(Math.max(2, s.plan.lines), Math.round((s.plan.mins * 60 - rxMemSessionSec()) / rxReadSec()))), i: 0, songs: [], done: [], miss: {}, over: false };
+      if ((!final || !state.rhythmOn) && rxReadReady()) s.reading = { n: s.practice ? 2 : Math.max(2, Math.min(Math.max(2, s.plan.lines), Math.round((s.plan.mins * 60 - rxMemSessionSec()) / rxReadSec()))), i: 0, songs: [], done: [], miss: {}, over: false };
       rxLessonLog(s); rxLessonKeep();
     }
     if (s.reading && !s.reading.over) {
@@ -5736,7 +5736,7 @@
         }
       } catch (_) {}
     }
-    if (s.exam && s.exam.track === "final" && !s.exam.closed) rxExamClose(s.exam, { score: s.runScore || 0, bpm: Math.round(s.runGotBpm || 0) });
+    if (s.exam && s.exam.track === "final" && !s.exam.closed) rxExamClose(s.exam, state.rhythmOn ? { score: s.runScore || 0, bpm: Math.round(s.runGotBpm || 0) } : null);
     const certs = rxCheckCerts();
     s.ending = true;
     rxUndoSync();
@@ -5769,7 +5769,7 @@
     if (ex) {
       const e = rxExam(ex.track), name = ex.track === "final" ? "Final exam" : `${RX_TRACK_NAME[ex.track]} exam`;
       title = ex.pass ? `${name}: passed` : `${name}: not yet`;
-      if (ex.track === "final" && !ex.pass && (ex.pct || 0) >= RX_EXAM_PASS) sub = `The reading run needs 95 at ${RX_FINAL_BPM} beats a minute.`;
+      if (ex.track === "final" && !ex.pass && (ex.pct || 0) >= RX_EXAM_PASS && state.rhythmOn) sub = `The reading run needs 95 at ${RX_FINAL_BPM} beats a minute.`;
       else if (!ex.pass) sub = `It needs ${Math.round(RX_EXAM_PASS * 100)}%. It comes back once ${ex.miss.length === 1 ? "the one you missed has" : "the ones you missed have"} held for a week again.`;
       else if (e.passes.length === 1) sub = `The second one opens in ${RX_EXAM_GAP_D} days.`;
       else if (ex.track !== "final" && !m.cert[ex.track]) sub = "It’s certified once everything in it is memorized.";

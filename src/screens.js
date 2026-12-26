@@ -303,7 +303,7 @@
       if (rxAns.all && rxAns.kind === "reveal") currentCols.slice(activeColIdx + 1).forEach(c => c.notes.forEach(n => lit(n, "pale")));
       col.notes.forEach(n => lit(n, n.solved ? "ok" : study ? "new" : "blue"));
       if (!col.notes.every(n => n.solved)) rxHeardKeys().forEach(m => { if (!col.notes.some(n => n.midi === m)) marks.set(m, { tone: "no", name: (Array.isArray(rxAns.heard) && rxHeardNames[((m % 12) + 12) % 12]) || formatMidiNoteName(m, rxFlatsHere()).replace(/-?\d+$/, "").replace("#", "♯").replace("b", "♭") }); });
-    } else if (col.notes.length > 1) col.notes.filter(n => n.solved).forEach(n => lit(n, "ok"));   // the part of a chord heard so far
+    } else if (col.notes.length > 1 && !(rxPlaying === "lesson" && currentCols.length > 1 && col.notes.every(n => n.solved))) col.notes.filter(n => n.solved).forEach(n => lit(n, "ok"));   // the part of a chord heard so far. In a row the page itself turns green, and the keys stay at rest instead of flashing after every chord
     return marks;
   }
   function rxPanel() {

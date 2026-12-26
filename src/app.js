@@ -2183,12 +2183,13 @@
       let before = []; const prevOf = (j) => { let k = j - 1; while (k >= 0 && hits[j].t - hits[k].t < 0.12) k--; return k; };
       // the keys most likely sounding at each attack, and how well they fit if the piano stands this far from 440
       const retune = (t) => { tune = t; own.clear(); let sum = 0; before = hits.map((h, j) => { let b = null; cols.forEach((c, i) => { const w = best(i, h); if (!b || w.f > b.f) b = w; }); sum += b.f * loud[j]; return b.keys; }); return sum; };
-      if (opt && opt.tune != null) retune(opt.tune); else {
-        let top = null; [0, offGrid(hits).cents, 24, -24, 42, -42].forEach(t => { const f = retune(t); if (!top || f > top.f * 1.02) top = { t, f }; }); retune(top.t);
-        // then finely, by the overtones that are nearly where they should be
-        for (let pass = 0; pass < 2; pass++) {
+      {
+        const told = opt && opt.tune != null;
+        if (told) retune(opt.tune); else { let top = null; [0, offGrid(hits).cents, 24, -24, 42, -42].forEach(t => { const f = retune(t); if (!top || f > top.f * 1.02) top = { t, f }; }); retune(top.t); }
+        // then finely, by the overtones that are nearly where they should be; and what it was told is held against them too
+        for (let pass = 0; pass < (told ? 1 : 2); pass++) {
           const off = []; hits.forEach((h, j) => { const b = before[j]; if (fits(h, b).f < 0.4) return; b.forEach(m => { for (let q = 1; q <= 3; q++) { const f = tone(m, q, tune); if (f < 150) continue; const p = h.pk.filter(p => p.rise > 3 && Math.abs(1200 * Math.log2(p.f / f)) < 40).sort((a, b) => b.e - a.e)[0]; if (p) off.push(1200 * Math.log2(p.f / f)); } }); });
-          off.sort((a, b) => a - b); const by = off.length > 5 ? off[off.length >> 1] : 0; if (Math.abs(by) < 5) break; retune(Math.max(-52, Math.min(52, tune + by)));
+          off.sort((a, b) => a - b); const by = off.length > 5 ? off[off.length >> 1] : 0; if (Math.abs(by) < (told ? 9 : 5)) break; retune(Math.max(-52, Math.min(52, tune + by)));
         }
       }
       // the same key sounding again: a string swelling, or a key that bounced. Leaving it out costs little, and taking it for a slip costs more
@@ -6801,7 +6802,8 @@
     const m = notes.map(n => { const t = n.getTickContext().getMetrics(); return [t.totalLeftPx || 0, Math.max(12, t.notePx || 0)]; });
     const gap = Math.max(4, Math.min(34, (room - m.reduce((a, [l, w]) => a + l + w, 0)) / (notes.length - 0.6))), pad = Math.max(3, Math.min(10, gap / 2 - 1)); let x = mid ? Math.max(0, (room - m.reduce((a, [l, w]) => a + l + w, 0) - gap * (notes.length - 1)) / 2 - 12) : 0;
     notes.forEach((n, i) => { n.getTickContext().setX(x + m[i][0]); x += m[i][0] + m[i][1] + gap; });
-    return m.map(([l, w]) => [l + pad, w + pad]);
+    // in a scale from memory the band stands right after the last note, as wide as for any other, so that it doesn't tell where a sharp or flat is coming
+    return m.map(([l, w], i) => ({ 0: l + pad, 1: w + pad, next: i ? [m[i - 1][1] + gap - pad, w + 2 * pad] : null }));
   }
   /* A lesson's staff is as large as it can be with room for the widest thing the lesson shows, which is a row of four chords or a scale, and
      everything else is drawn at that same size: on a phone 262 of the drawing's units go across, with more width 360. A song whose chords
@@ -7056,10 +7058,11 @@
           try { VF.Dot.buildAndAttach([sn], { all: true }); } catch (_) {}
         }
         const rxHidden = rxColHidden(currentCols[cIdx]);
+        // what is still to be played from memory keeps the room for its sharps and flats from the start, so that nothing in the line moves when they are written
         sortedNotes.forEach((n, kIdx) => {
-          if (n.explicitAcc && (!rxHidden || n.solved)) {
-            sn.addModifier(new VF.Accidental(n.explicitAcc), kIdx);
-          }
+          if (!n.explicitAcc) return;
+          const sign = new VF.Accidental(n.explicitAcc); if (rxHidden && !n.solved) sign.setStyle({ fillStyle: "rgba(0,0,0,0)", strokeStyle: "rgba(0,0,0,0)" });
+          sn.addModifier(sign, kIdx);
         });
 
         const allColSolved = sortedNotes.every(n => n.solved);
@@ -7229,11 +7232,13 @@
           const actX = vexPrimaryNotes[activeColIdx].getAbsoluteX() + 6;
           let bandTop = (hasTrebleTarget ? trebleStave.getYForLine(0) : bassStave.getYForLine(0)) - 14;
           let bandBot = (hasBassTarget ? bassStave.getYForLine(4) : trebleStave.getYForLine(4)) + 14;
-          if (isRow) currentCols[activeColIdx].notes.forEach(n => { bandTop = Math.min(bandTop, rxNoteY(n.pos) - 14); bandBot = Math.max(bandBot, rxNoteY(n.pos) + 14); });
+          if (isRow) currentCols.forEach(c => c.notes.forEach(n => { bandTop = Math.min(bandTop, rxNoteY(n.pos) - 14); bandBot = Math.max(bandBot, rxNoteY(n.pos) + 14); }));   // one height for the whole line
           ctx.save();
           ctx.setFillStyle(rxAsk === RX_NEW ? "var(--band-new)" : "var(--band)");
           const gaps = [-1, 1].map(d => vexPrimaryNotes[activeColIdx + d] ? Math.abs(vexPrimaryNotes[activeColIdx + d].getAbsoluteX() + 6 - actX) : 99), half = Math.max(9, Math.min(16, Math.min(...gaps) - 7.5));   // it never reaches the next note
-          if (reach) ctx.fillRect(actX - 6 - reach[activeColIdx][0], bandTop, reach[activeColIdx][0] + reach[activeColIdx][1], bandBot - bandTop);
+          const r = reach && reach[activeColIdx];
+          if (r && r.next && rxColHidden(currentCols[activeColIdx])) ctx.fillRect(vexPrimaryNotes[activeColIdx - 1].getAbsoluteX() + r.next[0], bandTop, r.next[1], bandBot - bandTop);
+          else if (r) ctx.fillRect(actX - 6 - r[0], bandTop, r[0] + r[1], bandBot - bandTop);
           else ctx.fillRect(actX - half, bandTop, half * 2, bandBot - bandTop);
           ctx.restore();
           const bandRects = container.querySelectorAll("svg rect");

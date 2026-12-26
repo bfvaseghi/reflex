@@ -556,7 +556,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
 .is-lesson .panel-say{box-sizing:border-box;height:var(--say);min-height:0;justify-content:flex-start}
 .is-lesson .say,.is-lesson .say.is-quiet{height:33px;line-height:33px;white-space:nowrap}
 /* in a rhythm the count stands where the words do, and only its color changes */
-.beat-row{display:none} .is-lesson .panel-say{position:relative} .is-beat .beat-row{display:flex;position:absolute;left:0;right:0;top:0;height:33px;justify-content:center;gap:2px;font-size:25px;font-weight:650;line-height:33px;color:var(--edge2,#C3CEF2)}
+.beat-row{display:none} .is-lesson .panel-say{position:relative} .is-beat .beat-row{display:flex;position:absolute;left:0;right:0;top:0;height:33px;justify-content:center;gap:2px;font-size:25px;font-weight:650;line-height:33px;color:var(--later)}
 .beat-row i{font-style:normal;width:46px;text-align:center;border-radius:17px;transition:color .05s,background-color .05s} .beat-row i.is-in{color:var(--mute)} .beat-row i.is-on{color:var(--on);background:var(--blue-b)} .is-beat #verdictText{visibility:hidden}
 @media (min-width:640px) and (min-height:521px){.is-beat .beat-row{justify-content:flex-start}}
 /* the three buttons are always there and always look the same; one with nothing to do says so when it is pressed */

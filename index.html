@@ -4179,7 +4179,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
 
   /* ---------- stay current: a restored window can hold an old copy of the page, so ask the site which build is live ---------- */
   (function rxWatchBuild() {
-    const mine = "20261225-213752";
+    const mine = "20261225-221207";
     const check = () => {
       try {
         fetch("sw.js", { cache: "no-store" }).then(r => (r.ok ? r.text() : "")).then(txt => {
@@ -5131,7 +5131,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     const W = box.clientWidth || 340, most = W < 560 ? only ? 1.02 : 0.86 : W < 900 ? 1.45 : 1.75, draw = (size) => rxEngrave(box, rxTake.piece, rxTake.idxs, { size, staff: only, color: !result ? null : (k, ci) => {
       const r = byCol[k + ":" + ci]; if (!r) return null;
       if (rxTake.line && r.i > last) return { main: "var(--later)", of: () => null };   // not reached, which isn't the same as missed
-      const main = !r.found ? BAD : r.pause || r.timingOff ? LATE : GOOD;
+      const main = !r.found ? BAD : state.rhythmOn && (r.pause || r.timingOff) ? LATE : GOOD;
       return { main, of: (midi) => { const hit = r.notes.find(x => x.midi === midi); return hit && !hit.ok ? BAD : hit && hit.unsure ? SOFT : null; } };
     } });
     if (!rxTake.line) { draw(0.86); return; }
@@ -6672,7 +6672,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     if (!s.runDone) {
       s.runDone = true;
       // the final exam reads a page made for it; every other day ends with lines of real music
-      const final = !!(s.exam && s.exam.track === "final"), plan = final ? rxMemRunPlan(true) : null;
+      const final = !!(s.exam && s.exam.track === "final"), plan = final && state.rhythmOn ? rxMemRunPlan(true) : null;
       if (plan) {
         const built = rxMemRunPiece(plan);
         s.runSeq = built.seq; s.runBpm = plan.bpm; s.runKey = plan.key;
@@ -6681,7 +6681,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
         return;
       }
       // as many lines as there is time left for, and two whatever the time
-      if (!final && rxReadReady()) s.reading = { n: s.practice ? 2 : Math.max(2, Math.min(Math.max(2, s.plan.lines), Math.round((s.plan.mins * 60 - rxMemSessionSec()) / rxReadSec()))), i: 0, songs: [], done: [], miss: {}, over: false };
+      if ((!final || !state.rhythmOn) && rxReadReady()) s.reading = { n: s.practice ? 2 : Math.max(2, Math.min(Math.max(2, s.plan.lines), Math.round((s.plan.mins * 60 - rxMemSessionSec()) / rxReadSec()))), i: 0, songs: [], done: [], miss: {}, over: false };
       rxLessonLog(s); rxLessonKeep();
     }
     if (s.reading && !s.reading.over) {
@@ -6704,7 +6704,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
         }
       } catch (_) {}
     }
-    if (s.exam && s.exam.track === "final" && !s.exam.closed) rxExamClose(s.exam, { score: s.runScore || 0, bpm: Math.round(s.runGotBpm || 0) });
+    if (s.exam && s.exam.track === "final" && !s.exam.closed) rxExamClose(s.exam, state.rhythmOn ? { score: s.runScore || 0, bpm: Math.round(s.runGotBpm || 0) } : null);
     const certs = rxCheckCerts();
     s.ending = true;
     rxUndoSync();
@@ -6737,7 +6737,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     if (ex) {
       const e = rxExam(ex.track), name = ex.track === "final" ? "Final exam" : `${RX_TRACK_NAME[ex.track]} exam`;
       title = ex.pass ? `${name}: passed` : `${name}: not yet`;
-      if (ex.track === "final" && !ex.pass && (ex.pct || 0) >= RX_EXAM_PASS) sub = `The reading run needs 95 at ${RX_FINAL_BPM} beats a minute.`;
+      if (ex.track === "final" && !ex.pass && (ex.pct || 0) >= RX_EXAM_PASS && state.rhythmOn) sub = `The reading run needs 95 at ${RX_FINAL_BPM} beats a minute.`;
       else if (!ex.pass) sub = `It needs ${Math.round(RX_EXAM_PASS * 100)}%. It comes back once ${ex.miss.length === 1 ? "the one you missed has" : "the ones you missed have"} held for a week again.`;
       else if (e.passes.length === 1) sub = `The second one opens in ${RX_EXAM_GAP_D} days.`;
       else if (ex.track !== "final" && !m.cert[ex.track]) sub = "It’s certified once everything in it is memorized.";
@@ -15180,7 +15180,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     const p = { more: !!more, ex, due: due.length, late, wait: !fine && !ex, back: one(back), off: one(off), fresh: one(fresh), rh: rh(back).concat(rh(off)), freshRh: rh(fresh), rows: { c: chords, n: notes }, lines: 0 };
     p.sec = { exam, back: cost(p.back, again) + cost(p.off), fresh: p.fresh.reduce((a, id) => a + rxNewSec(id), 0), songs: chords * rowSec.play + notes * rowSec.read, rhythm: cost(p.rh, again) + p.freshRh.reduce((a, id) => a + rxNewSec(id), 0), read: 0 };
     const spent = Object.values(p.sec).reduce((a, x) => a + x, 0);
-    if (ex === "final") p.sec.read = 90;
+    if (ex === "final") { if (state.rhythmOn) p.sec.read = 90; else if (reads) p.sec.read = (p.lines = 2) * rxReadSec(); }
     else if (reads || (fresh.some(id => /^note:/.test(id)) && rxReadWith(fresh))) { p.lines = more ? 2 : Math.max(2, Math.min(rxLinesMost(nNo), Math.round(0.5 * T / rxReadSec()), Math.round((T - spent) / rxReadSec()))); p.sec.read = p.lines * rxReadSec(); }
     p.total = spent + p.sec.read; p.mins = Math.max(1, Math.round(p.total / 60));
     p.songs = p.fresh.length ? rxSongsSay(p.fresh, true) : "";   // said once, before the lesson, so it doesn't change halfway through
@@ -15377,7 +15377,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     if (p.fresh.length) rows.push(["fresh", RX_PART.fresh, `${rxFreshSay(p.fresh).join(". ")}.`, p.sec.fresh]);
     if (p.rows.c + p.rows.n) { const c = p.fresh.filter(id => rxFacet(id) === "chy").map(rxChipText); rows.push(["songs", p.rows.c ? RX_PART.songs : "In a row", p.rows.c ? `${c.length ? rxAndList(c) : "Your chords"} as songs use ${c.length === 1 ? "it" : "them"}${p.rows.n ? ", and notes in a row" : ""}` : "The notes you know, read as lines", p.sec.songs]); }
     if (p.rh.length + p.freshRh.length) rows.push(["rhythm", RX_PART.rhythm, [p.rh.length ? `${many(p.rh.length, "pattern")} to bring back` : "", p.freshRh.length ? `${p.rh.length ? "and " : ""}${p.freshRh.length} new` + (p.rh.length ? "" : `: ${lc(RX_GROUP_OF[p.freshRh[0]].title)}`) : ""].filter(Boolean).join(" "), p.sec.rhythm]);
-    if (p.ex === "final") rows.push(["read", RX_PART.read, "A page to read in time", p.sec.read]);
+    if (p.ex === "final" && !p.lines) { if (p.sec.read) rows.push(["read", RX_PART.read, "A page to read in time", p.sec.read]); }
     else if (p.lines) rows.push(["read", RX_PART.read, `${many(p.lines, "line")} of music you haven’t seen`, p.sec.read]);
     const mins = rxMinutes(rows.map(r => r[3]), p.mins); rows.forEach((r, i) => { r[3] = mins[i]; });
     return rows;
@@ -21767,6 +21767,8 @@ zzwjoh	6M4L16p71--	Rossie House	14		t	7FG|5H7I6HHFG|HFKHFD|5B7C6DEFD|CAA4A6-=0,0
       else if (f === "ksr") k.keys.add(key); else if (f === "acc") k.sign.add(/#$/.test(key) ? 1 : -1);
       else if (f === "rh") k.beat.add(parseInt(key, 10)); else if (f === "chy" || f === "chs") k.chords.add(key);
     });
+    // with rhythm out of the lessons only the notes are listened to, and what the lines ask for in time grows with how well you read
+    if (!state.rhythmOn) { const lv = Math.max(rxReadLog().lv.t, rxReadLog().lv.b); [[2, 0], [4, 0], [5, 1.3], [3, 1.5], [6, 1.8], [7, 2.6], [11, 3], [8, 3.6], [9, 4.4], [10, 5]].forEach(([b, from]) => { if (lv >= from) k.beat.add(b); }); }
     return k;
   }
   /* How hard a line is, on a scale of about 0 to 10: its rhythm, how thick the notes come, how far they jump, its key and its sharps and
@@ -22226,10 +22228,10 @@ zzwjoh	6M4L16p71--	Rossie House	14		t	7FG|5H7I6HHFG|HFKHFD|5B7C6DEFD|CAA4A6-=0,0
   function rxReadSay(result) {
     const p = rxTake.piece, ev = rxTake.events, flats = (KEY_SIGS[p.ks] || KEY_SIGS.C).type === "flat", bpm = Math.round(result.bpm / (p.six ? 1.5 : 1)), nice = (m, asked) => rxWrongName(m, asked, flats);
     let last = result.res.length - 1; while (last > 0 && !result.res[last].found) last--;
-    const short = result.res.length - 1 - last >= 2, stops = result.res.slice(0, last + 1).filter(r => r.pause).length, at = (r) => `bar ${Math.max(1, r.bar - (p.up ? 1 : 0))}`;
+    const timed = !!state.rhythmOn, short = result.res.length - 1 - last >= 2, stops = timed ? result.res.slice(0, last + 1).filter(r => r.pause).length : 0, at = (r) => `bar ${Math.max(1, r.bar - (p.up ? 1 : 0))}`;
     const wrong = [], lost = [];
     result.res.slice(0, last + 1).forEach((r, i) => r.notes.forEach((n, j) => { if (n.ok) return; const name = ev[i].notes[j].name; if (n.wrong != null && !/n/.test(name)) wrong.push(`${nice(n.wrong, name)} for ${name} in ${at(r)}`); else lost.push([at(r), name, n.hand]); }));
-    const one = `<b>${result.right === result.total ? `All ${result.total}` : `${result.right} of ${result.total}`} notes</b>${last >= 3 ? ` <span class="read-pace" title="${bpm} beats a minute">${p.six ? "♩." : "♩"} = ${bpm}</span>` : ""}`;
+    const one = `<b>${result.right === result.total ? `All ${result.total}` : `${result.right} of ${result.total}`} notes</b>${timed && last >= 3 ? ` <span class="read-pace" title="${bpm} beats a minute">${p.six ? "♩." : "♩"} = ${bpm}</span>` : ""}`;
     const more = []; if (short) more.push(`You got as far as ${at(result.res[last])}.`);
     if (wrong.length) more.push(`You played ${rxAndList([...new Set(wrong)].slice(0, 3))}.`);
     if (lost.length) {   // by the bar: “C and E in bar 1”; the same note in both hands is “either C”
@@ -22237,7 +22239,7 @@ zzwjoh	6M4L16p71--	Rossie House	14		t	7FG|5H7I6HHFG|HFKHFD|5B7C6DEFD|CAA4A6-=0,0
       more.push(`Reflex didn’t hear ${lost.length > 4 ? `${lost.length} of them, marked in red` : rxAndList(bars)}.`);
     }
     if (stops) more.push(`You stopped ${rxTimes(stops)}.${stops > 1 ? " Slower is fine if it keeps going." : ""}`);
-    const amber = result.res.some(r => r.found && (r.pause || r.timingOff)), gray = result.res.some(r => r.notes.some(n => n.unsure)), red = result.res.slice(0, last + 1).some(r => r.notes.some(n => !n.ok));
+    const amber = timed && result.res.some(r => r.found && (r.pause || r.timingOff)), gray = result.res.some(r => r.notes.some(n => n.unsure)), red = result.res.slice(0, last + 1).some(r => r.notes.some(n => !n.ok));
     const k = (c, t) => `<span class="rx-k"><span style="color:var(--${c})">■</span> ${t}</span>`, key = (amber || gray) && rxReadLog().log.length < 30 ? `<p class="rx-take-key">${[amber && k("hm", "late, early or after a stop"), gray && k("wait", "hidden by another note")].filter(Boolean).join(" ")}</p>` : "";
     return [one, more.length ? `<p>${more.join(" ")}</p>` : "", key];
   }
@@ -22251,7 +22253,7 @@ zzwjoh	6M4L16p71--	Rossie House	14		t	7FG|5H7I6HHFG|HFKHFD|5B7C6DEFD|CAA4A6-=0,0
   }
   function rxReadMark(result) {
     const L = rxRead, c = L && L.cur; if (!c || c.marked) return; c.marked = true;
-    const rd = rxReadLog(), today = rxMemToday(), lv = rd.lv, stops = result.res.filter(r => r.pause).length, got = result.right / Math.max(1, result.total), was = lv[c.h], own = rd.log.filter(x => x.h === c.h);
+    const rd = rxReadLog(), today = rxMemToday(), lv = rd.lv, stops = state.rhythmOn ? result.res.filter(r => r.pause).length : 0, got = result.right / Math.max(1, result.total), was = lv[c.h], own = rd.log.filter(x => x.h === c.h);
     /* The level settles where about 93 notes in 100 are right: hard enough to be reading, easy enough to keep going. A line read without a slip
        moves it up, more so when several in a row were, so that it finds you quickly; an easy line of a tune says little, and a line above
        your level that went badly counts for less. */
@@ -22318,7 +22320,7 @@ zzwjoh	6M4L16p71--	Rossie House	14		t	7FG|5H7I6HHFG|HFKHFD|5B7C6DEFD|CAA4A6-=0,0
     const go = rxReadEl("rxTakeGo"); go.classList.add("hidden"); rxReadEl("rxTakeSwap").classList.add("hidden");
     if (end) {   // the last line of a lesson: a look at it, and then the lesson is over
       go.textContent = "Finish"; go.classList.remove("hidden", "is-quiet"); rxReadEl("rxTakeSkip").classList.add("hidden");
-      rxReadWait(result.right === result.total && !result.res.some(r => r.pause) ? 6 : 12); return;
+      rxReadWait(result.right === result.total && !(state.rhythmOn && result.res.some(r => r.pause)) ? 6 : 12); return;
     }
     L.next = setTimeout(() => { if (rxRead === L && rxTake === own && own.over) { rxReadTimed(); rxReadNext(); } }, 650);
   }

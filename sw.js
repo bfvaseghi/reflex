@@ -1,7 +1,7 @@
 /* Reflex offline cache. The page itself is fetched fresh whenever you are online,
    so a new version shows up right away; the saved copy is used only when offline. */
-const VERSION = "reflex-10.0-20261225-213752";
-const BUILD = "20261225-213752";
+const VERSION = "reflex-10.0-20261225-221207";
+const BUILD = "20261225-221207";
 const CORE = ["./", "index.html", "vexflow-4.2.2.js", "tonal-5.0.0.min.js", "tonejs-midi-2.0.28.js", "ts-fsrs-5.4.2.js", "pitchy-4.1.0.js", "piano.bin", "jost-var.woff2", "reflex-score-400.woff2", "reflex-score-700.woff2", "manifest.webmanifest", "apple-touch-icon.png", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", (event) => {

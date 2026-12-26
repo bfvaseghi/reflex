@@ -4888,7 +4888,7 @@
     if (!c) return "";
     if (c.kind === "warm") return "Play middle C to begin";
     const f = rxFacet(c.id), key = rxKey(c.id), study = c.kind === "study";
-    if (study && f === "row" && key[0] === "s") { const l = rxAndList(currentCols.map(q => q.rxTell)); return c.pick.twice ? `${l}, left hand` : !/\//.test(key) ? `New chords: ${l}` : /\|[^,/]+,/.test(key) ? `${currentCols[0].rxTell}, three ways` : `Turned over: ${l}`; }
+    if (study && f === "row" && key[0] === "s") { const l = rxAndList(currentCols.map(q => q.rxTell)); return c.pick.twice ? `${l}, left hand` : !/\//.test(key) ? key.split("|")[2].split(",").every(x => rxM().items["chy:" + x] && !(s.introduced || []).includes("chy:" + x)) ? `${l} on the page` : `New chords: ${l}` : /\|[^,/]+,/.test(key) ? `${currentCols[0].rxTell}, three ways` : `Turned over: ${l}`; }
     if (study && f === "row") { const l = rxRowIds(c.id).map(x => x[0]), acc = rxFacet(l[0]) === "acc"; return `New ${acc ? rxKey(l[0]).endsWith("#") ? "sharps" : "flats" : "notes"}: ${rxAndList(l.map(id => acc ? rxAccSay(id) : rxPosName(id).replace(/\d$/, "")))}`; }
     if (study && (f === "chy" || f === "chs")) return (RX_CHORD[key] || {}).name + (f === "chs" ? " on the page" : "");
     if (study && (f === "inv" || f === "ivs")) return `${(RX_CHORD[key.split("|")[0]] || {}).symbol} with ${rxShortLabel(c.id).split("/")[1]} at the bottom`;

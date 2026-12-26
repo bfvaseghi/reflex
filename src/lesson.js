@@ -233,7 +233,7 @@
   }
   function rxDaySet(s, plan) {
     Object.assign(s, { plan, part: "back", songs: plan.hits.slice(), rhythm: plan.rh.slice(), freshRh: plan.freshRh.slice(), run: 0, shown: "", made: Object.fromEntries(plan.hits.map(h => [rxKey(h.id).split("|")[2], 1])) });
-    s.back = rxBackScript(s, plan); s.learn = rxLearnScript(s, plan.fresh); s.spot = rxSpotScript(s, plan.fresh.filter(id => RX_PAGE.test(id)), plan.held);
+    s.had = []; s.back = rxBackScript(s, plan); s.had = plan.back.concat(plan.off); s.learn = rxLearnScript(s, plan.fresh); s.spot = rxSpotScript(s, plan.fresh.filter(id => RX_PAGE.test(id)), plan.held);
     s.songs0 = rxHitCount(rxHitKnow().names);
     s.len = { back: s.back.length, fresh: s.learn.length, spot: s.spot.length, songs: s.songs.length };
   }
@@ -411,9 +411,9 @@
     const s = rxMem.s, [kind, how, list] = rxKey(c.id).split("|"), hand = kind === "c" ? rxUp(RX_HAND[how]) : "";   // chords asked by name say which hand
     if (c.pick.hit) return `${hand ? `${hand}. ` : ""}${c.pick.hit[1]}, ${c.pick.hit[2]}`;
     if (c.pick.again) return hand || "You missed some of these earlier";
-    if (kind === "n") return c.pick.learn ? "The same notes in another order" : how !== "C" ? "Mind the key signature" : "Read them as one line";
+    if (kind === "n") return c.pick.learn ? Object.keys(c.pick.as || {}).length < new Set(list.split(",")).size ? "Mixed with others you know" : "The same notes in another order" : how !== "C" ? "Mind the key signature" : "Read them as one line";
     const song = rxRowSong(list.split(",")), fresh = [...new Set(list.split(",").map(x => x.split("/")[0]))].filter(x => (s.introduced || []).includes((kind === "s" ? "chs:" : "chy:") + x)).map(x => RX_CHORD[x].symbol);
-    const say = song ? `As in “${song}”` : fresh.length ? `With ${rxAndList(fresh)}, new today` : "";
+    const say = song ? `As in “${song}”` : fresh.length ? `With ${rxAndList(fresh)} from today` : "";
     return !hand ? say : say ? `${hand}, ${say[0].toLowerCase()}${say.slice(1)}` : hand;
   }
 

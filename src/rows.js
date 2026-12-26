@@ -132,8 +132,8 @@
     const asked = new Set(want.map(w => w.id));
     return { n: rxNoteAsks(by.n, asked, o), c: rxChordAsks("c", by.c, asked, o), s: rxChordAsks("s", by.s, asked, o), one: by[""].map(w => ({ k: w.as, id: w.id })) };
   }
-  // what you know and are not waiting to be asked. Being there to fill a row counts for no more than meeting it in a song does
-  function rxSpare(kind, but) { const items = rxM().items; return Object.keys(items).filter(id => RX_GROUP_OF[id] && rxRowKind(id) === kind && !but.has(id) && !rxIsDue(items[id]) && ((items[id].stage || 1) >= 2 || (items[id].rts || []).length)); }
+  // what you know and are not waiting to be asked, or have been asked by then (s.had). Being there to fill a row counts for no more than meeting it in a song does
+  function rxSpare(kind, but, s) { const items = rxM().items, had = new Set((s && s.had) || []); return Object.keys(items).filter(id => RX_GROUP_OF[id] && rxRowKind(id) === kind && !but.has(id) && (had.has(id) || !rxIsDue(items[id])) && ((items[id].stage || 1) >= 2 || (items[id].rts || []).length)); }
 
   /* An order that reads like a line of music: small leaps mostly, up and down, no stretch that could be counted off key by key, and never an octave
      from the note before, where the second note hides inside the first and no microphone can be sure of it. */
@@ -155,7 +155,7 @@
     if (!want.length) return [];
     const wide = rxRoomHere() > 300, room = rxRoomHere() - 48, most = wide ? 8 : 6, out = [], at = (id) => { const [p, a] = rxKey(id).split(":"), pos = POS_BY_ID[p]; return pos ? { id, w: rxKey(id), p: pos, d: pos.d, place: pos.letter + pos.octave, a: a ? 1 : 0, midi: pos.naturalMidi + (a === "#" ? 1 : a ? -1 : 0) } : null; };
     const wideOf = (l, marks) => RX_ROW_ENDS + (l.length - 1) * (l.length > 6 ? 6 : 15) + l.reduce((a, x) => a + 13 + (x.a ? 16.1 : 0), 0) + (marks ? marks * 11 + 6 : 0) <= room;
-    const spare = rxSpare("n", asked).filter(id => rxFacet(id) === "note" && rxInView(id, o.s)).map(at).filter(Boolean), used = {};
+    const spare = rxSpare("n", asked, o.s).filter(id => rxFacet(id) === "note" && rxInView(id, o.s)).map(at).filter(Boolean), used = {};
     // something known on the same staff that the row hasn't got, near the rest of it, and not the same one every time
     const fill = (l, n, ok, marks) => {
       while (l.length < n) {
@@ -179,11 +179,17 @@
     });
     // the rest by staves; a few from each go together
     const parts = ["treble", "bass"].map(c => plain.filter(x => x.p.clef === c)), few = parts[0].length && parts[1].length && parts[0].length + parts[1].length <= most && Math.min(parts[0].length, parts[1].length) < 3;
-    (few ? [plain] : parts).filter(l => l.length).forEach(l => {
+    const sets = (few ? [plain] : parts).filter(l => l.length).map(l => {
       const rows = Array.from({ length: Math.ceil(l.length / most) }, () => []);
       rxMix(l).sort((a, b) => b.a - a.a).forEach(x => { let r = rows.filter(q => q.length < most && !q.some(y => y.place === x.place) && wideOf(q.concat(x))).sort((a, b) => a.length - b.length || a.filter(y => y.a).length - b.filter(y => y.a).length)[0]; if (!r) rows.push(r = []); r.push(x); });
-      rows.forEach(r => put(fill(r, spare.length > 8 ? 5 : 4)));
+      return rows;
     });
+    // one or two with too little else known on their staff to make a line of join a line on the other staff
+    sets.forEach((rows, i) => {
+      const r = rows[0], to = sets[1 - i]; if (!to || rows.length !== 1 || r.length > 2 || r.length + spare.filter(x => x.p.clef === r[0].p.clef && !r.some(y => y.place === x.place)).length > 3) return;
+      const q = to.filter(z => z.length && z.length + r.length <= most && wideOf(z.concat(r))).sort((a, b) => a.length - b.length)[0]; if (q) { q.push(...r); rows.length = 0; }
+    });
+    sets.flat().forEach(r => put(fill(r, spare.length > 8 ? 5 : 4)));
     return out;
   }
 
@@ -214,7 +220,7 @@
      turn. o.s: the lesson they are for. */
   function rxChordAsks(kind, want, asked, o) {
     if (!want.length) return [];
-    const left = new Map(want.map(w => [rxWord(w.id), w])), spare = rxSpare(kind, asked).map(rxWord), fits = rxRowFits, out = [], used = {}, made = o.s ? o.s.made || (o.s.made = {}) : {};
+    const left = new Map(want.map(w => [rxWord(w.id), w])), spare = rxSpare(kind, asked, o.s).map(rxWord), fits = rxRowFits, out = [], used = {}, made = o.s ? o.s.made || (o.s.made = {}) : {};
     const cand = rxRowsOf([...left.keys(), ...spare]).filter(([l]) => l.some(w => left.has(w)) && fits(l));
     while (left.size) {
       // the last four or fewer go together, whether or not a song has them; before that a row from a song has to take care of three

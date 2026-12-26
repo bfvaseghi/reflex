@@ -107,7 +107,7 @@
       if (/V(?= |$)/.test(pat.replace(/IV/g, "4")) && !/\//.test(pat)) { [["V", 0.5], ["V7", 0.5]].forEach(([v, k]) => put(kind, root, pat.replace(/(^| )V(?= |$)/g, "$1" + v), w * k, has)); } else put(kind, root, pat, w, has);
     };
     const put = (kind, root, pat, w, has) => {
-      const l = pat.split(" ").map(d => rxDegree(root, d)); if (!l.every(has)) return;
+      const l = pat.split(" ").map(d => rxDegree(root, d)); if (!l.every(has) || !rxRowFits(l.map(c => c.split("/")[0]))) return;
       const ids = l.map(c => kind === "s" ? "chs:" + c : /\//.test(c) ? "inv:" + c.replace("/", "|") : "chy:" + c), id = `${kind}|${l.join()}`;
       if (seen[id] && !s.only) return;   // a lesson never plays the same row twice
       // the ones that are new today first, then the shaky ones; and what has been in a row already makes room for what hasn't
@@ -138,9 +138,9 @@
         return { clef: pos.clef, duration: "q", rxRow: true, guidedSubCue: "", notes: [a ? tupleToStaveNoteItem(pos.clef, rxNoteTuple(pos.letter, pos.octave, up, pos.naturalMidi + up), null) : buildSingleNoteItem(pos, how, false, null)] };
       });
     }
-    if (kind === "s") return l.map(c => Object.assign(rxBuild("chs:" + c, false, { clef: how === "b" ? "bass" : "treble" })[0], { rxRow: true }));
+    if (kind === "s") return l.map(c => Object.assign(rxBuild("chs:" + c, false, { clef: how === "b" ? "bass" : "treble" })[0], { rxRow: true, rxTell: RX_CHORD[c].symbol }));
     pk.hand = how;
-    return l.map(x => { const [c, n] = x.split("/"), col = rxBuild(n ? `inv:${c}|${n}` : "chy:" + c, false, { hand: how })[0]; return Object.assign(col, { duration: "h", rxRow: true, rxName: n ? rxShortLabel(`inv:${c}|${n}`) : RX_CHORD[c].symbol }); });
+    return l.map(x => { const [c, n] = x.split("/"), col = rxBuild(n ? `inv:${c}|${n}` : "chy:" + c, false, { hand: how })[0]; return Object.assign(col, { duration: "w", rxRow: true, rxName: n ? rxShortLabel(`inv:${c}|${n}`) : RX_CHORD[c].symbol }); });
   }
   // a column of a row is done: how long it took, and whether it was right the first time
   function rxRowMark(now, clean) {
@@ -203,49 +203,23 @@
     return [`${right} of ${n}`, [slips, back].filter(Boolean).join(" ") || `${sec.toFixed(1)} s ${what}`];
   }
 
-  /* ---------- the lead sheet ----------
-     Chords by name are set as a lead sheet sets them: a bar to a chord, its name above, and the chord written under the name in
-     whole notes as you play it. A phone has two bars to a line, a wider screen all four. */
+  /* ---------- chords by name ---------- */
   function muSym(x, y, name, size, c) {
     const part = (p) => { const m = p.match(/^([A-G])([♯♭]?)(maj|dim|m)?(.*)$/); if (!m) return rxEsc(p); let o = m[1], dy = 0; const add = (t, k, up) => { o += `<tspan font-size="${muN(size * k)}" dy="${muN(dy - up * size)}" dx="${muN(size * 0.03)}">${t}</tspan>`; dy = up * size; }; if (m[2]) add(m[2], 0.52, 0.36); if (m[3]) add(m[3], m[3] === "m" ? 0.64 : 0.46, 0); if (m[4]) add(rxEsc(m[4]), 0.52, 0.36); return o + (dy ? `<tspan dy="${muN(dy)}">&#8203;</tspan>` : ""); };
     return `<text x="${muN(x)}" y="${muN(y)}" font-size="${muN(size)}" font-weight="600" text-anchor="middle" letter-spacing="-.02em" fill="${muV(c)}">${name.split("/").map(part).join(`<tspan font-weight="300">/</tspan>`)}</text>`;
   }
-  // a chord in whole notes, engraved, its sharps and flats in as many columns as keep them apart
-  function rxWhole(x, y, g, ss, marks, c) {
-    const ledger = (q) => `<path d="M${muN(x - 1.25 * g)} ${muN(muY(y, g, q))}h${muN(2.5 * g)}" stroke="${muV("staff2")}" stroke-width="1.5"/>`, at = []; let o = "";
-    ss.map((s, i) => [s, marks[i]]).sort((p, q) => q[0] - p[0]).forEach(([s, a], i) => {
-      if (!i) for (let q = 10; q <= s; q += 2) o += ledger(q);
-      if (i === ss.length - 1) for (let q = -2; q >= s; q -= 2) o += ledger(q);
-      o += rxG("noteheadWhole", x - 0.84 * g, muY(y, g, s), g / 10, muV(c));
-      if (!a) return;
-      let k = 0; while (at[k] != null && at[k] - s < 6) k++;
-      at[k] = s; o += rxG(a === "b" ? "flat" : "sharp", x - (2.1 + 1.12 * k) * g, muY(y, g, s), g / 10, muV(c));
-    });
-    return o;
-  }
-  function rxLeadSvg(W, H) {
-    const cols = currentCols, n = cols.length, per = W >= 640 || W > H * 1.5 ? n : 2, lines = Math.ceil(n / per), lh = Math.min(H / lines, 268), g = Math.max(8, Math.min(W / per / 13.5, lh * 0.062, 17)), bass = cols[0].clef === "bass", X0 = 3.5 * g + 8, bw = (W - X0 - 8) / per, top = (H - lh * lines) / 2;
-    // how high a chord stands, with its sharps and flats: the names clear the tallest
-    const step = (q, at) => q.pos.d + (bass ? 10 : -2) + (at ? 7 * Math.round((q.at - q.midi) / 12) : 0), rise = (c, ss) => Math.max(...c.notes.map((q, z) => ss[z] / 2 + (q.explicitAcc === "b" ? 1.8 : q.explicitAcc ? 1.45 : 0.5))) * g;
-    const clear = Math.max(4 * g + lh * 0.13, Math.max(...cols.map(c => rise(c, c.notes.map(q => step(q, false))))) + 0.7 * g);
-    const longest = Math.max(...cols.map(c => c.rxName.replace(/[♯♭7]/g, "").length + (c.rxName.match(/[♯♭7]/g) || []).length * 0.5)), size = Math.min(bw * 0.88 / Math.max(1.3, longest * 0.62), (lh * 0.8 - clear) / 0.92, lh * 0.33, 92), tall = Math.max(lh * 0.74, clear + 0.92 * size + 4);
-    let b = "";
-    for (let k = 0; k < lines; k++) {
-      const y = top + lh * k + lh * 0.5 + 4 * g + (lh * 0.42 - 4 * g) / 2;
-      b += muLines(y, g, 0, W, "staff", 1.5) + rxG(bass ? "fClef" : "gClef", 8, y - (bass ? 3 : 1) * g, g / 10, muV("clef"));
-      for (let i = 0; i < per && k * per + i < n; i++) {
-        const j = k * per + i, c = cols[j], x0 = X0 + i * bw, x = x0 + bw / 2, done = c.notes.every(q => q.solved), now = j === activeColIdx && !done, show = done || (now && rxAns && rxAns.kind !== "warm"), tone = done ? c.rxMiss ? "no" : "ok" : "blue";
-        if (now) b += `<rect x="${muN(x0 + 4)}" y="${muN(y - tall)}" width="${muN(bw - 8)}" height="${muN(tall + g * 2.1)}" rx="16" fill="${muV("band")}"/>`;
-        if (j < n - 1 && i < per - 1) b += `<path d="M${muN(x0 + bw)} ${muN(y - 4 * g)}V${muN(y)}" stroke="${muV("staff2")}" stroke-width="1.8"/>`;
-        if (j === n - 1) b += `<path d="M${muN(W - 10)} ${muN(y - 4 * g)}V${muN(y)}" stroke="${muV("staff2")}" stroke-width="1.8"/><path d="M${muN(W - 4)} ${muN(y - 4 * g)}V${muN(y)}" stroke="${muV("staff2")}" stroke-width="5"/>`;
-        b += muSym(x, y - clear, c.rxName, size, done ? tone : now ? "ink" : "wait");
-        if (show) {
-          // where you played it, if that can be written on this staff; otherwise where it is usually written
-          const own = c.notes.map(q => step(q, true)), heard = done && !c.rxMiss && c.notes.every(q => q.at != null) && Math.min(...own) >= -3 && rise(c, own) <= clear;
-          b += rxWhole(x, y, g, heard ? own : c.notes.map(q => step(q, false)), c.notes.map(q => q.explicitAcc), tone);
-        }
-      }
-    }
-    const words = cols.map((c, i) => `${c.rxName}${c.notes.every(q => q.solved) ? c.rxMiss ? ", missed" : ", played" : i === activeColIdx ? ", now" : ""}`).join("; ");
-    return muSvg(W, H, b, ` class="lead" role="img" aria-label="${rxEsc(words)}"`);
+  /* Chords in a row have their names over the staff, as on a lead sheet. Asked by name, the names are there from the start and each chord is written
+     under its name as it is played; asked on the staff, the chords are there and each gets its name as it is played. One size for the row, as large
+     as leaves air between any two names. */
+  const RX_NAME_Y = 37;   // the line the names stand on, in the drawing's units: over the highest flat a chord has
+  function rxRowNames(svg, xs, right) {
+    const cols = currentCols, asked = !!cols[0].rxName, told = (c, i) => c.notes.every(q => q.solved) || (i === activeColIdx && !!rxAns), g = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    g.setAttribute("class", "row-names"); g.setAttribute("stroke", "none"); svg.appendChild(g);
+    const tone = (c, i) => c.notes.every(q => q.solved) ? c.rxMiss ? "no" : "ok" : i !== activeColIdx ? "wait" : asked ? "ink" : "blue";
+    const draw = (size, at) => { g.innerHTML = cols.map((c, i) => muSym(at[i], RX_NAME_Y, c.rxName || c.rxTell, size, tone(c, i))).join(""); return [...g.children].map(t => t.getBBox().width); };
+    const w = draw(25, xs), size = 25 * Math.min(1, ...xs.slice(1).map((x, i) => (x - xs[i]) / ((w[i] + w[i + 1]) / 2 + 8)));
+    draw(size, xs.map((x, i) => Math.min(x, right - 4 - w[i] * size / 50)));   // the last of them stays on the page
+    if (!asked) [...g.children].forEach((t, i) => { if (!told(cols[i], i)) t.remove(); });
+    svg.setAttribute("role", "img");
+    svg.setAttribute("aria-label", cols.map((c, i) => `${asked || told(c, i) ? c.rxName || c.rxTell : "A chord"}${c.notes.every(q => q.solved) ? c.rxMiss ? ", missed" : ", played" : i === activeColIdx ? ", now" : ""}`).join("; "));
   }

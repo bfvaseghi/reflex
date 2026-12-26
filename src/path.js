@@ -40,6 +40,19 @@
     return `${rate > 0.93 ? "At a lesson a day" : "At the rate you’ve been going"} you’ll have met all of it by <b>${at(last)}</b>. A thing counts as memorized once it has lasted a day, then a week, then four weeks, so the last of it gets there around <b>${at(last + 36)}</b>.`;
   }
 
+  // a chord in whole notes, engraved, its sharps and flats in as many columns as keep them apart
+  function rxWhole(x, y, g, ss, marks, c) {
+    const ledger = (q) => `<path d="M${muN(x - 1.25 * g)} ${muN(muY(y, g, q))}h${muN(2.5 * g)}" stroke="${muV("staff2")}" stroke-width="1.5"/>`, at = []; let o = "";
+    ss.map((s, i) => [s, marks[i]]).sort((p, q) => q[0] - p[0]).forEach(([s, a], i) => {
+      if (!i) for (let q = 10; q <= s; q += 2) o += ledger(q);
+      if (i === ss.length - 1) for (let q = -2; q >= s; q -= 2) o += ledger(q);
+      o += rxG("noteheadWhole", x - 0.84 * g, muY(y, g, s), g / 10, muV(c));
+      if (!a) return;
+      let k = 0; while (at[k] != null && at[k] - s < 6) k++;
+      at[k] = s; o += rxG(a === "b" ? "flat" : "sharp", x - (2.1 + 1.12 * k) * g, muY(y, g, s), g / 10, muV(c));
+    });
+    return o;
+  }
   /* ---------- a set, written out ----------
      Its chords or its notes as they stand on the staff, with their names under them in the colour of how well they are known. */
   function rxSetStaff(cols, low, W) {

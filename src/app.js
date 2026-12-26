@@ -4267,7 +4267,7 @@
       const r = byCol[k + ":" + ci]; if (!r) return null;
       if (rxTake.line && r.i > last) return live ? null : { main: "var(--later)", of: () => null };   // not reached, which isn't the same as missed
       if (live && r.i === last && r.notes.length > 1) return { main: null, of: (midi) => { const hit = r.notes.find(x => x.midi === midi); return hit && (hit.ok ? GOOD : hit.wrong != null ? BAD : null); } };
-      const main = !r.found ? BAD : !live && (r.pause || r.timingOff) ? LATE : GOOD;
+      const main = !r.found ? BAD : state.rhythmOn && !live && (r.pause || r.timingOff) ? LATE : GOOD;
       return { main, of: (midi) => { const hit = r.notes.find(x => x.midi === midi); return hit && !hit.ok ? BAD : hit && hit.unsure ? SOFT : null; } };
     } });
     if (!rxTake.line) { draw(0.86); return; }
@@ -4949,8 +4949,8 @@
     if (study && f === "row") { const l = rxRowIds(c.id).map(x => x[0]), acc = rxFacet(l[0]) === "acc"; return `New ${acc ? rxKey(l[0]).endsWith("#") ? "sharps" : "flats" : "notes"}: ${rxAndList(l.map(id => acc ? rxAccSay(id) : rxPosName(id).replace(/\d$/, "")))}`; }
     if (study && (f === "chy" || f === "chs")) return (RX_CHORD[key] || {}).name + (f === "chs" ? " on the page" : "");
     if (study && (f === "inv" || f === "ivs")) return `${(RX_CHORD[key.split("|")[0]] || {}).symbol} with ${rxShortLabel(c.id).split("/")[1]} at the bottom`;
-    if (study || (c.kind === "try" && !c.pick.sure)) return ({ note: "New note", acc: "New note", rd: "New interval", inm: "New interval", ear: "New sound", chs: "New chord on the staff", chy: "New chord", inv: "New inversion", ivs: "New inversion on the staff", ks: "New key signature", ksm: "New key signature", ksr: "New key", rh: `New rhythm: ${((RX_RHYTHM_LEVELS[parseInt(key, 10) - 1] || {}).title || "").toLowerCase()}`, sc: f === "sc" ? `New scale: ${rxScaleParts(key).name}` : "" })[f] || "New";
-    if (f === "chy" || f === "inv") return "";   // the chord's name fills the page
+    if (study || (c.kind === "try" && !c.pick.sure)) return ({ note: "New note", acc: "New note", rd: "New interval", inm: "New interval", ear: "New sound", chs: "New chord on the staff", chy: `New chord, ${RX_HAND[c.pick.hand || "r"]}`, inv: "New inversion, right hand", ivs: "New inversion on the staff", ks: "New key signature", ksm: "New key signature", ksr: "New key", rh: `New rhythm: ${((RX_RHYTHM_LEVELS[parseInt(key, 10) - 1] || {}).title || "").toLowerCase()}`, sc: f === "sc" ? `New scale: ${rxScaleParts(key).name}` : "" })[f] || "New";
+    if (f === "chy" || f === "inv") return rxUp(RX_HAND[f === "inv" ? "r" : c.pick.hand || "r"]) + (c.kind !== "step" ? "" : c.pick.step && c.pick.step.again ? ", once more" : c.pick.from === "learn" ? ", from memory" : "");   // the chord's name stands over the staff
     if (f === "chs" || f === "ivs") return "";   // and a chord on the staff asks for itself
     if (f === "row" && c.pick.hit) return `“${c.pick.hit[0]}”`;
     if (f === "row") return key[0] === "c" ? rxUp(RX_HAND[c.pick.hand || "r"]) : key[0] === "s" ? "Play these chords" : "";
@@ -5844,7 +5844,7 @@
     if (!s.runDone) {
       s.runDone = true;
       // the final exam reads a page made for it; every other day ends with lines of real music
-      const final = !!(s.exam && s.exam.track === "final"), plan = final ? rxMemRunPlan(true) : null;
+      const final = !!(s.exam && s.exam.track === "final"), plan = final && state.rhythmOn ? rxMemRunPlan(true) : null;
       if (plan) {
         const built = rxMemRunPiece(plan);
         s.runSeq = built.seq; s.runBpm = plan.bpm; s.runKey = plan.key;
@@ -5853,7 +5853,7 @@
         return;
       }
       // as many lines as there is time left for, and two whatever the time
-      if (!final && rxReadReady()) s.reading = { n: s.practice ? 2 : Math.max(2, Math.min(Math.max(2, s.plan.lines), Math.round((s.plan.mins * 60 - rxMemSessionSec()) / rxReadSec()))), i: 0, songs: [], done: [], miss: {}, over: false };
+      if ((!final || !state.rhythmOn) && rxReadReady()) s.reading = { n: s.practice ? 2 : Math.max(2, Math.min(Math.max(2, s.plan.lines), Math.round((s.plan.mins * 60 - rxMemSessionSec()) / rxReadSec()))), i: 0, songs: [], done: [], miss: {}, over: false };
       rxLessonLog(s); rxLessonKeep();
     }
     if (s.reading && !s.reading.over) {
@@ -5878,7 +5878,7 @@
         }
       } catch (_) {}
     }
-    if (s.exam && s.exam.track === "final" && !s.exam.closed) rxExamClose(s.exam, { score: s.runScore || 0, bpm: Math.round(s.runGotBpm || 0) });
+    if (s.exam && s.exam.track === "final" && !s.exam.closed) rxExamClose(s.exam, state.rhythmOn ? { score: s.runScore || 0, bpm: Math.round(s.runGotBpm || 0) } : null);
     const certs = rxCheckCerts();
     s.ending = true;
     rxUndoSync();
@@ -5912,7 +5912,7 @@
     if (ex) {
       const e = rxExam(ex.track), name = ex.track === "final" ? "Final exam" : `${RX_TRACK_NAME[ex.track]} exam`;
       title = ex.pass ? `${name}: passed` : `${name}: not yet`;
-      if (ex.track === "final" && !ex.pass && (ex.pct || 0) >= RX_EXAM_PASS) sub = `The reading run needs 95 at ${RX_FINAL_BPM} beats a minute.`;
+      if (ex.track === "final" && !ex.pass && (ex.pct || 0) >= RX_EXAM_PASS && state.rhythmOn) sub = `The reading run needs 95 at ${RX_FINAL_BPM} beats a minute.`;
       else if (!ex.pass) sub = `It needs ${Math.round(RX_EXAM_PASS * 100)}%. It comes back once ${ex.miss.length === 1 ? "the one you missed has" : "the ones you missed have"} held for a week again.`;
       else if (e.passes.length === 1) sub = `The second one opens in ${RX_EXAM_GAP_D} days.`;
       else if (ex.track !== "final" && !m.cert[ex.track]) sub = "It’s certified once everything in it is memorized.";
@@ -6913,7 +6913,7 @@
   /* In a lesson the staff keeps one size and one place from the first question to the last. There is always room for the highest and the lowest note
      on two ledger lines, for a name over it, and for the fingering of a scale over the right hand and under the left. Only a lesson that asks for notes
      further out, or for a scale with a sharp or flat on nearly every note, is drawn smaller, and then all of it is. */
-  const RX_LESSON_VIEW = [26, 271];
+  const RX_LESSON_VIEW = [18, 271];
   function rxSteady() {
     const s = rxMem.s; if (rxPlaying !== "lesson" || !s) return [...RX_VIEW, 0];
     if (!s.view) {
@@ -7000,10 +7000,7 @@
   function renderFallbackSvgScore(container, hasTrebleTarget, hasBassTarget) {
     renderFallbackSvgScoreInner(container, hasTrebleTarget, hasBassTarget);
     try {
-      const boxW = Math.max(160, container.clientWidth || 780);
-      const boxH = Math.max(140, container.clientHeight || 282);
-      const scale = Math.min(RX_MAX_SCALE, boxW / 780, boxH / 282);
-      rxFitStageSvg(container.querySelector("svg"), { width: 780, height: 282, scale });
+      const svg = container.querySelector("svg"); svg.setAttribute("viewBox", "0 0 780 282"); svg.removeAttribute("width"); svg.removeAttribute("height"); svg.style.cssText = "width:100%;height:100%";
     } catch (_) {}
   }
 
@@ -7130,9 +7127,9 @@
 
     container.innerHTML = "";
     const isUnrevealedEar = currentCols.length === 1 && currentCols[0].isEarPrompt && hintStage === 0 && currentCols[0].notes.some(n => !n.solved);
-    // a chord asked for by name is asked in big letters; its notes come with the answer
-    const ask = document.getElementById("askBig"), askHtml = rxAskHtml();
-    if (ask) { ask.innerHTML = askHtml; ask.classList.toggle("hidden", !askHtml); container.classList.toggle("hidden", !!askHtml); if (askHtml) return; }
+    // a chord asked for by name has its name over the staff, and is written under it as it is played
+    const ask = document.getElementById("askBig"), askHtml = rxAskHtml(), named = !!currentCols[0].rxName;
+    if (ask) { ask.innerHTML = askHtml; ask.classList.toggle("hidden", !askHtml); }
     const VF = (!isUnrevealedEar && window.Vex && window.Vex.Flow) ? window.Vex.Flow : null;
     if (!VF) {
       renderFallbackSvgScore(container, hasTrebleTarget, hasBassTarget);
@@ -7258,7 +7255,7 @@
         return sn;
       };
 
-      const noteStartX = layout.pin && currentCols.length === 1 ? Math.max(trebleStave.getNoteStartX() + 14, Math.round(width / 2) - (currentCols[0].duration === "w" ? 8 : 6)) : Math.max(trebleStave.getNoteStartX(), bassStave.getNoteStartX()) + (currentCols.length === 1 ? (layout.narrow ? 38 : 60) : layout.pin ? 4 : 10);
+      const noteStartX = layout.pin && currentCols.length === 1 ? Math.max(trebleStave.getNoteStartX() + 14, Math.round(width / 2) - (currentCols[0].duration === "w" ? 20 : 18)) : Math.max(trebleStave.getNoteStartX(), bassStave.getNoteStartX()) + (currentCols.length === 1 ? (layout.narrow ? 38 : 60) : layout.pin ? 4 : 10);
       trebleStave.setNoteStartX(noteStartX);
       bassStave.setNoteStartX(noteStartX);
 
@@ -7308,7 +7305,7 @@
 
         new VF.Formatter().joinVoices([tVoice]).joinVoices([bVoice]).format([tVoice, bVoice], formatWidth);
         if (isRow || (layout.pin && currentCols.length > 2)) reach = rxSpreadRow(vexPrimaryNotes, staveX + staveW - noteStartX - (layout.pin ? 18 : 24), layout.pin);
-        else if (layout.pin && currentCols.length === 2) vexPrimaryNotes.forEach((sn, i) => { try { sn.getTickContext().setX(width / 2 - noteStartX + (i ? 22 : -38)); } catch (_) {} });
+        else if (layout.pin && currentCols.length === 2) vexPrimaryNotes.forEach((sn, i) => { try { sn.getTickContext().setX(width / 2 - noteStartX + (i ? 10 : -50)); } catch (_) {} });
         tVoice.draw(ctx, trebleStave);
         bVoice.draw(ctx, bassStave);
         rxDrawTuplets(ctx, rxTups);
@@ -7329,7 +7326,7 @@
         rxTups1.forEach(t => { if (rxBeams1.some(b => t.getNotes().every(n => b.notes.includes(n)))) t.setBracketed(false); });   // the beam already shows which notes belong together
         new VF.Formatter().joinVoices([voice]).format([voice], formatWidth);
         if (isRow || (layout.pin && currentCols.length > 2)) reach = rxSpreadRow(vexPrimaryNotes, staveX + staveW - noteStartX - (layout.pin ? 18 : 24), layout.pin);
-        else if (layout.pin && currentCols.length === 2) vexPrimaryNotes.forEach((sn, i) => { try { sn.getTickContext().setX(width / 2 - noteStartX + (i ? 22 : -38)); } catch (_) {} });
+        else if (layout.pin && currentCols.length === 2) vexPrimaryNotes.forEach((sn, i) => { try { sn.getTickContext().setX(width / 2 - noteStartX + (i ? 10 : -50)); } catch (_) {} });
         if (inBar) {
           // the last note, in the next bar, stands clear of the barline
           const over = 15, room = staveW - (noteStartX - staveX) - (oneStaff ? 34 : 42) - over, unit = oneStaff ? room / beats : Math.min(room / beats, 52), from = oneStaff ? 2 : Math.max(2, (room - unit * beats) / 2 - 16); let at = 0;
@@ -7373,6 +7370,7 @@
           let bandTop = (hasTrebleTarget ? trebleStave.getYForLine(0) : bassStave.getYForLine(0)) - 14;
           let bandBot = (hasBassTarget ? bassStave.getYForLine(4) : trebleStave.getYForLine(4)) + 14;
           if (isRow) currentCols[activeColIdx].notes.forEach(n => { bandTop = Math.min(bandTop, rxNoteY(n.pos) - 14); bandBot = Math.max(bandBot, rxNoteY(n.pos) + 14); });
+          if (named) bandTop = RX_NAME_Y - 19;   // it takes in the name
           ctx.save();
           ctx.setFillStyle(rxAsk === RX_NEW ? "var(--band-new)" : "var(--band)");
           const gaps = [-1, 1].map(d => vexPrimaryNotes[activeColIdx + d] ? Math.abs(vexPrimaryNotes[activeColIdx + d].getAbsoluteX() + 6 - actX) : 99), half = Math.max(9, Math.min(16, Math.min(...gaps) - 7.5));   // it never reaches the next note
@@ -7506,13 +7504,15 @@
       if (svg) {
         let [top, bottom] = span, k = layout.scale;
         // a letter a hair past the edge is no reason for the whole page to move
-        try { const b = svg.getBBox(); if (b.height > 0) { const over = top - (b.y - 1), under = b.y + b.height + 1 - bottom; if (over > 5) top -= over; if (under > 5) bottom += under; } } catch (_) {}
+        try { const b = svg.getBBox(); if (b.height > 0) { const over = layout.pin && isRow ? 0 : top - (b.y - 1), under = b.y + b.height + 1 - bottom; if (over > 5) top -= over; if (under > 5) bottom += under; } } catch (_) {}
         k = Math.min(k, layout.boxH / (bottom - top));
         const w = layout.boxW / k, h = layout.boxH / k, left = staveX - (oneStaff ? 4 : closed ? 14 : 1);
         const mid = layout.pin ? width / 2 : currentCols.length === 1 && !closed ? vexPrimaryNotes[0].getAbsoluteX() + 7 : closed ? (left + staveX + staveW) / 2 : (left + width) / 2;
         const lead = layout.narrow ? 6 : Math.max(6, Math.min(20, w - (staveX + staveW - left) - 4));   // air before the clef, as long as the last note still fits
         const x = Math.min(left - lead, mid - w / 2), y = (top + bottom - h) / 2;
         svg.setAttribute("viewBox", [x, y, w, h].map(v => v.toFixed(2)).join(" "));
+        if (named || currentCols[0].rxTell) rxRowNames(svg, vexPrimaryNotes.map(n => n.getAbsoluteX() + 8.5), x + w);
+        if (ask && askHtml) rxAskPlace(ask, container, (RX_NAME_Y - y) * k);
         svg.removeAttribute("width");
         svg.removeAttribute("height");
         svg.style.cssText = "width:100%;height:100%";
@@ -7791,7 +7791,7 @@
   function rxIdleText() {
     if (!rxHearing()) return sprintTotalCount ? "" : state.showTestStrip ? "Tap the keys to answer" : "Turn on the microphone, or tap the keys";
     const s = rxMem.s;
-    if (rxPlaying === "lesson") return s && s.cur && s.cur.kind === "warm" ? "Listening for your piano" : "";
+    if (rxPlaying === "lesson") return !s || !s.cur ? "" : s.cur.kind === "warm" ? "Listening for your piano" : rxAskedByName() ? (rxTrying() && !s.cur.pick.sure ? rxTryCue(s.cur.id) : rxWhy()) : s.cur.kind === "row" && s.cur.pick.hit && currentCols[0] && currentCols[0].rxName ? rxUp(RX_HAND[s.cur.pick.hand || "r"]) : "";
     return "";
   }
 
@@ -8587,9 +8587,9 @@
     hintStage = 1;
     rxAns = { kind: "reveal", all: again, heard: rxAns && rxAns.heard };
     const [say, more] = rxAnswerNow();
+    if (rxTrying()) updateHudAndStrips();
     renderVexFlowScore();
     setVerdict("show", say, null, more);
-    if (rxTrying()) updateHudAndStrips();
   }
   // the answer to whatever is being asked now, in words
   function rxAnswerNow() {
@@ -8604,9 +8604,9 @@
     if (rxQuizzing()) { rxQuizNo(false); return; }
     rxAns = { kind: "miss", heard: midi, all: !!(rxAns && rxAns.all && rxAns.kind !== "study") };
     const [say] = rxAnswerNow();
+    if (rxTrying()) updateHudAndStrips();
     renderVexFlowScore();
     setVerdict("miss", `That’s ${say}`, null, `You played ${heardLabel}. Now play the ${rxTrying() ? "purple" : "blue"} key${currentCols[activeColIdx].notes.length > 1 ? "s" : ""}.`);
-    if (rxTrying()) updateHudAndStrips();
     rxUndoSync();
   }
 
@@ -10856,7 +10856,7 @@
       title = "Tell these two apart";
       pct = (duelState.step / Math.max(1, duelState.queue.length)) * 100;
     } else if (sub === "daily_guided") {
-      title = rxMemTitle(); cue = rxTrying() && (rxAns || !rxMem.s.cur.pick.sure) ? rxTryCue(rxMem.s.cur.id) : col.guidedSubCue || rxWhy();
+      title = rxMemTitle(); cue = rxAskedByName() && !rxAns ? "" : rxTrying() && (rxAns || !rxMem.s.cur.pick.sure) ? rxTryCue(rxMem.s.cur.id) : col.guidedSubCue || rxWhy();
       rxLessonBar();
     } else if (sub === "notes") {
       const goal = customWeakPoolIds ? 15 : state.notesSprintGoal;
@@ -10889,7 +10889,7 @@
     }
 
     const badge = document.getElementById("hudContextBadge"), ruleEl = document.getElementById("scaleRuleHeader");
-    badge.textContent = title; badge.classList.toggle("hidden", !title); rxFit(badge);
+    badge.textContent = title; badge.classList.toggle("hidden", !title); badge.classList.toggle("is-hand", !!rxPlaying && /^(Right|Left) hand/.test(title)); rxFit(badge);
     ruleEl.textContent = cue; ruleEl.classList.toggle("hidden", !cue); ruleEl.classList.toggle("is-two", rxPlaying === "lesson" && rxMemRhythm); rxFit(ruleEl);
     document.getElementById("sprintBarWrap").style.visibility = bar ? "" : "hidden";
     document.getElementById("sprintBarFill").style.width = `${Math.max(0, Math.min(100, pct))}%`;

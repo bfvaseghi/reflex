@@ -49,12 +49,12 @@
     const know = rxHitKnow(more), fresh = new Set((more || []).filter(id => /^ch[ys]:/.test(id)).map(rxKey)), log = rxHitLog(), now = rxDayNo(rxMemToday()), out = [], had = {}, rows = new Set(), songs = new Set();
     let seed = now * 7919 + (salt || 0) * 104729 + know.names.size * 31 + 17; const rnd = () => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed / 2147483648; }; rnd(); rnd();
     let pool = [];
-    const reads = {}, page1 = (l) => { const at = l.join(); return at in reads ? reads[at] : (reads[at] = l.every(c => know.read.has(c)) && rxRowFits(l)); };
-    const fill = (rest) => { pool = []; rxHits().forEach(h => { if (songs.has(h.key) || (log[h.key] != null && now - log[h.key] < rest)) return; h.rows.forEach(keys => { const ways = rxHitWays(keys, know.names); ways.forEach(l => pool.push({ h, l, at: l.join(), page: page1(l), w: (h.w === 2 ? 3 : 1) / Math.sqrt(ways.length) })); }); }); };
+    const reads = {}, page1 = (l) => { const at = l.join(); return at in reads ? reads[at] : (reads[at] = l.every(c => know.read.has(c))); };
+    const fill = (rest) => { pool = []; rxHits().forEach(h => { if (songs.has(h.key) || (log[h.key] != null && now - log[h.key] < rest)) return; h.rows.forEach(keys => { const ways = rxHitWays(keys, know.names).filter(rxRowFits); ways.forEach(l => pool.push({ h, l, at: l.join(), page: page1(l), w: (h.w === 2 ? 3 : 1) / Math.sqrt(ways.length) })); }); }); };
     fill(RX_HIT_REST);
     for (let k = 0; k < n; k++) {
       if (!pool.some(x => !rows.has(x.at) && !songs.has(x.h.key))) { fill(3); if (!pool.some(x => !rows.has(x.at) && !songs.has(x.h.key))) break; }
-      // on the staff and by name in turn, wherever the chords can be read and their sharps and flats have room
+      // on the staff and by name in turn, wherever the chords can be read
       const free = pool.filter(x => !rows.has(x.at) && !songs.has(x.h.key)), staff = k % 2 === 0 && free.some(x => x.page);
       const list = (staff ? free.filter(x => x.page) : free).map(x => {
         const set = [...new Set(x.l)], news = set.filter(c => fresh.has(c) && !had[c]).length, some = set.filter(c => fresh.has(c)).length, times = set.reduce((a, c) => a + (had[c] || 0), 0);
@@ -77,6 +77,6 @@
   // every song there is a row for with the chords you know, the ones everyone knows first
   function rxHitsNow() {
     const know = rxHitKnow(), out = [];
-    rxHits().forEach(h => { const ways = h.rows.flatMap(keys => rxHitWays(keys, know.names)); if (ways.length) out.push({ h, l: ways[0], n: ways.length }); });
+    rxHits().forEach(h => { const ways = h.rows.flatMap(keys => rxHitWays(keys, know.names).filter(rxRowFits)); if (ways.length) out.push({ h, l: ways[0], n: ways.length }); });
     return out.sort((a, b) => b.h.w - a.h.w || (a.h.t.replace(/^(The|A|\W+) ?/, "") < b.h.t.replace(/^(The|A|\W+) ?/, "") ? -1 : 1));
   }

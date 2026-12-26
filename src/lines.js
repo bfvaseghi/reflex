@@ -63,6 +63,8 @@
       else if (f === "ksr") k.keys.add(key); else if (f === "acc") k.sign.add(/#$/.test(key) ? 1 : -1);
       else if (f === "rh") k.beat.add(parseInt(key, 10)); else if (f === "chy" || f === "chs") k.chords.add(key);
     });
+    // with rhythm out of the lessons only the notes are listened to, and what the lines ask for in time grows with how well you read
+    if (!state.rhythmOn) { const lv = Math.max(rxReadLog().lv.t, rxReadLog().lv.b); [[2, 0], [4, 0], [5, 1.3], [3, 1.5], [6, 1.8], [7, 2.6], [11, 3], [8, 3.6], [9, 4.4], [10, 5]].forEach(([b, from]) => { if (lv >= from) k.beat.add(b); }); }
     return k;
   }
   /* How hard a line is, on a scale of about 0 to 10: its rhythm, how thick the notes come, how far they jump, its key and its sharps and
@@ -522,10 +524,10 @@
   function rxReadSay(result) {
     const p = rxTake.piece, ev = rxTake.events, flats = (KEY_SIGS[p.ks] || KEY_SIGS.C).type === "flat", bpm = Math.round(result.bpm / (p.six ? 1.5 : 1)), nice = (m, asked) => rxWrongName(m, asked, flats);
     let last = result.res.length - 1; while (last > 0 && !result.res[last].found) last--;
-    const short = result.res.length - 1 - last >= 2, stops = result.res.slice(0, last + 1).filter(r => r.pause).length, at = (r) => `bar ${Math.max(1, r.bar - (p.up ? 1 : 0))}`;
+    const timed = !!state.rhythmOn, short = result.res.length - 1 - last >= 2, stops = timed ? result.res.slice(0, last + 1).filter(r => r.pause).length : 0, at = (r) => `bar ${Math.max(1, r.bar - (p.up ? 1 : 0))}`;
     const wrong = [], lost = [], far = [];   // far: the right letter in another octave
     result.res.slice(0, last + 1).forEach((r, i) => r.notes.forEach((n, j) => { if (n.ok) return; const name = ev[i].notes[j].name; if (n.wrong != null && rxMod(n.wrong - n.midi, 12) === 0) far.push([`${name} in ${at(r)}`, n.wrong > n.midi ? "high" : "low"]); else if (n.wrong != null && !/n/.test(name)) wrong.push(`${nice(n.wrong, name)} for ${name} in ${at(r)}`); else lost.push([at(r), name, n.hand]); }));
-    const one = `<b>${result.right === result.total ? `All ${result.total}` : `${result.right} of ${result.total}`} notes</b>${last >= 3 ? ` <span class="read-pace" title="${bpm} beats a minute">${p.six ? "♩." : "♩"} = ${bpm}</span>` : ""}`;
+    const one = `<b>${result.right === result.total ? `All ${result.total}` : `${result.right} of ${result.total}`} notes</b>${timed && last >= 3 ? ` <span class="read-pace" title="${bpm} beats a minute">${p.six ? "♩." : "♩"} = ${bpm}</span>` : ""}`;
     const more = []; if (short) more.push(`You got as far as ${at(result.res[last])}.`);
     if (wrong.length) more.push(`You played ${rxAndList([...new Set(wrong)].slice(0, 3))}.`);
     if (far.length) more.push(`You played ${far.length > 2 ? `${far.length} notes` : rxAndList(far.map(x => x[0]))} an octave too ${far[0][1]}.`);
@@ -534,7 +536,7 @@
       more.push(`${result.sure ? "You left out" : "Reflex didn’t hear"} ${lost.length > 4 ? `${lost.length} of them, marked in red` : rxAndList(bars)}.`);
     }
     if (stops) more.push(`You stopped ${rxTimes(stops)}.${stops > 1 ? " Slower is fine if it keeps going." : ""}`);
-    const amber = result.res.some(r => r.found && (r.pause || r.timingOff)), gray = result.res.some(r => r.notes.some(n => n.unsure)), red = result.res.slice(0, last + 1).some(r => r.notes.some(n => !n.ok));
+    const amber = timed && result.res.some(r => r.found && (r.pause || r.timingOff)), gray = result.res.some(r => r.notes.some(n => n.unsure)), red = result.res.slice(0, last + 1).some(r => r.notes.some(n => !n.ok));
     const k = (c, t) => `<span class="rx-k"><span style="color:var(--${c})">■</span> ${t}</span>`, key = (amber || gray) && rxReadLog().log.length < 30 ? `<p class="rx-take-key">${[amber && k("hm", "late, early or after a stop"), gray && k("wait", "hidden by another note")].filter(Boolean).join(" ")}</p>` : "";
     return [one, more.length ? `<p>${more.join(" ")}</p>` : "", key];
   }
@@ -548,7 +550,7 @@
   }
   function rxReadMark(result) {
     const L = rxRead, c = L && L.cur; if (!c || c.marked) return; c.marked = true;
-    const rd = rxReadLog(), today = rxMemToday(), lv = rd.lv, stops = result.res.filter(r => r.pause).length, got = result.right / Math.max(1, result.total), was = lv[c.h], own = rd.log.filter(x => x.h === c.h);
+    const rd = rxReadLog(), today = rxMemToday(), lv = rd.lv, stops = state.rhythmOn ? result.res.filter(r => r.pause).length : 0, got = result.right / Math.max(1, result.total), was = lv[c.h], own = rd.log.filter(x => x.h === c.h);
     /* The level settles where about 93 notes in 100 are right: hard enough to be reading, easy enough to keep going. A line read without a slip
        moves it up, more so when several in a row were, so that it finds you quickly; an easy line of a tune says little, and a line above
        your level that went badly counts for less. */
@@ -615,7 +617,7 @@
     const go = rxReadEl("rxTakeGo"); go.classList.add("hidden"); rxReadEl("rxTakeSwap").classList.add("hidden");
     if (end) {   // the last line of a lesson: a look at it, and then the lesson is over
       go.textContent = "Finish"; go.classList.remove("hidden", "is-quiet"); rxReadEl("rxTakeSkip").classList.add("hidden");
-      rxReadWait(result.right === result.total && !result.res.some(r => r.pause) ? 6 : 12); return;
+      rxReadWait(result.right === result.total && !(state.rhythmOn && result.res.some(r => r.pause)) ? 6 : 12); return;
     }
     L.next = setTimeout(() => { if (rxRead === L && rxTake === own && own.over) { rxReadTimed(); rxReadNext(); } }, 650);
   }

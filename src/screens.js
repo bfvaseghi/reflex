@@ -335,14 +335,18 @@
   }
 
   /* ---------- a chord asked for by name ---------- */
+  function rxAskedByName() { const c = rxPlaying === "lesson" && rxMem.s && rxMem.s.cur; return !!c && c.kind !== "study" && /^(chy|inv):/.test(c.id); }
   function rxAskHtml() {
-    const c = rxPlaying === "lesson" && rxMem.s && rxMem.s.cur, box = rxEl("scoreCard");
-    if (c && c.kind === "row" && currentCols[0] && currentCols[0].rxName) return rxLeadSvg(box.clientWidth || 393, box.clientHeight || 420);
-    if (!c || c.kind === "study" || c.done || rxAns) return "";
-    const f = rxFacet(c.id), key = rxKey(c.id), cls = [f === "inv" || /maj|dim/.test(key) ? "is-long" : "", c.kind === "try" ? "is-new" : ""].filter(Boolean).join(" ");
-    if (f === "chy") return `<b class="${cls}">${rxSymHtml((RX_CHORD[key] || {}).symbol || key)}</b><span>${RX_HAND[c.pick.hand || "r"]}</span>`;
-    if (f === "inv") return `<b class="${cls}">${rxSymHtml(rxShortLabel(c.id))}</b><span>right hand</span>`;
-    return "";
+    if (!rxAskedByName()) return ""; const c = rxMem.s.cur, f = rxFacet(c.id);
+    return `<b class="${c.kind === "try" ? "is-new" : ""}">${rxSymHtml(f === "inv" ? rxShortLabel(c.id) : (RX_CHORD[rxKey(c.id)] || {}).symbol || rxKey(c.id))}</b>`;
+  }
+  // the name takes the room there is between the words at the top and the staff. foot: from the top of the stage to the line it stands on
+  function rxAskPlace(el, stage, foot) {
+    const st = rxEl("stage").getBoundingClientRect(), box = stage.getBoundingClientRect(), cue = rxEl("scaleRuleHeader"), low = box.top + foot, under = (x) => x.getBoundingClientRect().bottom + 7;
+    let over = under(cue.textContent ? cue : rxEl("hudContextBadge")); if (cue.textContent && low - over < 30) { cue.classList.add("hidden"); over = under(rxEl("hudContextBadge")); }   // on a very short screen the name comes first
+    const H = low - over, t = el.textContent, long = t.replace(/[♯♭7]/g, "").length + (t.match(/[♯♭7]/g) || []).length * 0.5;
+    Object.assign(el.style, { left: `${box.left - st.left}px`, width: `${box.width}px`, top: `${over - st.top}px`, height: `${H}px` });
+    el.style.setProperty("--ask", `${Math.round(Math.max(30, Math.min(104, H / 0.74, box.width * 0.84 / Math.max(1, long * 0.62))))}px`);
   }
   // a chord's name set as a lead sheet sets it: the letter large, its sharp or flat and any 7 raised, the m, maj or dim small beside it
   function rxSymHtml(name) {

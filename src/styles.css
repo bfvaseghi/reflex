@@ -177,6 +177,7 @@ kbd{font:600 14px var(--font);background:var(--seg);border-radius:7px;padding:2p
 .mic-btn.is-on{color:var(--blue)}
 .st-head{padding:14px var(--gut) 0;text-align:center;min-height:48px}
 .st-title{font-size:27px;text-wrap:balance}
+.st-title.is-hand{font-size:21px;font-weight:450;letter-spacing:0;color:var(--mute)}
 .st-cue{color:var(--mute);margin-top:3px;font-size:17.5px;text-wrap:balance}
 .st-piece{display:flex;gap:2px 14px;justify-content:center;align-items:center;margin-top:8px;flex-wrap:wrap} .st-acts{display:flex;gap:8px}
 .st-piece .btn-soft{padding:0 14px;font-size:15px}
@@ -189,17 +190,14 @@ kbd{font:600 14px var(--font);background:var(--seg);border-radius:7px;padding:2p
 #vexStage svg,.page-line svg{fill:initial}
 /* the lines stay where they are, and the notes appear where they belong */
 .vf-clef path{fill:var(--clef)} #vexStage .vf-stavebarline rect{fill:var(--staff2)} .vf-keysignature path,.vf-timesignature path{fill:var(--ink)}
-.ask{text-align:center}
-.ask b{display:block;font-weight:600;font-size:clamp(124px,43vw,178px);line-height:.95;letter-spacing:-.04em;white-space:nowrap}
-.ask b.is-long{font-size:clamp(84px,29vw,126px)}
+/* a chord asked for by name: the name stands right over the staff, and the chord is written under it when it has been played */
+.ask{position:absolute;z-index:3;display:flex;align-items:flex-end;justify-content:center;pointer-events:none}
+.ask b{display:block;font-weight:600;font-size:var(--ask);height:.72em;line-height:.72em;letter-spacing:-.04em;white-space:nowrap}
 .ask b sup,.ask b sub{font-size:.52em;letter-spacing:-.02em;line-height:0;vertical-align:baseline;position:relative;top:-.62em;margin-left:.06em}
 .ask b sup.ac{font-size:.5em;top:-.66em;margin-left:.1em}
 .ask b sub{top:0;font-size:.64em;margin-left:.05em} .ask b sub.w{font-size:.46em;margin-left:.08em} .ask b sub.w + sup{font-size:.4em;top:-.62em}
 .ask b.is-new{color:var(--new)}
-/* chords in a row: a lead sheet, edge to edge */
-.ask:has(.lead){position:absolute;inset:0} .lead{width:100%;height:100%}
 .ask b i{font-style:normal;font-weight:300;color:var(--staff2);margin:0 .02em}
-.ask span{display:block;margin-top:16px;font-size:23px;font-weight:500;color:var(--mute)}
 
 .panel{position:relative}
 .panel-say{padding:0 18px 12px;min-height:70px;display:flex;flex-direction:column;justify-content:flex-end;text-align:center}
@@ -453,7 +451,6 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   .opt > .seg,.opt > .btn-soft{justify-self:start}
   .opt .seg-btn{padding:0 16px}
   .opt-tall{align-items:start}
-  .ask b{font-size:clamp(150px,31dvh,240px)} .ask b.is-long{font-size:clamp(130px,27dvh,210px)}
   .td-big{font-size:clamp(64px,11dvh,104px)} .td-big.is-words{font-size:clamp(54px,9dvh,84px)} .td-work{font-size:clamp(22px,3dvh,28px)}
   .td-line{--dot:clamp(112px,17dvh,156px)} .go-say{font-size:24px}
   .week{height:calc(clamp(104px,18.5dvh,240px) + var(--bot))}
@@ -505,7 +502,6 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   :root{--head:60px;--th:28px;--ch:22px;--say:78px} .panel-say{min-height:56px;padding-bottom:8px} .say{font-size:23px} .say-more{font-size:16.5px} .st-head{min-height:36px;padding-top:6px} .st-title{font-size:23px} .st-cue{font-size:16px}
   .panel-tools{padding:2px 10px 10px}
 }
-@media (max-height:600px) and (max-width:420px){.ask b{font-size:clamp(84px,32vw,124px)} .ask b.is-long{font-size:clamp(66px,24vw,96px)} .ask span{margin-top:8px;font-size:19px}}
 /* three buttons stay on one line on the narrower phones */
 @media (max-width:410px){.panel-tools{gap:7px;padding-left:10px;padding-right:10px;flex-wrap:nowrap} .btn-tool{padding:0 13px 0 11px;gap:6px;font-size:16px} .btn-tool svg{width:20px;height:20px} .panel-tools:has(.btn-mic:not(.hidden)){flex-wrap:wrap}}
 @media (max-width:460px){body:not(.is-lesson) .panel-tools:has(#rxMicUndoBtn:not(.hidden)):has(#pulseBtn:not(.hidden)){flex-wrap:nowrap;gap:6px} body:not(.is-lesson) .panel-tools:has(#rxMicUndoBtn:not(.hidden)):has(#pulseBtn:not(.hidden)) .btn-tool{padding:0 13px;font-size:16px} body:not(.is-lesson) .panel-tools:has(#rxMicUndoBtn:not(.hidden)):has(#pulseBtn:not(.hidden)) .btn-tool svg{display:none}}
@@ -524,7 +520,6 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   .panel{display:contents} .felt{grid-area:4/1/5/3} .panel-keys{grid-area:5/1/6/3}
   .panel-in{grid-area:2/2/4/3;padding:8px max(16px,env(safe-area-inset-right,0px)) 10px 18px;min-height:0;display:flex;flex-direction:column;justify-content:center;gap:12px}
   .panel-say{padding:0;text-align:center} .panel-tools{padding:0;flex-wrap:wrap;justify-content:center} .btn-tool{padding:0 14px 0 11px;font-size:16px;min-height:44px} .btn-mic{font-size:16px;min-height:46px;padding:0 18px}
-  .ask b{font-size:104px} .ask span{margin-top:8px;font-size:19px}
   .result-in{padding-top:20px} .result h2{font-size:34px}
   .take-in{gap:4px;padding:calc(var(--top) + 6px) var(--gut) calc(var(--bot) + 8px)} .take .sheet-head{margin-bottom:0}
   .take.is-line .sheet-head{padding-bottom:0} .take.is-line .sheet-head h2{display:inline;font-size:20px} .take.is-line .sheet-head p{display:inline;margin-left:10px}

@@ -154,7 +154,7 @@
     p.sec = { exam, back: cost(p.back, again) + cost(p.off), fresh: Math.max(0, rxNewSecs(p.fresh) - spot.length * pace.read * 1.1), spot: (spot.length + held.length) * pace.read * 1.25, songs: songs.length * rowSec.play, rhythm: cost(p.rh, again) + rxNewSecs(p.freshRh), read: 0 };
     if (!spot.length && !held.length) p.sec.spot = 0;
     const spent = Object.values(p.sec).reduce((a, x) => a + x, 0), nNo = Object.keys(rxM().items).concat(fresh).filter(id => /^note:/.test(id)).length;
-    if (ex === "final") p.sec.read = 90;
+    if (ex === "final") { if (state.rhythmOn) p.sec.read = 90; else if (reads) p.sec.read = (p.lines = 2) * rxReadSec(); }
     else if (reads || (fresh.some(id => /^note:/.test(id)) && rxReadWith(fresh))) { p.lines = more ? 2 : Math.max(2, Math.min(rxLinesMost(nNo), Math.round(0.5 * T / rxReadSec()), Math.round((T - spent) / rxReadSec()))); p.sec.read = p.lines * rxReadSec(); }
     p.total = spent + p.sec.read; p.mins = Math.max(1, Math.round(p.total / 60));
     p.steps = Object.keys(RX_PART).filter(k => p.sec[k] > 0);
@@ -354,6 +354,7 @@
   // worked out once, when the question comes: answering it changes the record it goes by
   function rxWhy() { const c = rxMem.s && rxMem.s.cur; return !c || rxPlaying !== "lesson" ? "" : c.why != null ? c.why : c.why = c.done ? "" : rxWhyNow(rxMem.s, c); }
   function rxWhyNow(s, c) {
+    if (/^(chy|inv):/.test(c.id) && c.kind === "step") return "";   // the line over the name says it
     const st = rxSt(c.id);
     if (c.kind === "study" && rxFacet(c.id) === "row") { const l = [...new Set(rxRowIds(c.id).flat().map(id => (RX_GROUP_OF[id] || {}).tip))].filter(Boolean); return l.length === 1 ? l[0] : ""; }
     if (c.kind === "step") return c.pick.step.again ? "You missed this one earlier" : c.pick.from === "learn" ? "Now without help" : "";
@@ -412,7 +413,7 @@
     if (p.sec.spot > 0) rows.push(["spot", RX_PART.spot, page.length ? p.held.length ? `Spot them on the staff, mixed with ${p.held.length} older ones` : "Spot them on the staff" : `${rxUp(rxCountSay(p.held))} to spot on the staff`, p.sec.spot]);
     if (p.hits.length) rows.push(["songs", RX_PART.songs, rxHitSay(p.hits), p.sec.songs]);
     if (p.rh.length + p.freshRh.length) rows.push(["rhythm", RX_PART.rhythm, [p.rh.length ? `${many(p.rh.length, "pattern")} to bring back` : "", p.freshRh.length ? `${p.rh.length ? "and " : ""}${p.freshRh.length} new` + (p.rh.length ? "" : `: ${lc(RX_GROUP_OF[p.freshRh[0]].title)}`) : ""].filter(Boolean).join(" "), p.sec.rhythm]);
-    if (p.ex === "final") rows.push(["read", RX_PART.read, "A page to read in time", p.sec.read]);
+    if (p.ex === "final" && !p.lines) { if (p.sec.read) rows.push(["read", RX_PART.read, "A page to read in time", p.sec.read]); }
     else if (p.lines) rows.push(["read", RX_PART.read, `${many(p.lines, "line")} of music you haven’t seen`, p.sec.read]);
     const mins = rxMinutes(rows.map(r => r[3]), p.mins); rows.forEach((r, i) => { r[3] = mins[i]; });
     return rows;

@@ -84,13 +84,18 @@
     const w = rxTrackItems(tr).filter(rxWaiting); if (!w.length) return "";
     return `${w.length === 1 ? "One is" : `${w.length} are`} waiting for ${w.length === 1 ? "its" : "their"} four-week test, ${w.length === 1 ? "" : "the first "}${rxWhen(Math.min(...w.map(id => rxSt(id).due)))}.`;
   }
+  // how many of a topic have been met, out of how many; a chord is one chord, by name and on the page
+  function rxTrackCount(tr) {
+    if (tr !== "chords") { const ids = rxTrackItems(tr); return [ids.filter(id => rxSt(id)).length, ids.length]; }
+    const l = RX_GROUPS.filter(g => /^CS/.test(g.id)).flatMap(g => g.items).map(rxKey); return [l.filter(k => rxSt("chy:" + k) || rxSt("chs:" + k)).length, l.length];
+  }
   function rxRenderTopic() {
     const tr = rxTopic, ids = rxTrackItems(tr), met = ids.filter(id => rxSt(id)).length, test = rxTopicTest(tr).length, line = rxExamLine(tr), wait = rxWaitSay(tr), next = rxTopicNext(tr), names = rxNames(next), W = document.documentElement.clientWidth;
     const say = next.length ? (names ? `<b>Next:</b> ${rxEsc(names)}.` : `<b>Next:</b> ${next.length} new patterns.`) : met === ids.length ? "You’ve learned them all." : "What’s left is built on things you haven’t met yet.";
     const rows = rxTopicRows(tr), go = `<div class="tp-go${next.length && test && rows ? " is-3" : ""}">${next.length ? `<button type="button" class="btn-main" data-do="learn">Learn ${next.length} new</button>` : ""}${test ? `<button type="button" class="${next.length ? "btn-white" : "btn-main"}" data-do="test">Test me</button>` : ""}${rows ? `<button type="button" class="btn-white" data-do="row">In a row</button>` : ""}</div>
       <p class="tp-say">${say} ${next.length ? "Or tap the ones you want." : "Tap any to go over it."}</p>`, more = [line && met ? line : "", wait].filter(Boolean).join(" ");
     const map = `<div class="tp-map${W >= 900 && tr !== "notes" ? " tp-wide" : ""}" id="tpMap">${rxTopicMap(tr)}</div>`, groups = RX_GROUPS.filter(g => g.track === tr);
-    rxEl("topicBox").innerHTML = `<header class="tp-head"><button type="button" class="icon-btn" data-do="back" aria-label="Back to Memorize"><svg><use href="#i-prev"/></svg></button><h1>${rxEsc(RX_TRACK_NAME[tr])}</h1><p><b>${met}</b> of ${ids.length}</p></header>
+    rxEl("topicBox").innerHTML = `<header class="tp-head"><button type="button" class="icon-btn" data-do="back" aria-label="Back to Memorize"><svg><use href="#i-prev"/></svg></button><h1>${rxEsc(RX_TRACK_NAME[tr])}</h1><p><b>${rxTrackCount(tr)[0]}</b> of ${rxTrackCount(tr)[1]}</p></header>
       ${tr === "notes" ? map + go : `<div class="tp-line">${muTrack(tr, W, W >= 900 ? 15 : 12.5, { pad: rxGut(), up: 3.9, down: 1.9 })}</div>` + go + (tr === "chords" ? `<button type="button" class="row row-btn tp-prog" data-do="path"><span><b>The order they come in</b><small>${rxEsc(rxProgramSay("chords"))}</small></span><svg class="chev"><use href="#i-next"/></svg></button>` : "") + map}
       <div class="keyline tp-key">${RX_KEYLINE}</div>${more ? `<p class="tp-say tp-wait">${rxEsc(more)}</p>` : ""}
       ${groups.length > 1 ? `<details class="tp-more"><summary>See every group</summary>${tr === "rhythm" ? rxRhythmLines(groups) : rxGroupLines(groups)}</details>` : ""}

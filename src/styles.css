@@ -215,7 +215,7 @@ kbd{font:600 14px var(--font);background:var(--seg);border-radius:7px;padding:2p
 .is-tapping{--keys:clamp(112px,24dvh,206px)}
 .panel-keys{height:calc(var(--keys) + var(--bot));background:var(--wedge)}
 .kb{touch-action:none}
-.kb .edge{fill:var(--wedge)} .kb .face{fill:var(--wkey);transform-origin:0 0;transition:transform .08s ease-out,fill .1s}
+.kb .edge{fill:var(--wedge)} .kb .face{fill:var(--wkey);transform-origin:0 0;transition:transform .08s ease-out}
 .kb .is-down .face{transform:scaleY(var(--dn))}
 .kb .mid{fill:var(--blue-s)} .kb .w[data-tone]:not([data-tone=""]) .mid{display:none}
 .kb .b .edge{fill:var(--bkey)} .kb .b .face{fill:var(--bkey2)} .kb .cast{fill:var(--bkey);opacity:.14}
@@ -555,6 +555,8 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
 .is-lesson .st-prog p{height:1.1em}
 .is-lesson .panel-say{box-sizing:border-box;height:var(--say);min-height:0;justify-content:flex-start}
 .is-lesson .say,.is-lesson .say.is-quiet{height:33px;line-height:33px;white-space:nowrap}
+/* “Show me” and “Show all” take the same room */
+#revealBtn span::after{content:"Show me";display:block;height:0;overflow:hidden;visibility:hidden}
 /* in a rhythm the count stands where the words do, and only its color changes */
 .beat-row{display:none} .is-lesson .panel-say{position:relative} .is-beat .beat-row{display:flex;position:absolute;left:0;right:0;top:0;height:33px;justify-content:center;gap:2px;font-size:25px;font-weight:650;line-height:33px;color:var(--later)}
 .beat-row i{font-style:normal;width:46px;text-align:center;border-radius:17px;transition:color .05s,background-color .05s} .beat-row i.is-in{color:var(--mute)} .beat-row i.is-on{color:var(--on);background:var(--blue-b)} .is-beat #verdictText{visibility:hidden}

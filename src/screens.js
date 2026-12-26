@@ -459,15 +459,15 @@
   const rxLessonShut = (s) => !!s.ending && !(s.reading && !s.reading.over);
   function rxMemStale() { const s = rxMem.s; return !s || (s.date !== rxMemToday() && rxLessonShut(s)) || rxLessonOld(s); }
   const rxPlanToday = () => rxMakePlan(false);
-  /* Seven topics, seven white keys. Each fills from its front edge: green for what is memorized, blue for what is on the way. */
+  /* A white key to a topic. Each fills from its front edge: green for what is memorized, blue for what is on the way. */
   const RX_KEY_NAME = { notes: "Notes", rhythm: "Rhythm", chords: "Chords", scales: "Scales", accidentals: "♯ and ♭", intervals: "Intervals", keys: "Keys" };
   function rxTopicKeys(W, H) {
-    const ww = W / 7, w = ww - 2.4, h = H - 5, r = Math.min(14, ww * 0.2), size = Math.max(10.6, Math.min(17, ww * 0.236)), under = Math.round(size * 1.95);
+    const n = RX_TRACKS.length, ww = W / n, w = ww - 2.4, h = H - 5, r = Math.min(14, ww * 0.2), size = Math.max(10.6, Math.min(17, ww * 0.236)), under = Math.round(size * 1.95);
     const keys = RX_TRACKS.map((tr, i) => {
       const ids = rxTrackItems(tr), mem = ids.filter(id => rxStage(id) === 4).length, met = ids.filter(id => rxStage(id)).length, x = i * ww + 1.2, hm = mem / ids.length * h, hl = met / ids.length * h;
       return `<g data-track="${tr}" class="tk"><title>${RX_TRACK_NAME[tr]}: ${mem} of ${ids.length} memorized, ${met} learned</title><clipPath id="tk${i}"><path d="${muKeyShape(x, w, h, r)}"/></clipPath><path d="${muKeyShape(x, w, h, r)}" fill="${muV("wkey")}"/><g clip-path="url(#tk${i})"><rect x="${muN(x)}" y="${muN(h - hl)}" width="${muN(w)}" height="${muN(hl)}" fill="${muV("way")}"/><rect x="${muN(x)}" y="${muN(h - hm)}" width="${muN(w)}" height="${muN(hm)}" fill="${muV("ok-b")}"/></g><rect x="${muN(x)}" y="${H}" width="${muN(w)}" height="${under}" fill="transparent"/>${muText(x + w / 2, H + size * 1.3, RX_KEY_NAME[tr], size, { w: 600 })}</g>`;
     }).join("");
-    return muSvg(W, H + under, `<rect width="${W}" height="${H}" fill="${muV("wedge")}"/>${keys}<g pointer-events="none">${muBlacks(0, ww, H, 0.47)}</g>`, ` role="img" aria-label="${RX_TRACKS.map(tr => `${RX_TRACK_NAME[tr]}: ${rxTrackItems(tr).filter(id => rxStage(id) === 4).length} of ${rxTrackItems(tr).length} memorized`).join(". ")}"`);
+    return muSvg(W, H + under, `<rect width="${W}" height="${H}" fill="${muV("wedge")}"/>${keys}<g pointer-events="none">${muBlacks(0, ww, H, 0.47, n)}</g>`, ` role="img" aria-label="${RX_TRACKS.map(tr => `${RX_TRACK_NAME[tr]}: ${rxTrackItems(tr).filter(id => rxStage(id) === 4).length} of ${rxTrackItems(tr).length} memorized`).join(". ")}"`);
   }
   /* A page of music, the way it is printed: as many bars to a line as fit, spaced by how much is in them, eighth notes
      joined by beams, the time signature once at the start and a bar number at the head of each line.
@@ -745,9 +745,9 @@
   const RX_TOPICS = ["notes", "rhythm", "chords", "scales", "accidentals", "intervals", "keys"];
   function rxRenderPractice() {
     rxEl("memNext").innerHTML = rxNextHtml();
-    const W = document.documentElement.clientWidth, wide = W >= 900, g = wide ? Math.max(6.6, Math.min(12, ((window.innerHeight - 128 - rxEl("memNext").offsetHeight) / 7 - 38) / 7.5)) : W >= 640 ? 10 : 8.6, m = rxM();   // on a computer all seven fit the window
+    const W = document.documentElement.clientWidth, wide = W >= 900, g = wide ? Math.max(6.6, Math.min(12, ((window.innerHeight - 128 - rxEl("memNext").offsetHeight) / RX_TOPICS.length - 38) / 7.5)) : W >= 640 ? 10 : 8.6, m = rxM();   // on a computer all of them fit the window
     rxEl("memKey").innerHTML = RX_KEYLINE;
-    rxEl("topicCards").innerHTML = RX_TOPICS.map((tr, i) => { const ids = rxTrackItems(tr), met = ids.filter(id => rxSt(id)).length; return `<button type="button" class="sys" data-topic="${tr}"><span class="sys-h"><b>${rxEsc(RX_TRACK_NAME[tr])}</b><span><b>${met}</b> of ${ids.length}${i ? "" : " learned"}</span></span><span class="sys-pic">${muTrack(tr, W, g, { pad: rxGut(), up: 2, down: 1.5 })}</span></button>`; }).join("");
+    rxEl("topicCards").innerHTML = RX_TOPICS.map((tr, i) => { const [met, all] = rxTrackCount(tr); return `<button type="button" class="sys" data-topic="${tr}"><span class="sys-h"><b>${rxEsc(RX_TRACK_NAME[tr])}</b><span><b>${met}</b> of ${all}${i ? "" : " learned"}</span></span><span class="sys-pic">${muTrack(tr, W, g, { pad: rxGut(), up: 2, down: 1.5 })}</span></button>`; }).join("");
     rxEl("readBtn").classList.toggle("hidden", !rxReadReady()); const songs = rxHitCount(rxHitKnow().names); rxEl("songsBtn").classList.toggle("hidden", !songs);
     rxEl("songsSub").textContent = `${songs} of them, four chords from each`; rxEl("progSub").textContent = rxProgramSay();
     rxEl("readSub").textContent = "Tunes, piano pieces and song chords, for as long as you like";

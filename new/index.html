@@ -8,7 +8,7 @@
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <meta name="apple-mobile-web-app-title" content="Reflex">
-  <meta name="description" content="Memorize the notes, chords, scales and rhythms, at your own piano.">
+  <meta name="description" content="Memorize the notes, chords and scales, at your own piano.">
   <title>Reflex, new version</title>
   <link id="staticTouchIcon" rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
   <link id="staticFavicon" rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
@@ -253,7 +253,7 @@ kbd{font:600 14px var(--font);background:var(--seg);border-radius:7px;padding:2p
 .is-tapping{--keys:clamp(112px,24dvh,206px)}
 .panel-keys{height:calc(var(--keys) + var(--bot));background:var(--wedge)}
 .kb{touch-action:none}
-.kb .edge{fill:var(--wedge)} .kb .face{fill:var(--wkey);transform-origin:0 0;transition:transform .08s ease-out,fill .1s}
+.kb .edge{fill:var(--wedge)} .kb .face{fill:var(--wkey);transform-origin:0 0;transition:transform .08s ease-out}
 .kb .is-down .face{transform:scaleY(var(--dn))}
 .kb .mid{fill:var(--blue-s)} .kb .w[data-tone]:not([data-tone=""]) .mid{display:none}
 .kb .b .edge{fill:var(--bkey)} .kb .b .face{fill:var(--bkey2)} .kb .cast{fill:var(--bkey);opacity:.14}
@@ -593,6 +593,8 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
 .is-lesson .st-prog p{height:1.1em}
 .is-lesson .panel-say{box-sizing:border-box;height:var(--say);min-height:0;justify-content:flex-start}
 .is-lesson .say,.is-lesson .say.is-quiet{height:33px;line-height:33px;white-space:nowrap}
+/* “Show me” and “Show all” take the same room */
+#revealBtn span::after{content:"Show me";display:block;height:0;overflow:hidden;visibility:hidden}
 /* in a rhythm the count stands where the words do, and only its color changes */
 .beat-row{display:none} .is-lesson .panel-say{position:relative} .is-beat .beat-row{display:flex;position:absolute;left:0;right:0;top:0;height:33px;justify-content:center;gap:2px;font-size:25px;font-weight:650;line-height:33px;color:var(--later)}
 .beat-row i{font-style:normal;width:46px;text-align:center;border-radius:17px;transition:color .05s,background-color .05s} .beat-row i.is-in{color:var(--mute)} .beat-row i.is-on{color:var(--on);background:var(--blue-b)} .is-beat #verdictText{visibility:hidden}
@@ -4255,7 +4257,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
 
   /* ---------- stay current: a restored window can hold an old copy of the page, so ask the site which build is live ---------- */
   (function rxWatchBuild() {
-    const mine = "20261225-212518";
+    const mine = "20261225-213835";
     const check = () => {
       try {
         fetch("sw.js", { cache: "no-store" }).then(r => (r.ok ? r.text() : "")).then(txt => {
@@ -13319,9 +13321,9 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   /* ---------- piano keys ---------- */
   function muKeyShape(x, w, h, r) { return `M${muN(x)} 0h${muN(w)}v${muN(h - r)}a${r} ${r} 0 0 1-${r} ${r}h${muN(2 * r - w)}a${r} ${r} 0 0 1-${r}-${r}z`; }
   // the five black keys of an octave standing on seven white ones, each ww wide
-  function muBlacks(x0, ww, H, part) {
+  function muBlacks(x0, ww, H, part, whites) {
     const bw = ww * 0.58, bh = H * (part || 0.5), r = Math.min(9, bw * 0.24), in_ = Math.max(6, bh * 0.07);
-    return [0, 1, 3, 4, 5].map(i => { const x = x0 + (i + 1) * ww - bw / 2; return `<path d="${muKeyShape(x - 1.5, bw + 3, bh + 4, r + 1)}" fill="${muV("bkey")}" opacity=".15"/><path d="${muKeyShape(x, bw, bh, r)}" fill="${muV("bkey")}"/><path d="${muKeyShape(x + bw * 0.15, bw * 0.7, bh - in_, r * 0.66)}" fill="${muV("bkey2")}"/>`; }).join("");
+    return [0, 1, 3, 4, 5].filter(i => i + 1 < (whites || 7)).map(i => { const x = x0 + (i + 1) * ww - bw / 2; return `<path d="${muKeyShape(x - 1.5, bw + 3, bh + 4, r + 1)}" fill="${muV("bkey")}" opacity=".15"/><path d="${muKeyShape(x, bw, bh, r)}" fill="${muV("bkey")}"/><path d="${muKeyShape(x + bw * 0.15, bw * 0.7, bh - in_, r * 0.66)}" fill="${muV("bkey2")}"/>`; }).join("");
   }
   // the part of the screen under the home bar: the keys run on beneath it, and their names stand clear
   function muFoot() { const e = document.getElementById("safeFoot"); return e ? e.offsetHeight : 0; }
@@ -13786,15 +13788,15 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   const rxLessonShut = (s) => !!s.ending && !(s.reading && !s.reading.over);
   function rxMemStale() { const s = rxMem.s; return !s || (s.date !== rxMemToday() && rxLessonShut(s)) || rxLessonOld(s); }
   const rxPlanToday = () => rxMakePlan(false);
-  /* Seven topics, seven white keys. Each fills from its front edge: green for what is memorized, blue for what is on the way. */
+  /* A white key to a topic. Each fills from its front edge: green for what is memorized, blue for what is on the way. */
   const RX_KEY_NAME = { notes: "Notes", rhythm: "Rhythm", chords: "Chords", scales: "Scales", accidentals: "♯ and ♭", intervals: "Intervals", keys: "Keys" };
   function rxTopicKeys(W, H) {
-    const ww = W / 7, w = ww - 2.4, h = H - 5, r = Math.min(14, ww * 0.2), size = Math.max(10.6, Math.min(17, ww * 0.236)), under = Math.round(size * 1.95);
+    const n = RX_TRACKS.length, ww = W / n, w = ww - 2.4, h = H - 5, r = Math.min(14, ww * 0.2), size = Math.max(10.6, Math.min(17, ww * 0.236)), under = Math.round(size * 1.95);
     const keys = RX_TRACKS.map((tr, i) => {
       const ids = rxTrackItems(tr), mem = ids.filter(id => rxStage(id) === 4).length, met = ids.filter(id => rxStage(id)).length, x = i * ww + 1.2, hm = mem / ids.length * h, hl = met / ids.length * h;
       return `<g data-track="${tr}" class="tk"><title>${RX_TRACK_NAME[tr]}: ${mem} of ${ids.length} memorized, ${met} learned</title><clipPath id="tk${i}"><path d="${muKeyShape(x, w, h, r)}"/></clipPath><path d="${muKeyShape(x, w, h, r)}" fill="${muV("wkey")}"/><g clip-path="url(#tk${i})"><rect x="${muN(x)}" y="${muN(h - hl)}" width="${muN(w)}" height="${muN(hl)}" fill="${muV("way")}"/><rect x="${muN(x)}" y="${muN(h - hm)}" width="${muN(w)}" height="${muN(hm)}" fill="${muV("ok-b")}"/></g><rect x="${muN(x)}" y="${H}" width="${muN(w)}" height="${under}" fill="transparent"/>${muText(x + w / 2, H + size * 1.3, RX_KEY_NAME[tr], size, { w: 600 })}</g>`;
     }).join("");
-    return muSvg(W, H + under, `<rect width="${W}" height="${H}" fill="${muV("wedge")}"/>${keys}<g pointer-events="none">${muBlacks(0, ww, H, 0.47)}</g>`, ` role="img" aria-label="${RX_TRACKS.map(tr => `${RX_TRACK_NAME[tr]}: ${rxTrackItems(tr).filter(id => rxStage(id) === 4).length} of ${rxTrackItems(tr).length} memorized`).join(". ")}"`);
+    return muSvg(W, H + under, `<rect width="${W}" height="${H}" fill="${muV("wedge")}"/>${keys}<g pointer-events="none">${muBlacks(0, ww, H, 0.47, n)}</g>`, ` role="img" aria-label="${RX_TRACKS.map(tr => `${RX_TRACK_NAME[tr]}: ${rxTrackItems(tr).filter(id => rxStage(id) === 4).length} of ${rxTrackItems(tr).length} memorized`).join(". ")}"`);
   }
   /* A page of music, the way it is printed: as many bars to a line as fit, spaced by how much is in them, eighth notes
      joined by beams, the time signature once at the start and a bar number at the head of each line.
@@ -14072,9 +14074,9 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   const RX_TOPICS = ["notes", "rhythm", "chords", "scales", "accidentals", "intervals", "keys"];
   function rxRenderPractice() {
     rxEl("memNext").innerHTML = rxNextHtml();
-    const W = document.documentElement.clientWidth, wide = W >= 900, g = wide ? Math.max(6.6, Math.min(12, ((window.innerHeight - 128 - rxEl("memNext").offsetHeight) / 7 - 38) / 7.5)) : W >= 640 ? 10 : 8.6, m = rxM();   // on a computer all seven fit the window
+    const W = document.documentElement.clientWidth, wide = W >= 900, g = wide ? Math.max(6.6, Math.min(12, ((window.innerHeight - 128 - rxEl("memNext").offsetHeight) / RX_TOPICS.length - 38) / 7.5)) : W >= 640 ? 10 : 8.6, m = rxM();   // on a computer all of them fit the window
     rxEl("memKey").innerHTML = RX_KEYLINE;
-    rxEl("topicCards").innerHTML = RX_TOPICS.map((tr, i) => { const ids = rxTrackItems(tr), met = ids.filter(id => rxSt(id)).length; return `<button type="button" class="sys" data-topic="${tr}"><span class="sys-h"><b>${rxEsc(RX_TRACK_NAME[tr])}</b><span><b>${met}</b> of ${ids.length}${i ? "" : " learned"}</span></span><span class="sys-pic">${muTrack(tr, W, g, { pad: rxGut(), up: 2, down: 1.5 })}</span></button>`; }).join("");
+    rxEl("topicCards").innerHTML = RX_TOPICS.map((tr, i) => { const [met, all] = rxTrackCount(tr); return `<button type="button" class="sys" data-topic="${tr}"><span class="sys-h"><b>${rxEsc(RX_TRACK_NAME[tr])}</b><span><b>${met}</b> of ${all}${i ? "" : " learned"}</span></span><span class="sys-pic">${muTrack(tr, W, g, { pad: rxGut(), up: 2, down: 1.5 })}</span></button>`; }).join("");
     rxEl("readBtn").classList.toggle("hidden", !rxReadReady()); const songs = rxHitCount(rxHitKnow().names); rxEl("songsBtn").classList.toggle("hidden", !songs);
     rxEl("songsSub").textContent = `${songs} of them, four chords from each`; rxEl("progSub").textContent = rxProgramSay();
     rxEl("readSub").textContent = "Tunes, piano pieces and song chords, for as long as you like";
@@ -14602,13 +14604,18 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     const w = rxTrackItems(tr).filter(rxWaiting); if (!w.length) return "";
     return `${w.length === 1 ? "One is" : `${w.length} are`} waiting for ${w.length === 1 ? "its" : "their"} four-week test, ${w.length === 1 ? "" : "the first "}${rxWhen(Math.min(...w.map(id => rxSt(id).due)))}.`;
   }
+  // how many of a topic have been met, out of how many; a chord is one chord, by name and on the page
+  function rxTrackCount(tr) {
+    if (tr !== "chords") { const ids = rxTrackItems(tr); return [ids.filter(id => rxSt(id)).length, ids.length]; }
+    const l = RX_GROUPS.filter(g => /^CS/.test(g.id)).flatMap(g => g.items).map(rxKey); return [l.filter(k => rxSt("chy:" + k) || rxSt("chs:" + k)).length, l.length];
+  }
   function rxRenderTopic() {
     const tr = rxTopic, ids = rxTrackItems(tr), met = ids.filter(id => rxSt(id)).length, test = rxTopicTest(tr).length, line = rxExamLine(tr), wait = rxWaitSay(tr), next = rxTopicNext(tr), names = rxNames(next), W = document.documentElement.clientWidth;
     const say = next.length ? (names ? `<b>Next:</b> ${rxEsc(names)}.` : `<b>Next:</b> ${next.length} new patterns.`) : met === ids.length ? "You’ve learned them all." : "What’s left is built on things you haven’t met yet.";
     const rows = rxTopicRows(tr), go = `<div class="tp-go${next.length && test && rows ? " is-3" : ""}">${next.length ? `<button type="button" class="btn-main" data-do="learn">Learn ${next.length} new</button>` : ""}${test ? `<button type="button" class="${next.length ? "btn-white" : "btn-main"}" data-do="test">Test me</button>` : ""}${rows ? `<button type="button" class="btn-white" data-do="row">In a row</button>` : ""}</div>
       <p class="tp-say">${say} ${next.length ? "Or tap the ones you want." : "Tap any to go over it."}</p>`, more = [line && met ? line : "", wait].filter(Boolean).join(" ");
     const map = `<div class="tp-map${W >= 900 && tr !== "notes" ? " tp-wide" : ""}" id="tpMap">${rxTopicMap(tr)}</div>`, groups = RX_GROUPS.filter(g => g.track === tr);
-    rxEl("topicBox").innerHTML = `<header class="tp-head"><button type="button" class="icon-btn" data-do="back" aria-label="Back to Memorize"><svg><use href="#i-prev"/></svg></button><h1>${rxEsc(RX_TRACK_NAME[tr])}</h1><p><b>${met}</b> of ${ids.length}</p></header>
+    rxEl("topicBox").innerHTML = `<header class="tp-head"><button type="button" class="icon-btn" data-do="back" aria-label="Back to Memorize"><svg><use href="#i-prev"/></svg></button><h1>${rxEsc(RX_TRACK_NAME[tr])}</h1><p><b>${rxTrackCount(tr)[0]}</b> of ${rxTrackCount(tr)[1]}</p></header>
       ${tr === "notes" ? map + go : `<div class="tp-line">${muTrack(tr, W, W >= 900 ? 15 : 12.5, { pad: rxGut(), up: 3.9, down: 1.9 })}</div>` + go + (tr === "chords" ? `<button type="button" class="row row-btn tp-prog" data-do="path"><span><b>The order they come in</b><small>${rxEsc(rxProgramSay("chords"))}</small></span><svg class="chev"><use href="#i-next"/></svg></button>` : "") + map}
       <div class="keyline tp-key">${RX_KEYLINE}</div>${more ? `<p class="tp-say tp-wait">${rxEsc(more)}</p>` : ""}
       ${groups.length > 1 ? `<details class="tp-more"><summary>See every group</summary>${tr === "rhythm" ? rxRhythmLines(groups) : rxGroupLines(groups)}</details>` : ""}

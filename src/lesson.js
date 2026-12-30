@@ -101,11 +101,12 @@
     const exam = ex ? (ex === "final" ? RX_FINAL_N : rxTrackItems(ex).length) * (ex === "rhythm" || ex === "scales" ? 9 : 4) : 0;
     const room = Math.max(0.3 * T, T - exam), reads = rxReadReady(), fine = !ex && rxLoad(true).ok, spare = RX_DAY_MOST - rxNewToday();
     const tRead = ex === "final" ? 90 : reads ? Math.max(76, 0.35 * room) : 0, tSongs = 0.17 * room, tBack = room - tRead - tSongs - (fine ? 0.2 * room : 0);
-    // what is due, and when that is more than there is time for, whatever is likeliest to slip; the rest waits a day
+    // what is due, and when that is more than there is time for, first what is still likeliest to be remembered: a day late costs most there, and what
+    // has already slipped loses little by waiting. More of it stays known that way than the other way round
     let back = due; const again = 1.2;
     if (cost(due, again) > tBack) {
-      const risk = due.map(id => [id, rxRecall(id, now)]).sort((a, b) => a[1] - b[1]).map(x => x[0]); let sec = 0;
-      back = risk.filter(id => (sec += cost([id], again)) <= tBack);
+      const l = due.map(id => [id, rxRecall(id, now)]).sort((a, b) => b[1] - a[1]).map(x => x[0]); let sec = 0;
+      back = l.filter(id => (sec += cost([id], again)) <= tBack);
     }
     const late = due.length - back.length, off = ex ? [] : rxSureIds().slice(0, 12); while (off.length && cost(back, again) + cost(off) > tBack) off.pop();
     const want = Math.max(6, Math.min(14, Math.round(T / 60 * 0.85))), most = !fine ? 0 : Math.min(spare, late > 10 ? 0 : late || due.length > 36 ? Math.min(4, want) : due.length > 24 ? Math.round(0.7 * want) : want);
@@ -254,7 +255,7 @@
   }
 
   /* ---------- why this, now ---------- */
-  function rxAgoSay(ts) { const d = rxDayNo(rxMemToday()) - rxDayNo(formatLocalISODate(new Date(ts))); return d <= 0 ? "today" : d === 1 ? "yesterday" : d < 7 ? new Date(ts).toLocaleDateString("en-US", { weekday: "long" }) : d < 12 ? "a week ago" : d < 24 ? `${Math.round(d / 7)} weeks ago` : d < 46 ? "four weeks ago" : "two months ago"; }
+  function rxAgoSay(ts) { const d = rxDayNo(rxMemToday()) - rxDayNo(formatLocalISODate(new Date(ts))); return d <= 0 ? "today" : d === 1 ? "yesterday" : d < 7 ? new Date(ts).toLocaleDateString("en-US", { weekday: "long" }) : d < 12 ? "a week ago" : d < 24 ? `${Math.round(d / 7)} weeks ago` : d < 46 ? "four weeks ago" : d < 320 ? `${["two", "three", "four", "five", "six", "seven", "eight", "nine", "ten"][Math.round(d / 30.4) - 2]} months ago` : "a year ago"; }
   // worked out once, when the question comes: answering it changes the record it goes by
   function rxWhy() { const c = rxMem.s && rxMem.s.cur; return !c || rxPlaying !== "lesson" ? "" : c.why != null ? c.why : c.why = c.done ? "" : rxWhyNow(rxMem.s, c); }
   function rxWhyNow(s, c) {

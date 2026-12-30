@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const APP_BUILD_VERSION = "10.0";
+  const APP_BUILD_VERSION = "10.1";
   const MY_BOOT_GEN = (window.__REFLEX_GEN__ = (window.__REFLEX_GEN__ || 0) + 1);
 
   /* =====================================================================
@@ -4330,16 +4330,16 @@
   /* =====================================================================
      MEMORY (version 2). Reflex as a memorization trainer for the fundamentals.
 
-     Every item climbs four stages, and only a test after a real gap moves it up:
+     When an item is asked is up to FSRS (fsrs.js): on the day its chance of being right is down to nine in ten. How far along it is
+     shows in four stages, and only a test after a real gap moves it up:
        1 learning      introduced, not yet recalled on a later day
-       2 next day      right and fast after a night without it, or known before it was taught
-       3 one week      right and fast after at least 6 days; what builds on it can open
+       2 next day      right after a night without it, or known before it was taught
+       3 one week      right and fast after at least 6 more days; what builds on it can open
        4 memorized     right and fast, asked on its own, four weeks after the last time
-     A miss, or a right answer that is too slow, sends the item back to stage 1.
+     A miss sends the item back to stage 1. A right answer that is too slow leaves it where it is.
 
      Three later days, widely spaced, are what Rawson and Dunlosky (2011) advise after the day something is learned, and a month
-     between sessions was remembered best eight years on (Bahrick and Phelps 1987). After that it is asked every eight weeks,
-     the widest gap those studies tried (Bahrick and others 1993). His Anki dashboard counts a note the same way.
+     between sessions was remembered best eight years on (Bahrick and Phelps 1987). His Anki dashboard counts a note the same way.
 
      "Fast" is measured against your own baseline: how fast you play notes you know cold, kept separately for
      low, middle and high notes and for chords, so the microphone and the reach to the key are not held
@@ -4359,7 +4359,6 @@
   // the times on file have always included the 0.28 s the page used to wait after an answer, so new ones add it too
   const RX_RT_PAD = 280;
   const RX_STAGE_NAME = { 0: "not met yet", 1: "learning", 2: "held overnight", 3: "held a week", 4: "memorized" };
-  const RX_NEXT_DUE_H = { 1: 16, 2: 7 * 24, 3: 28 * 24 - 8, 4: 56 * 24 };
   // how far above your baseline an answer may be and still count as known on sight (ms); scales are per note
   const RX_MARGIN = { acc: 600, note: 500, rd: 700, chs: 900, chy: 1100, inv: 1500, inm: 1300, ear: 1600, ks: 900, ksm: 1200, ksr: 700, sc: 450 };
   const RX_FLOOR_DEFAULT = { lo: 900, mid: 750, hi: 800, multi: 1300 };
@@ -4535,16 +4534,13 @@
     if (!m.daily) m.daily = { date: "", newCount: 0 };
     if (!m.exams) m.exams = {};
     if (!m.cert) m.cert = {};
-    return rxFourWeeks(m);
-  }
-  // Dec 23, 2026: the last test went from three weeks to four. A copy brought in from another device goes through this too.
-  function rxFourWeeks(m) {
-    if (m.rule !== 2) {
-      Object.values(m.items || {}).forEach(st => { const k = st.back ? "back" : "due"; if (st.stage === 3 && st[k]) st[k] += (RX_NEXT_DUE_H[3] - 21 * 24) * 3600000; });
-      m.rule = 2;
-    }
+    // a record from before FSRS, or one that another has just been joined to, gets its days worked out once
+    if (m.sched !== RX_PLANNED) { rxKeepBefore(m); rxReplan(m); }
+    m.rule = 2;   // the last test comes after four weeks, not three (Dec 23, 2026)
     return m;
   }
+  // the record as it was before FSRS planned it is kept aside once, so that going back would lose nothing
+  function rxKeepBefore(m) { if (RX_TRIAL || m.sched != null || !Object.keys(m.items).length) return; try { if (!localStorage.getItem("reflex_before_fsrs")) localStorage.setItem("reflex_before_fsrs", localStorage.getItem(STORAGE_KEY) || ""); } catch (_) {} }
   function rxMemToday() { return formatLocalISODate(new Date()); }
   function rxSt(id) { return rxM().items[id] || null; }
   function rxStage(id) { const st = rxSt(id); return st ? (st.stage || 1) : 0; }
@@ -4704,15 +4700,6 @@
   function rxDueIds(now) {
     const m = rxM();
     return Object.keys(m.items).filter(id => RX_GROUP_OF[id] && rxIsDue(m.items[id], now));
-  }
-  /* A review belongs to its day, so a lesson in the morning asks for the same things as one in the evening. What it does need is
-     the gap itself: a night since it was last asked, and the whole wait of the stage it is at. */
-  function rxIsDue(st, now) {
-    now = now || Date.now();
-    if (!st || !st.due || st.introDay === rxMemToday()) return false;
-    if (st.due <= now) return true;
-    const end = new Date(now); end.setHours(24, 0, 0, 0);
-    return st.due < end.getTime() && now - Math.max(st.lastSeen || 0, st.intro || 0) >= RX_GAP_H[1] * 3600000 && (!!st.back || now - rxSince(st) >= RX_GAP_H[st.stage || 1] * 3600000);
   }
   function rxAllowance() {
     const m = rxM(), today = rxMemToday();
@@ -5054,7 +5041,7 @@
      A phone often drops a page once you have been in another app for a while. So where the lesson stands is written down after every
      answer and every line read, and when you come back the same day it goes on from there. One left around midnight goes on for three
      hours more, and still counts for the day it was begun. */
-  const RX_OPEN_KEY = STORAGE_KEY + "_open";
+  const RX_OPEN_KEY = STORAGE_KEY + "_open", RX_OPEN_FROM = [APP_BUILD_VERSION, "10.0"];   // versions whose lessons have the same parts, so one begun in any of them goes on here
   function rxLessonKeep() {
     const s = rxMem.s; if (!s || s.only || s.practice || !(s.n > 0) || (s.ending && !(s.reading && !s.reading.over))) return;
     s.touched = Date.now();
@@ -5065,70 +5052,21 @@
   function rxLessonBack() {
     let o = null; try { o = JSON.parse(localStorage.getItem(RX_OPEN_KEY) || "null"); } catch (_) {}
     const s = o && o.s, items = rxM().items;
-    if (!s || o.v !== APP_BUILD_VERSION || rxLessonOld(s) || rxMem.s) { if (o) rxLessonDrop(); return; }   // yesterday's is over
+    if (!s || !RX_OPEN_FROM.includes(o.v) || rxLessonOld(s) || rxMem.s) { if (o) rxLessonDrop(); return; }   // yesterday's is over
     rxDayTidy(s);
     if (!s.plan && !s.quiz) { rxLessonDrop(); return; }
     if (s.exam) s.exam.queue = s.exam.queue.filter(id => items[id]);
     if (s.runSeq && !s.runRead) { s.runDone = false; s.runSeq = null; }   // the page that ends the final exam is read again from the top
     rxMem.s = s; guidedStage = 7; guidedStageStep = o.step || 0; guidedStageSec = [0, 0, 0, 0, 0, 0, 0, o.sec || 0];
   }
-  /* ---------- leaving things alone, and speed ----------
-     An item whose own delayed test is coming up is left out of practice, so the test measures a real gap: the last five
-     days before a one-week test, and the last four weeks before the tests after that. */
-  const RX_REST_D = { 2: 5, 3: 28, 4: 28 };
-  /* A pass only moves an item up when the whole gap has gone by since it last moved. An item asked early, because it
-     slipped in practice, keeps its place when it passes and goes back to the date it already had. The last gap is stricter,
-     because it is what "memorized" rests on: whatever asks the item in between, an exam, a slip or you, starts its four weeks
-     again. Meeting it in a piece or a reading run doesn't count as being asked. */
-  const RX_GAP_H = { 1: 10, 2: 6 * 24, 3: 27 * 24 + 8, 4: 0 };
-  function rxSince(st) {
-    if (st.at) return st.at;
-    // records from before version 8 don't say when a stage began, so go by the last test before today
-    const old = (st.tests || []).filter(t => t.d !== rxMemToday());
-    return Math.max(old.length ? Date.parse(old[old.length - 1].d + "T20:00:00") || 0 : 0, st.intro || 0);
-  }
+  /* ---------- speed ---------- */
   // the typical time of the last five right answers, this one included, so that one lucky or slow answer decides nothing
   function rxTypical(st, rt) { return rxPct((st.rts || []).concat(rt ? [rt] : []).slice(-5), 0.5) - RX_RT_PAD; }
   function rxSightAim(id) { return /^N[1-4]$/.test((RX_GROUP_OF[id] || {}).id || "") ? RX_SIGHT[rxBand(id, [rxItemMid(id)])] : Infinity; }
-  function rxWaiting(id) { const st = rxSt(id); return !!st && st.stage === 3 && !st.lasted && !st.back && !rxIsDue(st); }
-  function rxAskedEarly(st) { if (st.stage === 3 && !st.lasted && !st.back) { st.at = Date.now(); st.due = st.at + RX_NEXT_DUE_H[3] * 3600000; } }
-  function rxPassed(st, id, rt) {
-    const before = st.stage || 1, now = Date.now(), whole = now - rxSince(st) >= RX_GAP_H[before] * 3600000;
-    st.fails = 0;
-    if (whole && before === 3 && rxTypical(st, rt) > rxSightAim(id)) {
-      // it has lasted; what it lacks is speed, so it goes into the speed work and is asked again in a week
-      st.lasted = 1; st.due = now + 7 * 24 * 3600000; delete st.back;
-      return "slow";
-    }
-    delete st.lasted;
-    if (whole) { st.stage = Math.min(4, before + 1); st.at = now; st.due = now + RX_NEXT_DUE_H[st.stage] * 3600000; }
-    else if (before === 3) { delete st.back; rxAskedEarly(st); }
-    else st.due = Math.max(st.back || 0, rxSince(st) + RX_NEXT_DUE_H[before] * 3600000, now + RX_NEXT_DUE_H[1] * 3600000);
-    delete st.back;
-    st.peak = Math.max(st.peak || 0, st.stage || 1);
-    return whole;
-  }
-  function rxFailed(st) { st.stage = 1; st.at = Date.now(); st.fails = (st.fails || 0) + 1; st.due = Date.now() + RX_NEXT_DUE_H[1] * 3600000; delete st.back; delete st.lasted; }
-  /* Right, but slow: it is remembered, and what it lacks is speed, which comes with the days. So it is never sent back to the start. It counts as
-     held overnight, but moves no further until it comes quickly, and until then it is asked every few days. */
-  const RX_SLOW_D = { 1: 3, 2: 4, 3: 7, 4: 14 };
-  function rxSlow(st) {
-    const k = st.stage || 1, now = Date.now(), whole = now - rxSince(st) >= RX_GAP_H[k] * 3600000;
-    st.fails = 0; delete st.back;
-    if (k === 1 && whole) { st.stage = 2; st.at = now; st.peak = Math.max(st.peak || 0, 2); }
-    if (k === 3) { if (whole) st.lasted = 1; else st.at = now; }
-    st.due = now + (RX_SLOW_D[k] * 24 - 10) * 3600000;
-    return RX_SLOW_D[k];
-  }
-  function rxPassWords(up, before, id, st, rt) {
-    if (up === "slow") return `Held four weeks, but usually ${(Math.ceil(rxTypical(st, rt) / 100) / 10).toFixed(1)} s. Aim for ${(rxSightAim(id) / 1000).toFixed(1)} s`;
-    return !up || before === 4 ? "Still there" : before === 1 ? "Held overnight" : before === 2 ? "Held a week" : "Memorized";
-  }
-  // a slip on something already passed: ask it again tomorrow, and remember when its own test was due
-  function rxAskSoon(st, ts) { if (st.due && st.due > ts) { if ((st.stage || 1) >= 2) st.back = st.back || st.due; st.due = ts; } }
-  function rxResting(id) {
-    const st = rxSt(id), d = st && !st.lasted && RX_REST_D[st.stage || 1];
-    return !!(d && st.due && st.due - Date.now() < d * 86400000);
+  // up: how many stages a right answer moved it
+  function rxPassWords(up, id, st, rt) {
+    if (st.lasted) return `Held four weeks, but usually ${(Math.ceil(rxTypical(st, rt) / 100) / 10).toFixed(1)} s. Aim for ${(rxSightAim(id) / 1000).toFixed(1)} s`;
+    return !up ? "Still there" : ["", "", "Held overnight", "Held a week", "Memorized"][st.stage];
   }
   function rxNoteOk(id) {
     // the note just asked never comes straight back; the last few, and close neighbours on the same staff, only rarely,
@@ -5204,7 +5142,7 @@
   /* ---------- every cold test goes on the item's own record ----------
      The day, whether it was right, how long it took, and how many days it had had to last. The Progress page is worked out
      from these. A long record is folded up: the oldest tests are replaced by the memory they add up to. */
-  const RX_TESTS_KEPT = 16;
+  const RX_TESTS_KEPT = 24;
   function rxLogTest(st, t) {
     const seen = Math.max(st.lastSeen || 0, st.intro || 0), e = { d: rxMemToday(), ok: !!t.ok, rt: Math.round(t.rt), stage: st.stage || 1 };
     if (seen) e.g = Math.max(0, Math.round((Date.now() - seen) / 8640000) / 10);
@@ -5268,15 +5206,12 @@
       const [gaps, loose] = f === "rh" || (s.only && f === "sc") ? [[2, 5], 2] : !s.only ? [RX_GAPS, 2] : [[3, 7], 2], l = once ? gaps.slice(1) : gaps;
       l.forEach((gap, k) => s.steps.push({ id: c.id, at: s.n + gap + Math.floor(Math.random() * loose), last: k === l.length - 1, misses: 0 }));
     };
-    const meet = (stage, h) => { st = m.items[c.id] = { stage, at: Date.now(), intro: Date.now(), introDay: today, lastSeen: Date.now(), fails: 0, due: Date.now() + h * 3600000 }; };
+    const x = { ok, rt, fast };
     const countNew = () => { m.daily.newCount++; const bb = rxBlockOf(c.id); m.daily.byBlock = m.daily.byBlock || {}; m.daily.byBlock[bb] = (m.daily.byBlock[bb] || 0) + 1; s.introduced.push(c.id); if (s.only) s.only.fresh.push(c.id); };
     let rowMiss = [];
     // missed: asked again a few questions later, until it is right once. The note on the same line or space in the other clef is asked as well, if
-    // that is what was played. Right but slow, it keeps its place and comes round sooner
-    let slowDays = 0;
-    const backToLearning = () => {
-      if (ok) { slowDays = rxSlow(st); return; }
-      rxFailed(st);
+    // that is what was played
+    const missedIt = () => {
       if (s.only) { soon(3); return; }
       soon(5);
       const pt = rxPartner(c.id), q = pt && POS_BY_ID[rxKey(pt)];
@@ -5285,7 +5220,7 @@
     if (c.kind === "warm") {
       more = "";
     } else if (c.kind === "study") {
-      meet(1, RX_NEXT_DUE_H[1]); countNew(); comeBack();
+      st = rxMeet(c.id, 1); countNew(); comeBack();
       more = "Soon you’ll be asked without the answer.";
     } else if (c.kind === "try") {
       const fam = rxFamily(c.id), tr = (RX_GROUP_OF[c.id] || {}).track;
@@ -5293,8 +5228,8 @@
       // thought to be known, and two of the kind weren't: then the rest of it is taught like anything new
       if (c.pick.sure && !ok) { s.not = s.not || {}; if ((s.not[fam] = (s.not[fam] || 0) + 1) >= 2) { rxSureKin(c.id).forEach(x => { delete rxSureMap()[x]; }); s.offs = (s.offs || []).filter(rxSure); } }
       if (fast) {
-        // known before it was taught: it counts as held, and is asked again in a week to ten days, not all of them on one day
-        meet(2, RX_NEXT_DUE_H[2] + 24 * Math.floor(Math.random() * 4)); st.peak = 2; st.knew = 1;
+        // known before it was taught: it counts as held, and is asked again in a week to ten days
+        st = rxMeet(c.id, 2);
         m.daily.knew = (m.daily.knew || 0) + 1; s.knew.push(c.id); if (s.only) s.only.knew.push(c.id);
         // two of a kind known in a row, or three notes: the rest of the kind is taken to be known too, and asked over the next lessons to be sure
         if (s.hot[fam] === (f === "note" ? 3 : 2)) rxMarkSure(rxSureKin(c.id));
@@ -5302,73 +5237,54 @@
       } else if (!ok && (f === "sc" || f === "rh")) {
         s.teach = c.id; more = "Here’s how it goes.";   // the fingers, or the count, have to be seen
       } else {
-        meet(1, RX_NEXT_DUE_H[1]); countNew(); comeBack(ok);
+        st = rxMeet(c.id, 1, ok ? 2 : 1); countNew(); comeBack(ok);
         if (ok) more = `${sec}. Right. Now to make it quick.`;
       }
     } else if (c.kind === "quiz") {
-      rxQuizMark(s, c, ok, fast, meet);
+      rxQuizMark(s, c, ok, fast);
       more = "";
     } else if (c.kind === "row") {
       s.rows[rxBlockOf(c.id)] = (s.rows[rxBlockOf(c.id)] || 0) + 1; if (s.only) s.only.rowsDone = (s.only.rowsDone || 0) + 1;
       rowMiss = rxRowDone(s, c, soonFor);
     } else if (c.kind === "step") {
-      const x = c.pick.step; const k = s.steps.indexOf(x); if (k >= 0) s.steps.splice(k, 1);
-      st.lastSeen = Date.now();
+      const q = c.pick.step; const k = s.steps.indexOf(q); if (k >= 0) s.steps.splice(k, 1);
+      st.lastSeen = Date.now(); rxFirstTry(st, ok);
       // right is enough here, quick or not: speed comes with the days, and going over it again now adds little
       // five times in one lesson is the most anything is asked, however it goes
-      const times = s.log.filter(q => q.id === c.id).length;
-      if (!ok && (x.misses || 0) < 2 && times < 5) s.steps.push({ id: c.id, at: s.n + 4 + Math.floor(Math.random() * 2), last: x.last, again: x.again, misses: (x.misses || 0) + 1 });
-      else if (!ok) { st.fails = (st.fails || 0) + 1; s.steps = s.steps.filter(q => q.id !== c.id); more = "Enough for today. It comes back tomorrow."; }
-      else if (x.last) { st.due = Date.now() + RX_NEXT_DUE_H[1] * 3600000; more = f === "rh" ? "Back tomorrow." : `${sec}. Back tomorrow.`; }
+      const times = s.log.filter(y => y.id === c.id).length;
+      if (!ok && (q.misses || 0) < 2 && times < 5) s.steps.push({ id: c.id, at: s.n + 4 + Math.floor(Math.random() * 2), last: q.last, again: q.again, misses: (q.misses || 0) + 1 });
+      else if (!ok) { st.fails = (st.fails || 0) + 1; s.steps = s.steps.filter(y => y.id !== c.id); more = "Enough for today. It comes back tomorrow."; }
+      else if (q.last) more = f === "rh" ? "Back tomorrow." : `${sec}. Back tomorrow.`;
       else if (!fast && f !== "rh") more = sec;
     } else if (c.kind === "drill") {
-      const x = c.pick.drill;
-      st.lastSeen = Date.now();
-      x.reps++; x.run = ok ? x.run + 1 : 0;
-      if (x.spacer && !ok && !s.drill.some(y => y.id === c.id)) s.drill.push({ id: c.id, run: 0, reps: 0 });
-      if ((st.stage || 1) === 1) st.due = Math.max(st.due || 0, Date.now() + RX_NEXT_DUE_H[1] * 3600000);
-      else rxAskedEarly(st);
-      const di = s.drill.indexOf(x);
-      if ((x.run >= 2 || x.reps >= 4) && di >= 0) s.drill.splice(di, 1);
+      const d = c.pick.drill;
+      rxAnsweredCold(st, c.id, x);
+      d.reps++; d.run = ok ? d.run + 1 : 0;
+      if (d.spacer && !ok && !s.drill.some(y => y.id === c.id)) s.drill.push({ id: c.id, run: 0, reps: 0 });
+      const di = s.drill.indexOf(d);
+      if ((d.run >= 2 || d.reps >= 4) && di >= 0) s.drill.splice(di, 1);
     } else if (c.kind === "own") {
-      // a test you asked for before its time. The first answer of the day is a true recall and goes on the record; the item
-      // keeps its place, and its own test waits as long after this as it does after practice in the lesson.
-      const stage = st.stage || 1, h = 3600000;
-      if (!rxSeenToday(st)) rxLogTest(st, { ok, rt, fast });
-      st.lastSeen = Date.now();
-      if (stage === 1) st.due = Math.max(st.due || 0, Date.now() + RX_NEXT_DUE_H[1] * h);
-      else if (!ok) rxAskSoon(st, Date.now() + RX_NEXT_DUE_H[1] * h);
-      else if (stage === 3) rxAskedEarly(st);
-      else if (!st.back) st.due = Math.max(st.due || 0, Math.min(Date.now() + RX_REST_D[stage] * 24 * h, rxSince(st) + 2 * RX_NEXT_DUE_H[stage] * h));
+      // a test you asked for before its time. The first answer of the day is a true recall: it goes on the record, and FSRS allows for how early it came.
+      // Later ones the same day are practice, though a miss still brings it back tomorrow
+      if (!rxAnsweredCold(st, c.id, x) && !ok) rxAskSoon(st);
       (fast ? s.results.pass : ok ? s.results.slow : s.results.fail).push(c.id);
       if (ok && st.fails) st.over = today;   // gone over today, so Memorize stops calling it a trouble spot
       if (!fast) soon(3);
       if (f !== "rh" && fast) more = `${sec}. Still there.`;
     } else if (c.kind === "test") {
-      const before = st.stage || 1;
-      rxLogTest(st, { ok, rt, fast });
-      st.lastSeen = Date.now();
-      if (fast) {
-        const up = rxPassed(st, c.id, rt);
-        s.results.pass.push(c.id);
-        if (f !== "rh") more = `${sec}. ${rxPassWords(up, before, c.id, st, rt)}.`;
-      } else {
-        backToLearning();
-        (ok ? s.results.slow : s.results.fail).push(c.id);
-        if (ok && f !== "rh") more = `${sec}. Right, but slow. Back in ${slowDays} days.`;
-      }
+      const up = rxAnswered(st, c.id, x); if (!ok) missedIt();
+      (fast ? s.results.pass : ok ? s.results.slow : s.results.fail).push(c.id);
+      if (ok && f !== "rh") more = `${sec}. ${fast ? rxPassWords(up, c.id, st, rt) : "Right, but slow"}.`;
     } else if (c.kind === "exam") {
-      // an exam answer counts as the item's test when one was due; otherwise a pass leaves its place alone
-      const ex = s.exam, before = st.stage || 1, wasDue = rxIsDue(st);
+      // an exam answer is a cold answer like any other
+      const ex = s.exam, wasDue = rxIsDue(st);
       ex.done++;
-      rxLogTest(st, { ok, rt, fast, exam: ex.track });
-      st.lastSeen = Date.now();
+      rxAnswered(st, c.id, Object.assign({ exam: ex.track }, x)); if (!ok) missedIt();
       if (fast) {
         ex.fast++;
-        if (wasDue) { rxPassed(st, c.id, rt); s.results.pass.push(c.id); } else rxAskedEarly(st);
+        if (wasDue) s.results.pass.push(c.id);
       } else {
         ex.miss.push(c.id);
-        backToLearning();
         (ok ? s.results.slow : s.results.fail).push(c.id);
         if (!ok && f !== "rh") more = "";
       }
@@ -5506,22 +5422,13 @@
       const due = rxIsDue(st, now);
       if (how === "cold" && due && !fd.tested[id]) {
         fd.tested[id] = 1;
-        const before = st.stage || 1;
-        rxLogTest(st, { ok: clean, rt: ms, fast, from: "notes tab" });
-        st.lastSeen = now;
-        if (fast) {
-          const up = rxPassed(st, id, ms);
-          fd.passed++;
-          msg = lc(rxPassWords(up, before, id, st, ms)).replace(". A", ", a");
-        } else {
-          rxFailed(st);
-          fd.failed++;
-          msg = "back to learning";
-        }
+        const up = rxAnswered(st, id, { ok: clean, rt: ms, fast, from: "notes tab" });
+        if (clean) { fd.passed++; msg = fast ? lc(rxPassWords(up, id, st, ms)).replace(". A", ", a") : "right, but slow"; }
+        else { fd.failed++; msg = "back to learning"; }
         if (lesson) { lesson.tests = lesson.tests.filter(x => x !== id); lesson.checks = lesson.checks.filter(x => x !== id); }
       } else if (how === "cold" && !clean && (st.stage || 1) >= 2 && !due) {
         // a slip on a note you had passed brings its test forward to your next lesson
-        rxAskSoon(st, now);
+        rxAskSoon(st, 0);
         msg = "asked again in your next lesson";
       }
       if (fast && (rxFacet(id) === "note" || rxFacet(id) === "chs")) st.rts = (st.rts || []).concat([Math.round(ms)]).slice(-5);
@@ -5529,7 +5436,7 @@
     } else if (fast) {
       fd.hits[id] = (fd.hits[id] || 0) + 1;
       if (fd.hits[id] >= 3 && fd.adds < RX_FEED_ADDS && rxLoad().ok) {
-        st = m.items[id] = { stage: 1, at: now, intro: now, introDay: today, lastSeen: now, fails: 0, due: now + RX_NEXT_DUE_H[1] * 3600000, from: how };
+        st = rxMeet(id, 1); st.from = how;
         if (rxFacet(id) === "note") st.rts = [Math.round(ms)];
         fd.adds++;
         rxAllowance();
@@ -5693,6 +5600,7 @@
       if (one.length >= 8) t.pace[b] = ease(t.pace[b], mean(one));
       if (rows.length >= 4) t.rowPace[b] = ease(t.rowPace[b], mean(rows));
     });
+    if (!s.practice && !s.exam && s.plan) rxKeepRoom(s.plan.late > 2);
     saveState();
   }
   function rxMemFinish() {
@@ -5731,7 +5639,7 @@
           r.res.forEach((x, i) => {
             const bad = (x.notes || []).some(n => !n.ok && !n.unsure && !n.masked);
             if (!bad) return;
-            (s.runSeq[i] || []).forEach(id => { const st = m.items[id]; if (st) { rxAskSoon(st, Date.now() + RX_NEXT_DUE_H[1] * 3600000); s.runMiss.push(id); } });
+            (s.runSeq[i] || []).forEach(id => { const st = m.items[id]; if (st) { rxAskSoon(st); s.runMiss.push(id); } });
           });
           s.runScore = r.score; s.runGotBpm = r.bpm;
         }
@@ -12103,6 +12011,7 @@
     rxMountTakeButton();
     try { rxLessonBack(); } catch (_) { rxMem.s = null; rxLessonDrop(); }
     rxGo("today");
+    setTimeout(rxFitSoon, 6000);
     if (RX_TRIAL) rxTrialStart();
     else try {
       const host = location.hostname;

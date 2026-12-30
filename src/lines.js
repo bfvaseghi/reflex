@@ -545,7 +545,7 @@
      you stopped is counted as missed. */
   function rxReadLost(L) {
     const m = rxM(), l = Object.keys(L.miss).filter(id => { const [n, of] = L.miss[id]; return m.items[id] && n >= 2 && n >= of / 2; });
-    l.forEach(id => rxAskSoon(m.items[id], Date.now() + RX_NEXT_DUE_H[1] * 3600000)); return l;
+    l.forEach(id => rxAskSoon(m.items[id])); return l;
   }
   function rxReadMark(result) {
     const L = rxRead, c = L && L.cur; if (!c || c.marked) return; c.marked = true;

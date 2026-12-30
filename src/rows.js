@@ -148,11 +148,11 @@
     c.marks = c.marks || []; c.marks.push({ ok: clean, ms: now - (c.markAt || Math.max(c.dealt || 0, c.t0 || 0)), got: c.slip }); c.markAt = now; c.slip = null;
   }
   /* What a row changes. Something right in it has been practised, unless it is waiting for its own test, which it goes on waiting for.
-     Something missed is asked alone a few questions later, and again tomorrow if it had been passed. What has held a week is waiting
-     out its four, and being asked alone would start them again. One slip in passing can be the hand, so it only comes round in the next
+     Something missed is asked alone a few questions later, and again tomorrow if it had been passed. What has been given its four
+     weeks is waiting them out, and being asked alone would start them again. One slip in passing can be the hand, so it only comes round in the next
      rows; a second slip in the same lesson is taken at its word. */
   function rxRowDone(s, c, soon) {
-    const m = rxM(), now = Date.now(), next = now + RX_NEXT_DUE_H[1] * 3600000, ids = rxRowIds(c.id), missed = [];
+    const m = rxM(), now = Date.now(), ids = rxRowIds(c.id), missed = [];
     ids.forEach((l, i) => {
       const mk = c.marks[i] || { ok: false, ms: 0 };
       // a note the key signature changes: played without the sharp or flat, it is the key that slipped; any other key, the note
@@ -160,13 +160,13 @@
       l.forEach(id => {
         const st = m.items[id]; if (!st) return;
         if (mk.ok) {
-          if (!rxResting(id)) { st.lastSeen = now; if ((st.stage || 1) === 1) st.due = Math.max(st.due || 0, next); }
+          if (!rxResting(id)) st.lastSeen = now;
           if (mk.ms > 1.6 * (rxFastLimit(id, [rxItemMid(id)]) - RX_RT_PAD)) s.halt[id] = 1;   // found, but only after a stop
         } else {
           s.halt[id] = 1; s.slips[id] = (s.slips[id] || 0) + 1;
           if ((st.stage || 1) >= 3 && s.slips[id] < 2) return;
           missed.push(id); soon(id, 3 + missed.length);
-          if ((st.stage || 1) >= 2) rxAskSoon(st, next);
+          if ((st.stage || 1) >= 2) rxAskSoon(st);
         }
       });
     });

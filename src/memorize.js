@@ -70,7 +70,7 @@
     if (mode === "chords") return `${text("chordPackSelect")}, ${state.chordHand === "both" ? "both hands" : RX_HAND_WORD[state.chordHand]}`;
     return "A one-page reference";
   }
-  /* What has held a week is left alone until its four weeks are up, because that wait is what shows it is memorized.
+  /* What has been given its four weeks is left alone until they are up, because that wait is what shows it is memorized.
      "Test me" goes round those; tapping one asks for it anyway, and says what that costs. */
   // whether there is enough here to make a row from
   function rxTopicRows(tr) { const s = { only: { mode: "row" }, rowSeen: {}, halt: {} }; return tr === "notes" ? !!rxNoteRow(s) : tr === "chords" && !!rxChordRow(s); }
@@ -250,7 +250,7 @@
     let title, sub = "", again = null, go = null;
     if (o.mode === "learn") {
       title = o.fresh.length ? `${o.fresh.length} learned` : o.knew.length === 1 ? "You knew it" : `You knew all ${o.knew.length}`;
-      sub = o.fresh.length ? "They come back tomorrow, after a week, and after four." : "Asked again in a week, to be sure.";
+      sub = o.fresh.length ? "They come back tomorrow, and after that just before you’d forget them." : "Asked again in a week, to be sure.";
       if (o.fresh.length) lists.push(["New", uniq(o.fresh), "t1"]);
       if (o.knew.length) { if (o.fresh.length) stats.push([o.knew.length, "you knew"]); lists.push(["You knew already", uniq(o.knew), "t3"]); }
       if (next.length) { again = `Learn ${next.length} more`; go = () => rxStartOnly(o.tr, "learn", next, "", true); }

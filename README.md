@@ -21,13 +21,29 @@ Live at https://bfvaseghi.github.io/reflex/
 
 Everything is drawn as music. Today’s lesson is a line of what is due and what is new, a week is an octave whose keys go down as the days are played, a topic is a line of its own notes, and a chart is notes on five lines. Purple is being learned, blue has held a week, green is memorized, pale is still to come, and red is only ever a wrong answer. The pictures come from `src/draw.js` and take their colours by name from `src/styles.css`, where day and night each give the same names their own values. The page follows the device unless Settings says otherwise.
 
+## When a thing comes back
+
+FSRS decides. It is the memory model in Anki (version 6), and it runs in `src/fsrs.js`. For each thing it keeps a stability, which is the days until the chance of getting it right has slipped to 90%, and a difficulty. Both are worked out from the record itself: how it went on the day it was learned, and every cold answer since, with the days in between. The thing is asked again on the day its chance is down to 90%. A miss counts as Again, a right answer that was slow as Hard, a right and quick one as Good, and what was known before it was taught as Easy. Something that always goes right and quick comes back after 1, 7 and 28 days, then after about three and a half months, and then after a year.
+
+The wait FSRS gives is cut short in three cases:
+
+- What is new or was just missed comes back the next day.
+- What was right but slow comes back every few days until it is quick, since FSRS is about remembering and this is about speed.
+- Until a thing is memorized it waits a week at most and then four weeks, so that the tests below come as soon as they can count. This is also the one place where a wait may grow: what FSRS would ask after three weeks is given the whole four.
+
+When more is due than a lesson has room for, what is still likeliest to be remembered comes first. If that happens in three of the last four lessons, the aim comes down from 90% two points at a time, to 80% at the least, so that new things still get their turn, and it goes back up when there is room.
+
+Once there are 200 answers, the model’s settings are fitted to them, as Optimize does in Anki, and again whenever there are 40% more. The new settings have to earn their place: fitted to the older four fifths of the answers, they must foretell the newest fifth better than the standard ones do. The work is done in the browser between lessons and takes a second or two.
+
+The formulas were checked against ts-fsrs on 56,000 random steps, and the fit against fsrs-rs, Anki’s own optimizer, on the answers of simulated players. The whole schedule was then tried on simulated players with two kinds of memory, neither of them the one FSRS assumes. Over five months the ones who remember well ended within 3% of where the old schedule of 1, 7, 28 and 56 days left them. The ones who forget quickly were asked more, ended up knowing a little more, and had about a third as many things half forgotten. FSRS-7 came out in October 2026. Its guide says to stay on version 6 where part of the history is missing, and repeats on the same day were never kept here. The numbers to change are at the top of `src/fsrs.js`, and `RX_KEEP` is the aim.
+
 ## What counts as memorized
 
-An item is memorized once it has been right and fast on three later days: the next day, a week after that, and after four weeks. The 24 notes on the two staves also have to come in about a second, a typical sight-reader's 0.7 s and an estimated 0.3 to reach the key. After that each item is asked every eight weeks. A miss sends it back to learning. A right answer that comes slowly doesn’t: the item keeps its place, moves no further, and is asked every few days until it is quick (`rxSlow`). New tracks open once the items they need have held a week, or were known before Reflex asked.
+An item is memorized once it has been right on a later day, right and fast at least six days after that, and right and fast once more four weeks after the last time it was asked. The 24 notes on the two staves also have to come in about a second, a typical sight-reader's 0.7 s and an estimated 0.3 to reach the key. A miss sends it back to learning. A right answer that comes slowly doesn’t: the item keeps its place and moves no further until it is quick. New tracks open once the items they need have held a week, or were known before Reflex asked.
 
-You can test yourself whenever you like, so the last gap is measured from the last time the item was asked: asking for it early starts its four weeks again. "Test me" therefore goes round the ones that are waiting, and a track's exam opens once everything in it is memorized. Meeting a note in a piece or in a line you read doesn't count as being asked.
+You can test yourself whenever you like. The first answer of a day counts like any other, and FSRS allows for how early it came. The last gap is measured from the last time the item was asked, so asking for it early starts its four weeks again. "Test me" therefore goes round the ones that are waiting, and a track's exam opens once everything in it is memorized. Meeting a note in a piece or in a line you read doesn't count as being asked.
 
-The spacing follows Rawson and Dunlosky (2011), Bahrick and Phelps (1987) and Bahrick and others (1993), and the speed Waters, Townsend and Underwood (1998). The Piano page of the Anki dashboard uses the same rule, so change both together. The numbers are `RX_NEXT_DUE_H`, `RX_REST_D`, `RX_GAP_H` and `RX_SIGHT` in `src/app.js`.
+The three tests follow Rawson and Dunlosky (2011) and Bahrick and Phelps (1987), and the speed Waters, Townsend and Underwood (1998). The Piano page of the Anki dashboard counts a note the same way, so change both together. The speeds are `RX_SIGHT` in `src/app.js`.
 
 ## What you know already
 
@@ -117,5 +133,5 @@ Versions 8, 9 and 10 keep the same record; an older one passes over the chords i
 | [music21](https://github.com/cuthbertLab/music21) | the lead sheet of Alexander’s Ragtime Band and Bach’s chorales, from its collection (BSD) |
 | The Essen Folksong Collection, begun by Helmut Schaffrath and kept by Ewa Dahlig-Turek, in Seymour Shlien’s ABC; Ryan’s Mammoth Collection (1883), O’Neill’s Music of Ireland and Aird’s Airs, typed in by their volunteers | the thousands of folk songs and dance tunes to read (`licenses/tunes.txt`) |
 | [The McGill Billboard Project](https://ddmal.music.mcgill.ca/research/The_McGill_Billboard_Project_(Chord_Analysis_Dataset)/) | the chords of 739 songs, for which chords come first and which songs they open (CC0) |
-| [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) | the memory model behind the stats (MIT) |
+| [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) | the memory model. `src/fsrs.js` has its formulas, checked against it, and the open practice pages use it as it is (MIT) |
 | [Pitchy](https://github.com/ianprime0509/pitchy), [Tonal](https://github.com/tonaljs/tonal), [@tonejs/midi](https://github.com/Tonejs/Midi) | pitch from the microphone, note names, MIDI files |

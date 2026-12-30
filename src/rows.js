@@ -291,11 +291,11 @@
   }
   /* What a row changes. A place that was asked for in earnest is marked just as if it had been asked alone (rxMark), with the time from the note before it.
      Anything else that was right in it has been practised, unless it is waiting for its own test, which it goes on waiting for; and anything else that was
-     missed is asked a little later, and again tomorrow if it had been passed. What has held a week is waiting out its four, and being asked would start them
-     again. One slip in passing can be the hand, so it only comes round in the next rows; a second slip in the same lesson is taken at its word. */
+     missed is asked a little later, and again tomorrow if it had been passed. What has been given its four weeks is waiting them out, and being asked would
+     start them again. One slip in passing can be the hand, so it only comes round in the next rows; a second slip in the same lesson is taken at its word. */
   const RX_ROW_LOOK = 1200;   // the first one waits while you look the row over, so that much of its time isn't counted
   function rxRowDone(s, c) {
-    const m = rxM(), now = Date.now(), next = now + RX_NEXT_DUE_H[1] * 3600000, as = c.pick.as || {}, had = new Set(), missed = []; c.gone = []; c.rts = [];   // gone: memorized with this answer; rts: how long each note took that was right
+    const m = rxM(), now = Date.now(), as = c.pick.as || {}, had = new Set(), missed = []; c.gone = []; c.rts = [];   // gone: memorized with this answer; rts: how long each note took that was right
     rxRowIds(c.id).forEach((l, i) => {
       const mk = c.marks[i] || { ok: false, ms: 0 }, taps = c.tap && currentCols[i] ? RX_HOP * (currentCols[i].notes.length - 1) : 0, ms = Math.max(150, mk.ms - taps - (i ? 0 : RX_ROW_LOOK)), rt = ms + RX_RT_PAD;
       if (mk.skip) { l.forEach(id => { if (!had.has(id) && as[id]) { had.add(id); rxRowSkipped(s, id, as[id]); } }); return; }
@@ -316,12 +316,12 @@
           if (mk.ok) rxMemRecordRt(id, mid, rt); else { missed.push(id); rxLogMix(id, rxRowHeard(c, i)); }
           if (was < 4 && (now4.stage || 1) === 4) c.gone.push(id);
         } else if (st && mk.ok) {
-          if (!rxResting(id)) { st.lastSeen = now; if ((st.stage || 1) === 1) st.due = Math.max(st.due || 0, next); }
+          if (!rxResting(id)) st.lastSeen = now;
         } else if (st) {
           s.slips[id] = (s.slips[id] || 0) + 1;
           if ((st.stage || 1) >= 3 && s.slips[id] < 2) return;
           missed.push(id); rxSoon(s, id, 3 + missed.length);
-          if ((st.stage || 1) >= 2) rxAskSoon(st, next);
+          if ((st.stage || 1) >= 2) rxAskSoon(st);
         }
       });
     });

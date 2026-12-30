@@ -1,66 +1,22 @@
   /* =====================================================================
      WHAT THE RECORD SAYS
-     How long each thing would last is worked out from its own history: every cold test it has had, replayed through FSRS,
-     the open memory model that Anki uses (ts-fsrs, MIT). FSRS gives each memory a stability: the days until the chance of
-     recalling it falls to nine in ten.
+     How long each thing would last, and the chance of recalling it now, come from FSRS (fsrs.js), which also decides when it is asked.
      ===================================================================== */
-  const RX_DAY = 86400000;
-  let rxFsModel = null;
-  function rxModel() { if (!rxFsModel && window.FSRS) { try { rxFsModel = window.FSRS.fsrs(window.FSRS.generatorParameters({ enable_fuzz: false })); } catch (_) {} } return rxFsModel; }
-  function rxDayNo(d) { return Math.round(Date.parse(d + "T12:00:00") / RX_DAY); }
-  const rxGrade = (t) => !t.ok ? 1 : t.slow ? 2 : 3;
-  const rxFirstGrade = (st) => st.knew ? 4 : 3;   // known before it was taught, or learned that day
-  // the oldest test on a long record, folded into the memory it leaves behind
-  function rxFoldTest(st) {
-    const t = st.tests.shift(), F = rxModel(); if (!F) return;
-    try {
-      const a = st.base || { d: st.introDay || t.d, v: F.next_state(null, 0, rxFirstGrade(st)) }, v = F.next_state(a.v, Math.max(0, rxDayNo(t.d) - rxDayNo(a.d)), rxGrade(t));
-      st.base = { d: t.d, v: { difficulty: Math.round(v.difficulty * 1000) / 1000, stability: Math.round(v.stability * 1000) / 1000 } };
-    } catch (_) {}
-  }
-  // the days a thing would last, going by its tests up to a given date (today when none is given)
-  function rxLasts(id, upto) {
-    const st = rxSt(id); if (!st) return 0;
-    const first = st.introDay || (st.tests && st.tests[0] && st.tests[0].d); if (!first || (upto && first > upto)) return 0;
-    const F = rxModel(); if (!F) return [0, 2.3, 7, 30, 95][st.stage || 1];
-    let mem = null, last = 0;
-    try {
-      const base = st.base && (!upto || st.base.d <= upto) ? st.base : null;
-      mem = base ? base.v : F.next_state(null, 0, rxFirstGrade(st)); last = rxDayNo(base ? base.d : first);
-      (st.tests || []).forEach(t => { if (upto && t.d > upto) return; const d = rxDayNo(t.d); mem = F.next_state(mem, Math.max(0, d - last), rxGrade(t)); last = d; });
-    } catch (_) {}
-    return mem ? mem.stability : 2.3;
-  }
-  // the chance of recalling it this minute
-  function rxRecall(id, now) {
-    const st = rxSt(id), F = rxModel(); if (!st) return 0;
-    const seen = Math.max(st.lastSeen || 0, st.intro || 0), days = Math.max(0, ((now || Date.now()) - seen) / RX_DAY);
-    return F ? F.forgetting_curve(days, rxLasts(id)) : Math.pow(0.9, days / rxLasts(id));
-  }
-
   /* ---------- the numbers behind the Stats page ----------
      Everything is counted from the record itself: every cold test an item has had, with the days it had gone unasked. */
   function rxTestLog() {
-    const out = [], m = rxM(), F = rxModel();
+    const out = [], m = rxM(), w = rxSettings(m);
     Object.keys(m.items).forEach(id => {
       const st = m.items[id]; if (!RX_GROUP_OF[id]) return;
-      let mem = st.base ? st.base.v : null, last = st.base ? st.base.d : st.introDay || (st.tests && st.tests[0] && st.tests[0].d);
-      try { if (F && !mem) mem = F.next_state(null, 0, rxFirstGrade(st)); } catch (_) {}
+      let mem = st.base ? [st.base.v.stability, st.base.v.difficulty] : rxAfter(w, null, 0, rxFirstGrade(st)), last = st.base ? st.base.d : st.introDay || (st.tests && st.tests[0] && st.tests[0].d);
       (st.tests || []).forEach(t => {
-        const days = Math.max(0, rxDayNo(t.d) - rxDayNo(last)), gap = t.g != null ? t.g : days;
-        let guess = null; try { if (F && mem) { guess = F.forgetting_curve(days, mem.stability); mem = F.next_state(mem, days, rxGrade(t)); } } catch (_) {}
-        out.push({ id, d: t.d, ok: !!t.ok, slow: !!t.slow, gap, guess }); last = t.d;
+        const days = Math.max(0, rxDayNo(t.d) - rxDayNo(last)), gap = t.g != null ? t.g : days, guess = rxChance(w, days, mem[0]);
+        mem = rxAfter(w, mem, days, rxGrade(t)); out.push({ id, d: t.d, ok: !!t.ok, slow: !!t.slow, gap, guess }); last = t.d;
       });
     });
     return out;
   }
   const rxMedian = (a) => { const s = a.slice().sort((x, y) => x - y), n = s.length; return !n ? null : n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2; };
-  // the first day an item could count as memorized, if every test from here goes well
-  function rxSoonest(st) {
-    const now = Date.now(), D = 86400000, due = Math.max(now, st.due || now), k = st.stage || 1;
-    return k === 4 ? 0 : k === 3 ? due + (st.back ? 28 * D : 0) : k === 2 ? Math.max(due, st.back || 0) + 28 * D : due + 35 * D;
-  }
-  const rxShiftDay = (d, n) => { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() + n); return formatLocalISODate(x); };
   function rxStatNumbers() {
     const m = rxM(), now = Date.now(), today = rxMemToday(), ids = Object.keys(m.items).filter(id => RX_GROUP_OF[id]), log = rxTestLog(), all = RX_TRACKS.flatMap(rxTrackItems).length;
     // how the model's guesses have compared with what happened, leaning on the model until there are enough answers
@@ -71,7 +27,7 @@
     const first = ids.map(id => m.items[id].introDay).filter(Boolean).sort()[0] || today, weeks = [];
     for (let k = 7; k >= 0; k--) { const d = rxShiftDay(today, -7 * k); if (d < first && k) continue; const l = ids.map(id => rxLasts(id, d)).filter(Boolean); if (l.length >= 5) weeks.push({ d, days: Math.exp(l.reduce((a, x) => a + Math.log(x), 0) / l.length), n: l.length }); }
     // what stayed, by how long it had gone unasked
-    const keep = [["After a night", 0.4, 3], ["After a week", 3, 14], ["After four weeks", 14, 45], ["After eight weeks", 45, 1e9]].map(([name, a, b]) => { const l = log.filter(t => t.gap >= a && t.gap < b); return { name, n: l.length, ok: l.filter(t => t.ok).length }; });
+    const keep = [["After a night", 0.4, 3], ["After a week", 3, 14], ["After four weeks", 14, 45], ["After two months", 45, 1e9]].map(([name, a, b]) => { const l = log.filter(t => t.gap >= a && t.gap < b); return { name, n: l.length, ok: l.filter(t => t.ok).length }; });
     // speed: the time each thing usually takes, then the middle one
     const speed = (f) => { const l = ids.filter(id => f.includes(rxFacet(id)) && m.items[id].rts && m.items[id].rts.length).map(id => Math.max(0.1, (rxPct(m.items[id].rts, 0.5) - RX_RT_PAD) / 1000)); return l.length >= 3 ? rxMedian(l) : null; };
     const past = (state.guidedHistory || []).filter(h => h && Number(h.medianSec) > 0 && h.memory).map(h => ({ d: h.date, s: Math.max(0.1, h.medianSec - RX_RT_PAD / 1000) }));
@@ -90,7 +46,7 @@
       const since = (st.tests || []).filter(t => t.d > x.d), all = (l, n) => l.length === n && l.every(t => t.ok), two = since.slice(-2);
       return !(all(since.slice(-3), 3) || all(two, 2) && two[1].g >= 5);
     }).sort((a, b) => b.n - a.n || (a.d < b.d ? 1 : -1));
-    const soon = ids.map(id => rxSoonest(m.items[id])).filter(Boolean).sort((a, b) => a - b), dayOf = (ts) => formatLocalISODate(new Date(ts));
+    const soon = ids.map(id => rxSoonest(m.items[id], id)).filter(Boolean).sort((a, b) => a - b), dayOf = (ts) => formatLocalISODate(new Date(ts));
     return { all, learned: ids.length, mem: ids.filter(id => rxStage(id) === 4).length, wait: ids.filter(rxWaiting).length, first: soon.length ? dayOf(soon[0]) : "", last: soon.length ? dayOf(soon[soon.length - 1]) : "", right, lean, weeks, keep, note: speed(["note"]), chord: speed(["chy", "chs"]), read: rxReadStat(), past, ahead, pace, left, done, wk, mix, tests: log.length };
   }
 
@@ -206,7 +162,7 @@
           + study(`It counts once it’s right and fast, asked on its own, four weeks after the last time. ${wait}`, `In studies, ${rxStudy("month")} lasted best over eight years, and ${rxStudy("three")} were enough.`));
       },
       stay: () => {
-        const NAME = ["a night", "a week", "four weeks", "eight weeks"], kept = s.keep.map((k, i) => Object.assign({ i, pct: k.n ? Math.round(100 * k.ok / k.n) : 0, on: k.n >= 4 }, k)), best = kept.filter(k => k.on).pop(), show = kept.filter(k => k.on || k.i < 3), [dn, du] = rxSpanText(s.weeks.length ? s.weeks[s.weeks.length - 1].days : 0), right = Math.round(s.right);
+        const NAME = ["a night", "a week", "four weeks", "two months"], kept = s.keep.map((k, i) => Object.assign({ i, pct: k.n ? Math.round(100 * k.ok / k.n) : 0, on: k.n >= 4 }, k)), best = kept.filter(k => k.on).pop(), show = kept.filter(k => k.on || k.i < 3), [dn, du] = rxSpanText(s.weeks.length ? s.weeks[s.weeks.length - 1].days : 0), right = Math.round(s.right);
         const pic = rxNotesPic(W, 38 * k, show.map(k => ({ v: k.on ? Math.max(0, (k.pct - 20) / 20) : 0, none: !k.on, top: k.on ? `${k.pct}%` : "not yet", foot: rxUp(NAME[k.i]), foot2: "later" })), { labels: [[4, "100%"], [2, "60%"], [0, "20%"]], pad: W * 0.03, right: 44, up: 46, topSize: 22, head: 23, size: 16 });
         const grow = s.weeks.length > 2 ? `<p class="sg-sub">How long a typical one lasts</p><div class="sg-pic">${(() => { const hi = Math.max(...s.weeks.map(w => w.days)); return rxNotesPic(W, 17, s.weeks.map((w, i) => ({ v: 4 * w.days / hi, top: w.days < 100 ? String(Math.round(w.days)) : `${Math.round(w.days / 30.4)}mo`, foot: i === s.weeks.length - 1 ? "now" : i % 2 ? "" : rxDate(w.d), on: i === s.weeks.length - 1 })), { up: 34, topSize: 16, head: 14, size: 14, pad: W * 0.035, drop: 10 }); })()}</div>${cap("In days, at the end of each week.")}` : "";
         return sg("stay", best ? `After ${NAME[best.i]} you still get ${best.pct}% right` : "Come back tomorrow to see what stayed", pic, figs([fig("blue-b", right, `of ${s.learned} you’d get right this minute`), fig("blue-b", `${dn} ${du}`, "before a typical one starts to slip")]) + (wide ? "" : grow)
@@ -235,9 +191,9 @@
       next: () => {
         const hi = Math.max(1, ...s.ahead.map(x => x.n)), a = s.ahead[0].n, b = s.ahead[1].n;
         const pic = rxNotesPic(W, 32 * (wide ? k * 1.05 : 1), s.ahead.map((x, i) => ({ v: 4 * x.n / hi, none: !x.n, top: x.n ? String(x.n) : "", foot: i ? new Date(x.d + "T12:00:00").toLocaleDateString("en-US", { weekday: "short" }) : "Today", on: !i })), { up: 38, head: 19, pad: W * 0.03, size: 15.5 });
-        // a new thing takes a day, a week and four weeks to count, so the last is memorized 36 days after it is learned at the soonest
+        // a new thing takes a day, a week and four weeks to count when all goes well, so the last is memorized 36 days after it is learned at the soonest
         const when = s.mem === s.all ? [] : !s.left ? [fig("ok-b", rxDate(s.last), "when the last could be memorized. You’ve learned every one.")] : s.done ? [fig("blue-b", rxDate(s.done), `when you’d have learned all ${s.all}, at ${String(Math.round(s.pace * 10) / 10)} a day`), fig("ok-b", rxDate(rxShiftDay(s.done, 36)), "when the last could be memorized")] : [fig("blue-b", "No date yet", "Learn a few new ones and this works out when you’d have them all.")];
-        return sg("next", `${a ? `${a} to review today` : "Nothing left to review today"}, ${b ? b : "none"} tomorrow`, pic, (when.length ? figs(when) : "") + study(`Things come back less often as they hold. In ${rxStudy("years")}, 13 reviews two months apart held as well as 26 two weeks apart.`));
+        return sg("next", `${a ? `${a} to review today` : "Nothing left to review today"}, ${b ? b : "none"} tomorrow`, pic, (when.length ? figs(when) : "") + study(`A thing comes back when the chance you still know it is down to about ${Math.round(100 * rxKeep())}%, going by FSRS, ${rxStudy("fsrs")}, and sooner while it’s new or slow.`, `In ${rxStudy("years")}, 13 reviews two months apart held as well as 26 two weeks apart.`));
       },
       time: () => {
         const log = rxTeacher().practiceLog || {}, mon = (d) => { const x = new Date(d + "T12:00:00"); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return formatLocalISODate(x); }, first = Object.keys(log).filter(d => log[d] >= 60).sort()[0] || today, weeks = [];

@@ -13,6 +13,7 @@ parts live in src/ and this joins them:
     src/app.js           the engine: staff, listening, memory, practice pages
     src/draw.js          the pictures: lines, heads, stems, beams and keys, drawn bold
     src/screens.js       the pages, the stage and the panel
+    src/fsrs.js          when a thing comes back: the memory model of Anki, on this record
     src/stats.js         what the record says: how much is remembered, for how long, how fast
     src/memorize.js      a page for each topic: learn the next few, be tested, or pick
     src/follow.js        following you through a row or a scale: where you are, what slipped, what was put right
@@ -56,7 +57,7 @@ def put(text, mark, body):
 app = read("app.js")
 app = put(app, "/*@@EAR@@*/", "const RX_EAR = " + read("ear.json").strip() + ";")
 app = put(app, "/*@@PIECES@@*/", read("pieces-data.js").rstrip("\n").lstrip())
-app = put(app, "/*@@SCREENS@@*/", read("draw.js").rstrip("\n") + "\n" + read("screens.js").rstrip("\n") + "\n" + read("stats.js").rstrip("\n") + "\n" + read("memorize.js").rstrip("\n") + "\n" + read("follow.js").rstrip("\n") + "\n" + read("rows.js").rstrip("\n") + "\n" + read("hits-data.js").rstrip("\n") + "\n" + read("hits.js").rstrip("\n") + "\n" + read("lesson.js").rstrip("\n") + "\n" + read("quiz.js").rstrip("\n") + "\n" + read("path.js").rstrip("\n") + "\n" + read("songs-data.js").rstrip("\n") + "\n" + read("tunes-data.js").rstrip("\n") + "\n" + read("lines.js").rstrip("\n"))
+app = put(app, "/*@@SCREENS@@*/", read("draw.js").rstrip("\n") + "\n" + read("screens.js").rstrip("\n") + "\n" + read("fsrs.js").rstrip("\n") + "\n" + read("stats.js").rstrip("\n") + "\n" + read("memorize.js").rstrip("\n") + "\n" + read("follow.js").rstrip("\n") + "\n" + read("rows.js").rstrip("\n") + "\n" + read("hits-data.js").rstrip("\n") + "\n" + read("hits.js").rstrip("\n") + "\n" + read("lesson.js").rstrip("\n") + "\n" + read("quiz.js").rstrip("\n") + "\n" + read("path.js").rstrip("\n") + "\n" + read("songs-data.js").rstrip("\n") + "\n" + read("tunes-data.js").rstrip("\n") + "\n" + read("lines.js").rstrip("\n"))
 stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
 app = re.sub(r'const mine = "[^"]*";', f'const mine = "{stamp}";', app)
 version = re.search(r'const APP_BUILD_VERSION = "([^"]+)"', app).group(1)

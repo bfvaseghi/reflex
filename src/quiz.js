@@ -57,10 +57,10 @@
     return { id: l.ids[l.n++], kind: "quiz" };
   }
   const rxQuizzing = () => { const c = rxPlaying === "lesson" && rxMem.s && rxMem.s.quiz && rxMem.s.cur; return !!c && c.kind === "quiz" && !c.done; };
-  function rxQuizMark(s, c, ok, fast, meet) {
-    const q = s.quiz, l = q.ladders[q.at], m = rxM(); if (!c.clock) q.idle = 0;
-    if (fast) { meet(2, RX_NEXT_DUE_H[2] + 24 * Math.floor(Math.random() * 4)); const st = m.items[c.id]; st.peak = 2; st.knew = 1; q.knew.push(c.id); l.hit++; }
-    else if (ok) { meet(1, RX_NEXT_DUE_H[1]); q.slow.push(c.id); l.hit++; l.slow++; }
+  function rxQuizMark(s, c, ok, fast) {
+    const q = s.quiz, l = q.ladders[q.at]; if (!c.clock) q.idle = 0;
+    if (fast) { rxMeet(c.id, 2); q.knew.push(c.id); l.hit++; }
+    else if (ok) { rxMeet(c.id, 1, 2); q.slow.push(c.id); l.hit++; l.slow++; }
     else { (c.gaveUp ? q.no : q.miss).push(c.id); l.miss++; }
   }
   // a miss, or no answer: what it was is shown for a moment, and the next one comes

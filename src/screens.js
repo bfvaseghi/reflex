@@ -92,6 +92,7 @@
     rxEl("stageOverlay").classList.add("hidden");
     rxMicPark();
     rxGo(back);
+    rxFitSoon();
   }
   const rxLessonOver = () => Array.isArray(state.guidedHistory) && state.guidedHistory.some(h => h && !h.only && h.date === rxMemToday());
   // the blue button: the day's lesson until it is over, and from then on music to read, for as long as you like
@@ -966,7 +967,7 @@
     Object.keys(u).forEach(k => { if (t[k] === undefined && k !== "mem2") t[k] = u[k]; });
     if (!u.mem2) return;
     if (!t.mem2) { t.mem2 = u.mem2; return; }
-    const m = rxFourWeeks(t.mem2), n = rxFourWeeks(u.mem2), at = (x) => Math.max(x.lastSeen || 0, x.intro || 0);
+    const m = t.mem2, n = u.mem2, at = (x) => Math.max(x.lastSeen || 0, x.intro || 0);
     m.items = m.items || {};
     Object.keys(n.items || {}).forEach(id => {
       const a = m.items[id], b = n.items[id], w = newer(a, b, at);
@@ -975,8 +976,12 @@
       w.peak = Math.max(a.peak || a.stage || 1, b.peak || b.stage || 1);
       // both devices' tests, one to a day
       const days = {}; (w === a ? b : a).tests?.forEach(x => { days[x.d] = x; }); (w.tests || []).forEach(x => { days[x.d] = x; });
-      w.tests = Object.keys(days).sort().filter(d => !w.base || d > w.base.d).map(d => days[d]).slice(-16);
+      w.tests = Object.keys(days).sort().filter(d => !w.base || d > w.base.d).map(d => days[d]);
+      const o = w === a ? b : a; if (!w.first && !w.knew && o.first) w.first = o.first;
     });
+    if (n.fit && !((m.fit || {}).n >= n.fit.n)) m.fit = n.fit;
+    if (n.keep && !m.keep) m.keep = n.keep;
+    if (m.sched != null) m.sched = 0;   // the answers of both together say when each thing comes back (rxReplan)
     if (n.daily && (!m.daily || String(n.daily.date) > String(m.daily.date) || (n.daily.date === m.daily.date && (n.daily.newCount || 0) > (m.daily.newCount || 0)))) m.daily = n.daily;
     m.exams = m.exams || {};
     Object.keys(n.exams || {}).forEach(tr => {

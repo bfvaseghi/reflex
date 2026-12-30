@@ -1511,6 +1511,9 @@
   ];
   const FSRS_FACTOR = 19 / 81;
   const FSRS_DECAY = -0.5;
+  // up here because the record is read just below: declared any later, reading it stopped at the first note, and what the practice pages knew of the rest was lost
+  const RX_DAY_MS = 86400000;
+  let rxFsrsInst = null;
 
   function fsrsClampD(d) {
     return Math.max(1, Math.min(10, d));
@@ -2467,7 +2470,6 @@
      Three ladders (notes, chords, scales), one daily lesson, spaced review.
      Scheduling is ts-fsrs (FSRS-6); the ladders and promotion rules are below.
      ===================================================================== */
-  const RX_DAY_MS = 86400000;
   const RX_PARTS = [0, 1, 3, 4, 5, 6, 2];   // every part, in lesson order, as guidedStage values
   const RX_PART_NAME = { 0: "Treble notes", 1: "Bass notes", 3: "Chords", 4: "Scales", 5: "Rhythm", 6: "Ear", 2: "In music" };
   /* THE LESSON PLAN. Reading is the spine: every lesson opens with notes (treble, then bass) and closes with a
@@ -2498,7 +2500,6 @@
   }
 
   /* ---------- scheduling: ts-fsrs, with Gemini's formula as the fallback before the library loads ---------- */
-  let rxFsrsInst = null;
   function rxFsrs() {
     if (rxFsrsInst) return rxFsrsInst;
     const L = window.FSRS;

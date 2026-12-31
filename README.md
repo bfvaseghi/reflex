@@ -12,8 +12,8 @@ Live at https://bfvaseghi.github.io/reflex/
 
 | | |
 |---|---|
-| `index.html`, `sw.js`, `manifest.webmanifest`, fonts, icons, libraries, `piano.bin` | the live page: version 10.2, with everything on the lesson page standing still, rhythm out of the lessons, FSRS choosing the days, and a new ear since December 30, 2026. Its source is the branch `live10-still` |
-| `new/` | version 11.3, to try before it goes live |
+| `index.html`, `sw.js`, `manifest.webmanifest`, fonts, icons, libraries, `piano.bin` | the live page: version 10.3, with everything on the lesson page standing still, rhythm out of the lessons, FSRS choosing the days, and a new ear since December 30, 2026. Its source is the branch `live10-still` |
+| `new/` | version 11.4, to try before it goes live |
 | `src/`, `build.py` | version 11’s parts (version 9’s are at commit 8dbe3f6) |
 | `licenses/` | the licenses of the type, the icons, the piano and the lead sheets |
 

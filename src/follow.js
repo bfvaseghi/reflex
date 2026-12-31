@@ -88,13 +88,15 @@
       /* The upper hand hides in the overtones of the lower one, so in a step or two it may not be heard, and that is let pass. When it goes on like that all
          through, the hand is not playing. */
       const two = r.cols.map((q, i) => f.cols[i].rxHands && q.told && q.told.length === 2 && (q.st === "ok" || (q.st === "part" && q.keys.length)) ? q : null), of = (h) => { const l = two.filter(Boolean).map(q => Math.max(-6, Math.min(6, q.told[h][1]))); return l.length > 2 ? l.reduce((a, v) => a + v, 0) / l.length : 0; }, low = of(0), high = of(1);
-      f.alone = low > 1 && high < -1.2 ? "left" : high > 1 && low < -1.2 ? "right" : "";
+      const bar = two.filter(Boolean).length < 6 ? -0.8 : 0; f.alone = low > 1 && high < bar ? "left" : high > 1 && low < bar ? "right" : "";
       two.forEach(q => { if (!q) return; const y = q.told.map(d => d[1]); q.half = Math.min(...y) < 0 && Math.max(...y) > 0; if (q.half && f.alone) { q.st = "part"; return; } if (q.half ? q.st === "part" || q.low <= 0 : q.low <= 0 && q.told.every(d => d[2] < 0.5)) Object.assign(q, { st: "ok", keys: q.want.slice(), low: 0.6, key: Math.max(q.key, 0.6) }); });
       // what was surely right in one look stays right, unless a later look is as sure that it wasn't
       f.good = f.good || []; r.cols.forEach((q, i) => { if (q.st === "ok" && !q.half) f.good[i] = Math.max(f.good[i] || 0, Math.min(q.low, q.key)); });
-      f.last = r; let to = -1; const first = f.open && !activeColIdx && r.cols.length < 2, fine = (q) => q.st === "ok" && q.low > (first ? 1 : 0) && q.key > (first ? 2 : 0);   // before a scale has begun, all sorts may be heard
+      f.last = r; let to = -1; const first = !activeColIdx && r.cols.length < 2, fine = (q) => q.st === "ok" && q.low > (first ? 1 : 0) && q.key > (first ? 2 : 0);   // before you have begun, all sorts may be heard
       // to go past a note that wasn't heard right, what comes after it has to be beyond doubt: the next two, or one that is very sure
       r.cols.forEach((q, i) => { if (!fine(q)) return; const gap = r.cols.slice(activeColIdx, i).some((p, k) => !fine(p) && !(p.st === "wrong" && p.meant && !(f.open && !(activeColIdx + k)))), after = r.cols.slice(i).filter(fine).length; if (!gap || to === i - 1 || after > 1 || (q.low > 2.5 && q.key > 2.5 && !(f.open && !activeColIdx))) to = i; });
+      // before you have begun, a few faint likenesses in a row are words or a rustle, not a start
+      if (!activeColIdx && to >= 0 && r.cols.slice(0, to + 1).filter(q => fine(q) && q.key > 2 && (q.low > 1 || q.half)).length < Math.max(1, (to + 1) / 2)) to = -1;
       // right as far as it can tell, but not for certain. Played once more, and right again, that will do
       const here = r.cols[activeColIdx];
       if (to < activeColIdx && here && here.st === "ok") { if (!f.twice || f.twice.i !== activeColIdx) f.twice = { i: activeColIdx, on: f.seen, at: here.at }; else if (f.seen > f.twice.on && here.at > f.twice.at + 150 && (!first || here.key > 0.5)) to = activeColIdx; }
@@ -105,7 +107,7 @@
         const i = activeColIdx, q = r.cols[i];
         if (!f.closing && q && Math.abs(q.till - f.told) > 0.1) {
           if (f.open && !i) { if (q.st === "wrong" && q.low < -3 && q.meant && q.clear > 3 && !f.hint) { f.hint = true; setVerdict("neutral", `Start on ${rxNoteName(f.cols[0].notes[0])}`, null, ""); } }
-          else if (q.st === "wrong" && q.low < -1.5 && q.meant) { f.told = q.till; f.slip[i] = { t: q.t, got: q.bad[0], keys: q.keys }; rxRowMiss(q.keys, q.bad); }
+          else if (q.st === "wrong" && q.low < -1.5 && q.meant && (i || rxWrongSure(q) > 0)) { f.told = q.till; f.slip[i] = { t: q.t, got: q.bad[0], keys: q.keys }; rxRowMiss(q.keys, q.bad); }
           else if (q.st === "part" && q.keys.length && !f.slip[i]) { f.told = q.till; rxHeardChord(q.keys, [], true); }   // part of a chord: the rest can follow
         }
       }

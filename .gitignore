@@ -1,0 +1,5 @@
+# half a minute of somebody’s home, and his record: they stay out of here (MISHEARD.md)
+reflex-misheard-*
+*.wav
+record.json
+__pycache__/

@@ -95,6 +95,8 @@ The quick listener asks the same network about the last half second before it tu
 
 A note or chord asked on its own gets the same second look. It turns green as soon as the quick listener is sure, and a quarter of a second later the other one has heard whether every key was right, before the answer counts. The time an answer took is measured to the moment it was played.
 
+**When it mishears**, “Misheard” throws out the question on the page, if a wrong note was told, part of it has been played, or a key was struck and nothing came of it. Otherwise it takes back the answer before it. Either way it keeps the last 30 seconds of sound, with what was asked and what was made of it (`src/misheard.js`). The sounds stay in the browser, eight at the most and none for longer than a month, until the page that ends the lesson, or Settings, hands them over as one file made for Claude: from the share sheet on a phone, as a download elsewhere. Nothing is sent by itself. `MISHEARD.md` on `main` says what to do with such a file, and `tools/heard.py` plays it back through the page.
+
 ## A lesson left partway
 
 After every answer and every line the state of the lesson is written to the browser under the record’s name with `_open` added, so a page the phone has dropped goes on where it was the same day. One blue button starts the lesson or goes on with it, on Today and, until the day’s lesson is over, on every other page as well. A lesson that is still open at midnight can be finished within three hours of the last answer, and counts for the day it was begun. After twenty minutes away the page opens on Today.

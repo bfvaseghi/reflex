@@ -187,6 +187,8 @@
             <option value="442">442 Hz</option>
             <option value="438">438 Hz</option>
           </select></label>
+        <div class="row hidden" id="soundRow"><span><b>Misheard sounds</b><small id="soundHelp"></small></span>
+          <span class="row-group"><button type="button" id="soundSend" class="btn-soft" data-rx-act="sendsound">Send</button><button type="button" class="btn-soft" data-rx-act="dropsound">Delete</button></span></div>
       </div>
 
       <h2 class="set-h">Your progress on this device</h2>
@@ -277,6 +279,7 @@
         <button id="ovSecondaryBtn" type="button" class="btn-white hidden">Again</button>
         <button id="ovPrimaryBtn" type="button" class="btn-main">Continue</button>
       </div>
+      <div id="ovHeard" class="res-heard hidden"></div>
       <div id="ovTrendRow" class="res-more hidden"></div>
     </div>
   </div>

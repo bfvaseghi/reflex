@@ -17,7 +17,7 @@
   const rxTuned = []; function rxTuneLearn(r) { const q = r && r.cols && r.cols[0]; if (!q || q.st !== "ok" || q.low < 2 || q.key < 4) return; rxTuned.push(r.tune); if (rxTuned.length > 5) rxTuned.shift(); const l = [...rxTuned].sort((a, b) => a - b), m = l[l.length >> 1]; if (l.length > 2 && (rxRowTune == null || Math.abs(m - rxRowTune) > 6)) rxTuneSet(m); }
   const RX_SETTLE = 430;   // a key has to sound this long, in milliseconds, before it is judged with the rest
   function rxRowOpen() {
-    rxRowShut();
+    rxRowShut(); rxSawQuestion();
     if (rxPlaying !== "lesson" || rxMemRhythm || currentCols.some(c => c.rxTie || !c.notes.length)) return;
     const c = rxMem.s && rxMem.s.cur, solo = currentCols.length < 3, cols = solo ? currentCols.slice(activeColIdx) : currentCols; if (!c || c.kind === "warm" || (solo && cols.length !== 1) || cols.some(q => q.rxRest)) return;
     rxRow = { c, solo, cols: currentCols, spec: cols.map(q => ({ notes: q.notes.map(n => n.midi), any: !!q.rxAnyOctave, bass: !!q.rxBass })),
@@ -71,7 +71,7 @@
     const ends = [], when = f.when.slice(), sr = f.sr; let sum = 0; f.chunks.forEach(c => { sum += c.length; ends.push(sum); });
     const clock = (sec) => { const at = sec * sr; let k = 0, b = ends.length - 1; while (k < b) { const m = (k + b) >> 1; if (ends[m] < at) k = m + 1; else b = m; } return when[k] - (ends[k] - at) / sr * 1000; };
     const place = (t) => { const k = when.findIndex(w => w >= t); if (k < 0) return null; const at = ends[k] / sr - (when[k] - t) / 1000; return at >= (k ? ends[k - 1] / sr : 0) - 0.002 ? at : null; };   // and back again
-    rxlRow(x, f.sr, f.spec, { count, on: f.on.map(place).filter(t => t != null), tune: rxTuneNow(), open: f.open, still: f.quiet = Math.min(f.quiet == null ? 0 : f.quiet, rxRoomNow() == null ? 0 : rxRoomNow()), usual: f.usual == null ? f.usual = rxLoudAsRule() : f.usual }).then(r => { f.asking = false; f.took.push(Math.round(performance.now() - t0)); if (r && r.cols) { r.cols.forEach(q => { if (q.t != null) q.at = clock(q.t); }); if (r.hits > 2 && r.cols.filter(q => q.st === "ok" && q.low > 1).length > 2) rxTuneSet(r.tune); } f.all = all && count >= f.on.length; if (rxRow === f && rxRowHere()) (f.solo ? rxSoloTake : rxRowTake)(r, f); });
+    rxlRow(x, f.sr, f.spec, { count, on: f.on.map(place).filter(t => t != null), tune: rxTuneNow(), open: f.open, still: f.quiet = Math.min(f.quiet == null ? 0 : f.quiet, rxRoomNow() == null ? 0 : rxRoomNow()), usual: f.usual == null ? f.usual = rxLoudAsRule() : f.usual }).then(r => { f.asking = false; f.took.push(Math.round(performance.now() - t0)); if (r && r.cols) { r.cols.forEach(q => { if (q.t != null) q.at = clock(q.t); }); if (r.hits > 2 && r.cols.filter(q => q.st === "ok" && q.low > 1).length > 2) rxTuneSet(r.tune); } f.all = all && count >= f.on.length; if (rxRow === f && rxRowHere()) { (f.solo ? rxSoloTake : rxRowTake)(r, f); rxUndoSync(); } });
   }
 
   /* What was heard, brought to the page. to: the last column that was certainly right. Everything before it has been played or passed. */

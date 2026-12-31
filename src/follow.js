@@ -6,19 +6,30 @@
      and what was left out, and the page is brought in line with it. The marks at the end rest on one last look at all of it.
      ===================================================================== */
   let rxRow = null, rxRowTune = null;   // how far the piano stands from 440, as the last rows found it
+  // how loud a key is here as a rule, from the last ones that were surely right: a key brushed by the hand is far softer, and most of what isn't a piano is too
+  const rxLoudKeys = [], rxLoudAsRule = () => { if (rxLoudKeys.length < 4) return null; const l = [...rxLoudKeys].sort((a, b) => a - b); return l[l.length >> 1]; };
+  function rxLoudLearn(r) { if (r && r.cols) r.cols.forEach(q => { if (q.st === "ok" && q.low > 1 && q.loud != null) { rxLoudKeys.push(q.loud); if (rxLoudKeys.length > 16) rxLoudKeys.shift(); } }); }
+  const rxTuneNow = () => rxRowTune != null ? rxRowTune : rxmTuneHist.length > 4 ? rxmTuneCents + 1200 * Math.log2(tuningA4Hz / 440) : null;   // from 440; null while it isn't known
+  const rxRoomNow = () => rxmFloorSeeded ? 20 * Math.log10(rxmFloor) : null;
+  // a piano stands where it stood yesterday, so its tuning is kept in the browser, apart from the record
+  const RX_PIANO = "reflex_piano"; try { const e = JSON.parse(localStorage.getItem(RX_PIANO) || "null"); if (e && Math.abs(e.tune) <= 55) rxRowTune = e.tune; } catch (_) {}
+  function rxTuneSet(t) { if (rxRowTune != null && Math.abs(t - rxRowTune) < 0.5) return; rxRowTune = Math.round(t * 10) / 10; try { localStorage.setItem(RX_PIANO, JSON.stringify({ tune: rxRowTune })); } catch (_) {} }
+  const rxTuned = []; function rxTuneLearn(r) { const q = r && r.cols && r.cols[0]; if (!q || q.st !== "ok" || q.low < 2 || q.key < 4) return; rxTuned.push(r.tune); if (rxTuned.length > 5) rxTuned.shift(); const l = [...rxTuned].sort((a, b) => a - b), m = l[l.length >> 1]; if (l.length > 2 && (rxRowTune == null || Math.abs(m - rxRowTune) > 6)) rxTuneSet(m); }
   const RX_SETTLE = 430;   // a key has to sound this long, in milliseconds, before it is judged with the rest
   function rxRowOpen() {
     rxRowShut();
     if (rxPlaying !== "lesson" || rxMemRhythm || currentCols.some(c => c.rxTie || !c.notes.length)) return;
     const c = rxMem.s && rxMem.s.cur, solo = currentCols.length < 3, cols = solo ? currentCols.slice(activeColIdx) : currentCols; if (!c || c.kind === "warm" || (solo && cols.length !== 1) || cols.some(q => q.rxRest)) return;
     rxRow = { c, solo, cols: currentCols, spec: cols.map(q => ({ notes: q.notes.map(n => n.midi), any: !!q.rxAnyOctave, bass: !!q.rxBass })),
-      chunks: [], when: [], n: 0, sr: 0, on: [], db: [], room: null, lastOn: 0, live: [], slip: [], keys: [], shown: new Set(), seen: 0, asking: false, asked: 0, last: null, told: -9, closing: false, took: [], sp: null };
+      chunks: [], when: [], n: 0, sr: 0, on: [], db: [], room: null, lastOn: 0, live: [], slip: [], keys: [], open: rxFacet(c.id) === "sc" && !solo, shown: new Set(), seen: 0, asking: false, asked: 0, last: null, told: -9, closing: false, took: [], sp: null };
     if (micActive && !micWorkletNode && micSourceNode && audioCtx) {   // no worklet here: a plain recorder does it
       const f = rxRow, sp = f.sp = audioCtx.createScriptProcessor(1024, 1, 1);
       sp.onaudioprocess = (e) => { if (rxRow === f) rxRowFeed(new Float32Array(e.inputBuffer.getChannelData(0))); };
       micSourceNode.connect(sp); sp.connect(micZeroGainNode || audioCtx.destination);
     }
   }
+  /* open: the first note of a scale is on the page only to say where to begin. Finding it is not part of the scale, so nothing that is heard before it
+     counts, and what was played instead of it only does if you went on from there. */
   function rxRowShut() {
     const f = rxRow; rxRow = null; if (!f || !f.sp) return;
     f.sp.onaudioprocess = null; try { micSourceNode.disconnect(f.sp); } catch (_) {} try { f.sp.disconnect(); } catch (_) {}
@@ -49,7 +60,9 @@
     }
     if (!f.chunks.length) return;
     const fresh = f.on.length > f.seen, wait = now - f.lastOn, since1 = fresh ? now - f.on[f.seen] : 0;
-    if (!f.asking && !f.done && (f.solo && f.closing ? now >= f.due : (fresh && (wait > RX_SETTLE || since1 > 900)) || (f.closing && !f.all && wait > RX_SETTLE))) rxRowAsk();
+    if (top >= Math.max(-58, f.room + 8)) f.heard = now;
+    const unsure = !fresh && !f.closing && !advancingTimer && f.heard > f.asked + 120 && now - f.asked > 650 && wait > RX_SETTLE && wait < 6000 && f.on.length > 0;
+    if (!f.asking && !f.done && (f.solo && f.closing ? now >= f.due : (fresh && (wait > RX_SETTLE || since1 > 900)) || unsure || (f.closing && !f.all && wait > RX_SETTLE))) rxRowAsk();
   }
   function rxRowAsk() {
     const f = rxRow, x = rxTakeSound(f), count = f.on.length, t0 = performance.now(); f.asking = true; f.seen = count; f.asked = t0;
@@ -57,7 +70,8 @@
     // from a place in the recording to the time it was
     const ends = [], when = f.when.slice(), sr = f.sr; let sum = 0; f.chunks.forEach(c => { sum += c.length; ends.push(sum); });
     const clock = (sec) => { const at = sec * sr; let k = 0, b = ends.length - 1; while (k < b) { const m = (k + b) >> 1; if (ends[m] < at) k = m + 1; else b = m; } return when[k] - (ends[k] - at) / sr * 1000; };
-    rxlRow(x, f.sr, f.spec, { count, tune: rxRowTune }).then(r => { f.asking = false; f.took.push(Math.round(performance.now() - t0)); if (r && r.cols) { r.cols.forEach(q => { if (q.t != null) q.at = clock(q.t); }); if (r.hits > 2 && r.cols.filter(q => q.st === "ok" && q.low > 1).length > 2) rxRowTune = r.tune; } f.all = all && count >= f.on.length; if (rxRow === f && rxRowHere()) (f.solo ? rxSoloTake : rxRowTake)(r, f); });
+    const place = (t) => { const k = when.findIndex(w => w >= t); if (k < 0) return null; const at = ends[k] / sr - (when[k] - t) / 1000; return at >= (k ? ends[k - 1] / sr : 0) - 0.002 ? at : null; };   // and back again
+    rxlRow(x, f.sr, f.spec, { count, on: f.on.map(place).filter(t => t != null), tune: rxTuneNow(), open: f.open, still: f.quiet = Math.min(f.quiet == null ? 0 : f.quiet, rxRoomNow() == null ? 0 : rxRoomNow()), usual: f.usual == null ? f.usual = rxLoudAsRule() : f.usual }).then(r => { f.asking = false; f.took.push(Math.round(performance.now() - t0)); if (r && r.cols) { r.cols.forEach(q => { if (q.t != null) q.at = clock(q.t); }); if (r.hits > 2 && r.cols.filter(q => q.st === "ok" && q.low > 1).length > 2) rxTuneSet(r.tune); } f.all = all && count >= f.on.length; if (rxRow === f && rxRowHere()) (f.solo ? rxSoloTake : rxRowTake)(r, f); });
   }
 
   /* What was heard, brought to the page. to: the last column that was certainly right. Everything before it has been played or passed. */
@@ -66,20 +80,32 @@
       // in a scale for both hands each note rings in the other, an octave away, so the right letter in another octave is never a slip there
       r.cols.forEach((q, i) => {
         if (!f.cols[i].rxHands) return; const same = (k) => f.spec[i].notes.some(m => rxMod(k - m, 12) === 0);
-        if (q.st === "wrong" && q.bad.every(same)) Object.assign(q, { st: "ok", bad: [], keys: f.spec[i].notes.slice(), low: 0.6 });
+        if (q.st === "wrong" && q.key > 1 && q.bad.every(same)) Object.assign(q, { st: "ok", bad: [], keys: f.spec[i].notes.slice(), low: 0.6 });
         if (q.tried && same(q.tried.k)) { q.tried = null; q.extra = Math.max(0, q.extra - 1); }
       });
-      f.last = r; let to = -1; r.cols.forEach((q, i) => { if (q.st === "ok" && q.low > 0) to = i; });
+      // nobody plays one note of a scale an octave off, so there the right letter is the right key
+      if (f.open) r.cols.forEach((q, i) => { const same = (k) => f.spec[i].notes.some(m => rxMod(k - m, 12) === 0); if (q.st === "wrong" && q.key > 1 && q.bad.length && q.bad.every(same)) Object.assign(q, { st: "ok", bad: [], keys: f.spec[i].notes.slice(), low: 0.6 }); if (q.tried && same(q.tried.k)) q.tried = null; });
+      /* The upper hand hides in the overtones of the lower one, so in a step or two it may not be heard, and that is let pass. When it goes on like that all
+         through, the hand is not playing. */
+      const two = r.cols.map((q, i) => f.cols[i].rxHands && q.told && q.told.length === 2 && (q.st === "ok" || (q.st === "part" && q.keys.length)) ? q : null), of = (h) => { const l = two.filter(Boolean).map(q => Math.max(-6, Math.min(6, q.told[h][1]))); return l.length > 2 ? l.reduce((a, v) => a + v, 0) / l.length : 0; }, low = of(0), high = of(1);
+      f.alone = low > 1 && high < -1.2 ? "left" : high > 1 && low < -1.2 ? "right" : "";
+      two.forEach(q => { if (!q) return; const y = q.told.map(d => d[1]); q.half = Math.min(...y) < 0 && Math.max(...y) > 0; if (q.half && f.alone) { q.st = "part"; return; } if (q.half ? q.st === "part" || q.low <= 0 : q.low <= 0 && q.told.every(d => d[2] < 0.5)) Object.assign(q, { st: "ok", keys: q.want.slice(), low: 0.6, key: Math.max(q.key, 0.6) }); });
+      // what was surely right in one look stays right, unless a later look is as sure that it wasn't
+      f.good = f.good || []; r.cols.forEach((q, i) => { if (q.st === "ok" && !q.half) f.good[i] = Math.max(f.good[i] || 0, Math.min(q.low, q.key)); });
+      f.last = r; let to = -1; const first = f.open && !activeColIdx && r.cols.length < 2, fine = (q) => q.st === "ok" && q.low > (first ? 1 : 0) && q.key > (first ? 2 : 0);   // before a scale has begun, all sorts may be heard
+      // to go past a note that wasn't heard right, what comes after it has to be beyond doubt: the next two, or one that is very sure
+      r.cols.forEach((q, i) => { if (!fine(q)) return; const gap = r.cols.slice(activeColIdx, i).some((p, k) => !fine(p) && !(p.st === "wrong" && p.meant && !(f.open && !(activeColIdx + k)))), after = r.cols.slice(i).filter(fine).length; if (!gap || to === i - 1 || after > 1 || (q.low > 2.5 && q.key > 2.5 && !(f.open && !activeColIdx))) to = i; });
       // right as far as it can tell, but not for certain. Played once more, and right again, that will do
       const here = r.cols[activeColIdx];
-      if (to < activeColIdx && here && here.st === "ok") { if (!f.twice || f.twice.i !== activeColIdx) f.twice = { i: activeColIdx, on: f.seen }; else if (f.seen > f.twice.on) to = activeColIdx; }
+      if (to < activeColIdx && here && here.st === "ok") { if (!f.twice || f.twice.i !== activeColIdx) f.twice = { i: activeColIdx, on: f.seen, at: here.at }; else if (f.seen > f.twice.on && here.at > f.twice.at + 150 && (!first || here.key > 0.5)) to = activeColIdx; }
       if (!f.closing) {
         while (rxRow === f && !f.closing && activeColIdx <= to && !f.done) {
           const i = activeColIdx, q = r.cols[i]; rxRowStep(i, q && q.st === "ok" ? q.keys : null);
         }
         const i = activeColIdx, q = r.cols[i];
         if (!f.closing && q && Math.abs(q.till - f.told) > 0.1) {
-          if (q.st === "wrong" && q.low < -1.5) { f.told = q.till; f.slip[i] = { t: q.t, got: q.bad[0], keys: q.keys }; rxRowMiss(q.keys, q.bad); }
+          if (f.open && !i) { if (q.st === "wrong" && q.low < -3 && q.meant && q.clear > 3 && !f.hint) { f.hint = true; setVerdict("neutral", `Start on ${rxNoteName(f.cols[0].notes[0])}`, null, ""); } }
+          else if (q.st === "wrong" && q.low < -1.5 && q.meant) { f.told = q.till; f.slip[i] = { t: q.t, got: q.bad[0], keys: q.keys }; rxRowMiss(q.keys, q.bad); }
           else if (q.st === "part" && q.keys.length && !f.slip[i]) { f.told = q.till; rxHeardChord(q.keys, [], true); }   // part of a chord: the rest can follow
         }
       }
@@ -94,10 +120,10 @@
     (f.taps = f.taps || []).push(midi); if (fits(at, midi)) return false;
     const T = f.taps, H = T.length, rows = []; let last = null;
     for (let i = 0; i < cols.length; i++) {
-      const back = i ? rows[i - 1] : [{ b: -1, s: 0, from: null }], r = []; let skip = null;
-      back.forEach(p => { if (!skip || p.s - 1.4 > skip.s) skip = { i, b: p.b, s: p.s - 1.4, from: i ? p : null, out: true }; });
+      const back = i ? rows[i - 1] : [{ b: -1, s: 0, from: null }], r = [], skips = new Map();   // a note left out is remembered with where the keys stood, or two in a row would throw off all that follows
+      back.forEach(p => { const q = skips.get(p.b); if (!q || p.s - 1.4 > q.s) skips.set(p.b, { i, b: p.b, s: p.s - 1.4, from: i ? p : null, out: true }); });
       for (let b = 0; b < H; b++) { let top = null; back.forEach(p => { if (p.b >= b) return; const v = p.s - 0.6 * (b - p.b - 1) + (fits(i, T[b]) ? 1 : -0.35); if (!top || v > top.s) top = { i, b, s: v, from: i ? p : null }; }); if (top) { r.push(top); const v = top.s - 0.6 * (H - 1 - b); if (!last || v > last.v) last = { q: top, v }; } }
-      r.push(skip); rows.push(r);
+      r.push(...skips.values()); rows.push(r);
     }
     const to = last ? last.q : null; if (!to || to.i <= at || to.b !== H - 1 || !fits(to.i, midi)) return false;
     const path = []; for (let q = to; q; q = q.from) path[q.i] = q;
@@ -132,16 +158,21 @@
   }
   function rxRowEnd() {
     const f = rxRow; if (!f || f.done) return; f.done = true;
-    const r = f.last, n = f.cols.length, c = f.c, marks = [];
+    const r = f.last, n = f.cols.length, c = f.c, marks = []; rxLoudLearn(r);
     if (advancingTimer) { clearTimeout(advancingTimer); advancingTimer = null; }
+    /* A step of a scale that wasn't heard: was it left out? A scale goes along evenly, so if it took as long to the next one as two steps take, a key went
+       down in between, and it was Reflex that missed it. */
+    c.oneHand = f.alone || "";
+    const at = (i) => { const q = r && r.cols && r.cols[i]; return q && q.st === "ok" && q.at ? q.at : null; }, steps = []; for (let i = 1; i < n; i++) if (at(i) && at(i - 1)) steps.push(at(i) - at(i - 1)); steps.sort((a, b) => a - b);
+    const pace = steps[steps.length >> 1], rowHeld = (i) => { let a = i - 1, b = i + 1; while (a >= 0 && !at(a)) a--; while (b < n && !at(b)) b++; return !!pace && a >= 0 && b < n && (at(b) - at(a)) / pace > b - a - 0.45; };
     for (let i = 0; i < n; i++) {
       const q = r && r.cols && r.cols[i], sure = f.live[i], had = f.slip[i], was = (c.marks || [])[i] || { ok: true, ms: 0 }; let slip = null;
       if (!r || !r.cols) { marks.push({ ok: was.ok && !had && !f.cols[i].rxMiss && !f.shown.has(i), ms: was.ms, got: had ? had.got : was.got == null ? null : was.got, keys: null, out: !!f.cols[i].rxMiss && !had }); continue; }   // tapped, or from a cable: every key is certain
-      if (q && q.st === "wrong" && -q.low > (sure ? 1 : 0.5)) slip = { got: q.bad[0], keys: q.keys };
+      if (q && q.st === "wrong" && q.meant && -q.low > ((f.good || [])[i] > 2 ? 3 : sure ? 1 : 0.5)) slip = { got: q.bad[0], keys: q.keys };
       else if (q && q.tried && q.tried.z > (sure ? 2 : 1.2)) slip = { got: q.tried.k, keys: q.tried.keys };
       else if (had && !(q && q.st === "ok" && !q.extra && !r.again)) slip = had;                // told on the way. With nothing left over before the right key, it was a mishearing
-      else if (f.keys[i] && (!q || q.extra > 0 || (q.low < 2.5 && Math.abs(f.keys[i].at - (q.at || 0)) < 700 && !sure))) slip = { got: f.keys[i].k };   // the quick listener heard another key there, and this one is not sure
-      else if (!sure && f.cols[i].rxMiss) slip = { got: null };
+      else if (f.alone && f.cols[i].rxHands && !(q && q.st === "ok" && !q.half)) slip = { got: null };   // only one hand was playing
+      else if (!sure && f.cols[i].rxMiss && !((f.good || [])[i] > 1) && !(f.open && (!i || rowHeld(i)))) slip = { got: null };
       // the right letter in another octave, and then where it is written, is no more a slip here than when a note is asked alone
       if (slip && slip.got != null && q && q.st === "ok" && f.spec[i].notes.length === 1 && rxMod(slip.got - f.spec[i].notes[0], 12) === 0) slip = null;
       const p = i && r && r.cols && r.cols[i - 1], ms = q && q.at && (i ? p && p.at : true) ? q.at - (i ? p.at : Math.max(c.dealt || 0, c.t0 || 0)) : was.ms, wrongAtEnd = slip && !(q && q.st === "ok") && (f.cols[i].rxMiss || (q && q.st === "wrong"));
@@ -169,13 +200,13 @@
   function rxSoloEnd() {
     const f = rxRow; if (!f || f.done) return; f.done = true;
     if (advancingTimer) { clearTimeout(advancingTimer); advancingTimer = null; }
-    f.go();
+    rxLoudLearn(f.last); rxTuneLearn(f.last); f.go();
   }
   function rxSoloTake(r, f) {
     const q = r && r.cols && r.cols[0], col = currentCols[activeColIdx]; f.last = r; if (!col || f.done) return;
     if (f.closing) {
       if (f.asked < f.due) return;   // asked before the key that settled it
-      const odd = q && q.st === "wrong" && (q.low < -3 || rxAbsent(q)), short = q && q.st === "part" && q.keys.length && q.low < -7;   // it takes more to go against the first listener
+      const odd = q && q.st === "wrong" && (q.low < -3 || rxAbsent(q)) && rxWrongSure(q) > 1, short = q && q.st === "part" && q.keys.length && q.low < -7;   // it takes more to go against the first listener
       if (!odd && !short) { rxSoloEnd(); return; }
       if (advancingTimer) { clearTimeout(advancingTimer); advancingTimer = null; }
       f.closing = false; f.c.at = 0; col.notes.forEach(n => { n.solved = false; n.at = null; });
@@ -183,10 +214,18 @@
       return;
     }
     if (!q || q.at == null || advancingTimer || overlayState || f.saidAt > q.at) return;   // the quick listener has already spoken of this one
-    if (rxmOnsetTs < q.at - 250 && !(q.st === "wrong" && q.low < -5 && q.clear > 3)) return;   // it heard no key at all, so this one has to be beyond doubt
-    if (q.st === "ok" && q.low > 1.5) { f.at = Math.min(performance.now(), q.at + 250); if (col.notes.length > 1) completeSimultaneousChordFromMic(q.keys); else handleDetectedPitch(q.keys[0], "row"); }
-    else if (q.st === "wrong" && (q.low < -1 || rxAbsent(q)) && (q.clear > 1 || q.told.filter(d => d[1] > 1 && d[2] < 0).length > 1)) rxSoloSay(q);   // a key for certain, or one beside two of the chord's own
-    else if (q.st === "part" && q.keys.length && q.told.every(d => !q.keys.includes(d[0]) || d[1] > 3)) rxHeardChord(q.keys, [], true);
+    if (rxmOnsetTs < q.at - 250 && !(q.low > 3 && q.key > 3) && !(q.st === "wrong" && q.low < -5 && q.clear > 3)) return;   // it heard no key at all, so this one has to be beyond doubt
+    if (q.st === "ok" && q.low > 1 && q.key > 0.5) { f.at = Math.min(performance.now(), q.at + 250); if (col.notes.length > 1) completeSimultaneousChordFromMic(q.keys); else handleDetectedPitch(q.keys[0], "row"); }
+    else if (q.st === "wrong" && q.low < -0.5 && rxWrongSure(q) > 0) rxSoloSay(q);
+    else if (q.st === "part" && q.keys.length && !(Math.abs(q.at - (f.partAt || 0)) < 90) && q.told.every(d => !q.keys.includes(d[0]) || d[1] > 3)) { f.partAt = q.at; rxHeardChord(q.keys, [], true); }
+  }
+  /* How sure it is that a wrong key went down, and not a word or a knock: from the odds that the key asked for was struck (d[1]), that another was in its place
+     (d[2]), that this one was struck at all (clear), and that it was a key of any kind (key). In a chord the keys beside it speak for it too. The weights come from
+     some thousand made-up questions with noises and wrong keys in them. Above 0 it is told. */
+  function rxWrongSure(q) {
+    const odd = q.told.filter(d => q.bad.includes(d[3])), d = (odd.length ? odd : q.told).reduce((a, b) => b[2] > a[2] ? b : a), rest = q.told.filter(e => e !== d).map(e => Math.max(-6, Math.min(6, e[1])));
+    const y = Math.max(d[1], -12), z = Math.min(d[2], 14), c = q.clear < 90 ? Math.min(q.clear, 10) : -6, k = Math.min(q.key, 10);
+    return rest.length ? -0.14 * y + 0.25 * z + 0.23 * c + 0.27 * k + 0.81 * rest.reduce((a, v) => a + v, 0) / rest.length - 4.3 : 0.15 * y + 0.21 * z + 0.66 * c + 0.54 * k - 4.05;
   }
   // the key that was asked for is plainly not there, and another is
   const rxAbsent = (q) => q.told.some(d => d[2] > 0.5 && d[1] < -8);

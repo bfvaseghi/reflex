@@ -356,6 +356,7 @@
       const said = m.keys && m.keys.length > 2 ? rxKeysSaid(col, m.keys) : null, got = said && said.known ? rxNice(said.known.symbol || said.said) : rxWrongName(m.got, rxNoteName(col.notes[0]), flats);
       wrong.push(said && said.known ? got === asked ? "" : `${got} for ${asked}` : `${got} in ${asked}`);
     });
+    if (scale && c.oneHand) return `Reflex only heard your ${c.oneHand} hand.`;
     const w = wrong.filter(Boolean); if (!w.length && !out.length) return "";
     if (w.length + out.length > 2) return "";
     return `You ${[w.length ? `played ${rxAndList(w)}` : "", out.length ? `left out ${rxAndList(out)}` : ""].filter(Boolean).join(" and ")}.`;

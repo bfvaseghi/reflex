@@ -10,7 +10,7 @@
 |---|---|
 | `1.wav`, `2.wav`, … | up to 30 seconds before each tap, one channel, 16 bits, at the rate the phone recorded in |
 | `1.json`, `2.json`, … | what was going on, with every time in seconds from the start of the sound |
-| `record.json` | the practice record, the same as Settings, Backup file, Save |
+| `record.json` | the practice record, the same as Settings, Backup file, Save (from the trial, add `--trial` when reading a backup file) |
 
 In each `.json`:
 
@@ -73,4 +73,8 @@ Fixing what is misheard needs no asking. Anything he would see change on the scr
 
 ## Tell him
 
-Which sounds there were, what was really played in each and what Reflex took it for, what is different now, and what still goes wrong. A few plain sentences will do. If the record is there, he will also want to know whether the lessons are working: of the things asked again after a night, a week and four weeks, how many were right, against the 90% that FSRS aims for.
+Which sounds there were, what was really played in each and what Reflex took it for, what is different now, and what still goes wrong. A few plain sentences will do. He will also want to know whether the lessons are working, and the record in the file can say:
+
+    python3 tools/heard.py reflex-misheard-2026-12-31.zip --record      or a backup file, reflex-progress-DATE.json
+
+Of the things asked again after a night, a week and four weeks, it counts how many were right. FSRS aims for 90%. Well under that at any wait, over a hundred answers or so, means the schedule or the teaching is off, and a week or two of answers is too little to say.

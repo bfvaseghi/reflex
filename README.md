@@ -12,9 +12,10 @@ Live at https://bfvaseghi.github.io/reflex/
 
 | | |
 |---|---|
-| `index.html`, `sw.js`, `manifest.webmanifest`, fonts, icons, libraries, `piano.bin` | the live page: version 10.4, with everything on the lesson page standing still, rhythm out of the lessons, FSRS choosing the days, and a new ear since December 30, 2026. Its source is the branch `live10-still` |
-| `new/` | version 11.5, to try before it goes live |
+| `index.html`, `sw.js`, `manifest.webmanifest`, fonts, icons, libraries, `piano.bin` | the live page: version 10.5, with everything on the lesson page standing still, rhythm out of the lessons, FSRS choosing the days, a new ear since December 30, 2026, and a “Misheard” that keeps the sound since December 31. Its source is the branch `live10-still` |
+| `new/` | version 11.6, to try before it goes live |
 | `src/`, `build.py` | version 11’s parts (version 9’s are at commit 8dbe3f6) |
+| `MISHEARD.md`, `tools/` | what to do with a sound that was misheard, and what it takes to do it |
 | `licenses/` | the licenses of the type, the icons, the piano and the lead sheets |
 
 ## How it looks
@@ -106,6 +107,8 @@ The quick listener asks the same network about the last half second before it tu
 `src/follow.js` is what ties a row to the page. After every key the whole row is listened to again, so a wrong key that is played on from, one that is put right, or a note left out doesn’t throw off what comes after it. However long you stop in the middle, what was played before it still counts. The row listener works out the piano’s tuning for itself, because the quick one can be up to a third of a half step out on a bright piano, and a chord that sounds right to it twice in a row passes even when it isn’t certain. A missed note is red, the ones around it stay green, and the last look at the whole of it decides the marks.
 
 A note or chord asked on its own gets the same second look. It turns green as soon as the quick listener is sure, and a quarter of a second later the other one has heard whether every key was right, before the answer counts. The time an answer took is measured to the moment it was played.
+
+**When it mishears**, “Misheard” throws out the question on the page, if a wrong note was told, part of it has been played, or a key was struck and nothing came of it. Otherwise it takes back the answer before it. Either way it keeps the last 30 seconds of sound, with what was asked and what was made of it (`src/misheard.js`). The sounds stay in the browser, eight at the most and none for longer than a month, until the page that ends the lesson, or Settings, hands them over as one file made for Claude: from the share sheet on a phone, as a download elsewhere. Nothing is sent by itself. `MISHEARD.md` says what to do with such a file, and `tools/heard.py` plays it back through the page.
 
 ## A lesson left partway
 

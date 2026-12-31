@@ -249,6 +249,9 @@ kbd{font:600 14px var(--font);background:var(--seg);border-radius:7px;padding:2p
 .res-act{display:flex;gap:10px;margin:26px var(--gut) 0;justify-content:center}
 .res-act > *{flex:1 1 0;max-width:260px;min-height:58px;font-size:19px;border-radius:29px;padding:0 14px}
 .res-more{margin:26px var(--gut) 0;text-align:left}
+/* what was misheard, to be handed to Claude */
+.res-heard{box-sizing:border-box;width:calc(100% - 2*var(--gut));max-width:530px;margin:22px auto 0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 12px 12px 18px;border-radius:24px;background:var(--p1);box-shadow:inset 0 0 0 1.5px var(--line);text-align:left}
+.res-heard b{display:block;font-size:17.5px;font-weight:600;line-height:1.25} .res-heard small{display:block;font-size:15.5px;color:var(--mute);line-height:1.3} .res-heard .btn-soft{flex:none} .res-heard.hidden{display:none}
 .lists{border-top:1px solid var(--line)}
 .lists > div{padding:14px 0;border-bottom:1px solid var(--line)}
 .lists h3{font-size:17px;font-weight:600;margin-bottom:9px}
@@ -547,5 +550,6 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
 /* the three buttons are always there and always look the same; one with nothing to do says so when it is pressed */
 .is-lesson .panel-tools .btn-tool.hidden{display:inline-flex!important} .is-lesson .panel-tools #pulseBtn,.is-lesson .panel-tools:has(#mainMicCta:not(.hidden)) .btn-tool{display:none!important}
 .is-lesson .panel-tools{box-sizing:border-box;min-height:68px;padding-top:2px;padding-bottom:10px;align-items:center;align-content:center;flex-wrap:nowrap}
-@media (min-width:640px) and (min-height:521px){.is-lesson .panel-in{box-sizing:border-box;height:116px;min-height:0} .is-lesson .panel-say{height:62px}}
-@media (max-height:520px) and (orientation:landscape) and (max-width:1000px){.is-lesson .st-head{padding-top:0} .is-lesson .panel-say{height:80px} .is-lesson .panel-tools{flex-wrap:wrap;min-height:102px;padding:0}}
+@media (min-width:640px) and (min-height:521px){.is-lesson .panel-in{box-sizing:border-box;height:116px;min-height:0} .is-lesson .panel-say{height:62px;flex:1 1 0;min-width:0} .is-lesson .panel-tools{flex:none}}
+@media (min-width:640px) and (max-width:900px) and (min-height:521px){.is-lesson .btn-tool{padding:0 14px 0 11px;font-size:16px;gap:6px}}
+@media (max-height:520px) and (orientation:landscape) and (max-width:1000px){.is-lesson .st-head{padding-top:0} .is-lesson .panel-say{height:80px;align-self:stretch} .is-lesson .panel-tools{flex-wrap:wrap;min-height:102px;padding:0}}

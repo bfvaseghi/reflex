@@ -18,6 +18,7 @@ parts live in src/ and this joins them:
     src/memorize.js      a page for each topic: learn the next few, be tested, or pick
     src/follow.js        following you through a row or a scale: where you are, what slipped, what was put right
     src/ear.json         the weights of the two small networks that judge which key was struck
+    src/misheard.js      “Misheard”: the last half minute of sound, kept and handed over so the listening can be put right
     src/rows.js          notes and chords in a row: which rows, how they count, and the lead sheet
     src/hits.js          the chords you know in songs: which songs, in which key, on the staff or by name
     src/hits-data.js     the songs, each with the four chords it goes round on
@@ -57,7 +58,7 @@ def put(text, mark, body):
 app = read("app.js")
 app = put(app, "/*@@EAR@@*/", "const RX_EAR = " + read("ear.json").strip() + ";")
 app = put(app, "/*@@PIECES@@*/", read("pieces-data.js").rstrip("\n").lstrip())
-app = put(app, "/*@@SCREENS@@*/", read("draw.js").rstrip("\n") + "\n" + read("screens.js").rstrip("\n") + "\n" + read("fsrs.js").rstrip("\n") + "\n" + read("stats.js").rstrip("\n") + "\n" + read("memorize.js").rstrip("\n") + "\n" + read("follow.js").rstrip("\n") + "\n" + read("rows.js").rstrip("\n") + "\n" + read("hits-data.js").rstrip("\n") + "\n" + read("hits.js").rstrip("\n") + "\n" + read("lesson.js").rstrip("\n") + "\n" + read("quiz.js").rstrip("\n") + "\n" + read("path.js").rstrip("\n") + "\n" + read("songs-data.js").rstrip("\n") + "\n" + read("tunes-data.js").rstrip("\n") + "\n" + read("lines.js").rstrip("\n"))
+app = put(app, "/*@@SCREENS@@*/", read("draw.js").rstrip("\n") + "\n" + read("screens.js").rstrip("\n") + "\n" + read("fsrs.js").rstrip("\n") + "\n" + read("stats.js").rstrip("\n") + "\n" + read("memorize.js").rstrip("\n") + "\n" + read("follow.js").rstrip("\n") + "\n" + read("misheard.js").rstrip("\n") + "\n" + read("rows.js").rstrip("\n") + "\n" + read("hits-data.js").rstrip("\n") + "\n" + read("hits.js").rstrip("\n") + "\n" + read("lesson.js").rstrip("\n") + "\n" + read("quiz.js").rstrip("\n") + "\n" + read("path.js").rstrip("\n") + "\n" + read("songs-data.js").rstrip("\n") + "\n" + read("tunes-data.js").rstrip("\n") + "\n" + read("lines.js").rstrip("\n"))
 stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M%S")
 app = re.sub(r'const mine = "[^"]*";', f'const mine = "{stamp}";', app)
 version = re.search(r'const APP_BUILD_VERSION = "([^"]+)"', app).group(1)

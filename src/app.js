@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const APP_BUILD_VERSION = "11.5";
+  const APP_BUILD_VERSION = "11.6";
   const MY_BOOT_GEN = (window.__REFLEX_GEN__ = (window.__REFLEX_GEN__ || 0) + 1);
 
   /* =====================================================================
@@ -2339,7 +2339,8 @@
         r.push(...skips.values()); rows.push(r);
       }
       let last = null; rows.forEach(r => r.forEach(q => { if (!q.cell) return; const s = q.s + over(q.b + 1, H); if (!last || s > last.v) last = { q, v: s }; }));
-      if (!last) return none;
+      const struckAt = () => hits.map(h => [+h.t.toFixed(2), h.top1, +h.key.toFixed(1)]);
+      if (!last) return Object.assign(none, { struck: struckAt() });
       const path = []; for (let q = last.q; q; q = q.from) path[q.i] = q;
       // what was played at each column, judged in order, with what really sounded before it
       const judge = (keys, where, prev, ring, any) => {
@@ -2395,7 +2396,7 @@
       // the last thing heard, if it was neither the note nor any key it could name, is a noise
       // and so, until you have gone on from it, is the last key over again: a string swelling, or the same key struck twice
       let at = out.length - 1; while (at >= 0 && (out[at].st === "none" || out[at].st === "left out" || (out[at].st === "wrong" && out[at].key < 0) || (at && out[at].st === "wrong" && out[at - 1].keys && out[at].keys.every(k => out[at - 1].keys.includes(k))))) at--;
-      return { at, cols: out.slice(0, at + 1), hits: H, again, last: hits[H - 1].t, end, tune, score: last.v };
+      return { at, cols: out.slice(0, at + 1), hits: H, again, last: hits[H - 1].t, end, tune, score: last.v, struck: struckAt() };
     }
     // where between two moments the sound rises most: the start of something struck there
     function moment(x, sr, from, to) {
@@ -5242,7 +5243,7 @@
      A phone often drops a page once you have been in another app for a while. So where the lesson stands is written down after every
      answer and every line read, and when you come back the same day it goes on from there. One left around midnight goes on for three
      hours more, and still counts for the day it was begun. */
-  const RX_OPEN_KEY = STORAGE_KEY + "_open", RX_OPEN_FROM = [APP_BUILD_VERSION, "11.4", "11.3", "11.2", "11.1"];   // versions whose lessons have the same parts, so one begun in any of them goes on here
+  const RX_OPEN_KEY = STORAGE_KEY + "_open", RX_OPEN_FROM = [APP_BUILD_VERSION, "11.5", "11.4", "11.3", "11.2", "11.1"];   // versions whose lessons have the same parts, so one begun in any of them goes on here
   function rxLessonKeep() {
     const s = rxMem.s; if (!s || s.only || s.practice || !(s.n > 0) || (s.ending && !(s.reading && !s.reading.over))) return;
     s.touched = Date.now();
@@ -5342,7 +5343,7 @@
     }
     return cols;
   }
-  function rxMemWrong(midi, said) { const c = rxMem.s && rxMem.s.cur; if (!c) return; if (rxRow) rxRow.saidAt = performance.now(); if (c.kind === "row" && c.slip == null) c.slip = midi; if (c.wrong.length < 6) { c.wrong.push(midi); if (said && !c.said) c.said = said; } }
+  function rxMemWrong(midi, said) { const c = rxMem.s && rxMem.s.cur; if (!c) return; rxSaw("told wrong", { key: midi, step: activeColIdx, said }); if (rxRow) rxRow.saidAt = performance.now(); if (c.kind === "row" && c.slip == null) c.slip = midi; if (c.wrong.length < 6) { c.wrong.push(midi); if (said && !c.said) c.said = said; } }
 
   /* ---------- every cold test goes on the item's own record ----------
      The day, whether it was right, how long it took, and how many days it had had to last. The Progress page is worked out
@@ -5419,7 +5420,7 @@
   }
   function rxKnewIt(s, id) { const m = rxM(); rxMeet(id, 2); m.daily.knew = (m.daily.knew || 0) + 1; s.knew.push(id); if (s.only) s.only.knew.push(id); }
   // whatever goes wrong in keeping the books, the next question still comes
-  function rxMemClose() { try { return rxMemDone(); } catch (e) { console.error(e); return 900; } }
+  function rxMemClose() { const c = rxMem.s && rxMem.s.cur, was = !c || c.done; try { return rxMemDone(); } catch (e) { console.error(e); return 900; } finally { if (!was && c.done) rxSawAnswer(c); } }
   function rxMemDone() {
     const s = rxMem.s; if (!s || !s.cur) return 0;
     if (s.ending || s.cur.done) return 0;
@@ -5532,18 +5533,19 @@
   function rxUndoLeft() { const s = rxMem.s; return s ? (s.exam ? 3 : 8) - (s.undos || 0) : 0; }
   function rxUndoSync() {
     const s = rxMem.s, c = s && s.cur, b = document.getElementById("rxMicUndoBtn"); if (!b) return;
-    const missing = !!(c && !c.done && c.wrong.length && c.kind !== "study" && c.kind !== "warm"), recent = !!(s && s.undo && Date.now() - s.undo.at < RX_UNDO_MS);
+    const missing = !!(c && !c.done && (c.wrong.length || rxUnheard())), recent = !!(s && s.undo && Date.now() - s.undo.at < RX_UNDO_MS);
     b.classList.toggle("hidden", !(rxPlaying === "lesson" && s && !s.ending && rxUndoLeft() > 0 && (missing || recent)));
   }
   /* In a row only the place it got wrong is forgotten: what was right in it stands, and in the middle of one you play on from where you are. That place
      is not turned into a pass either. A test in it stays due, and anything else is asked again. */
   function rxRowForgive() {
-    const s = rxMem.s, c = s.cur, f = rxRow, cols = currentCols; let i = activeColIdx;
-    while (i >= 0 && !cols[i].rxMiss && !(f && f.slip[i])) i--;
+    const s = rxMem.s, c = s.cur, f = rxRow, cols = currentCols, stuck = !c.wrong.length; let i = activeColIdx;
+    if (!stuck) while (i >= 0 && !cols[i].rxMiss && !(f && f.slip[i])) i--;
     if (i < 0) i = activeColIdx;
     s.undos = (s.undos || 0) + 1; (c.free = c.free || {})[i] = 1; c.wrong = []; c.slip = null; c.said = null; cols[i].rxMiss = false; hadMissOnCol = false; ghostNote = null; rxAns = null;
     if (f) { f.slip[i] = null; f.keys[i] = null; f.told = f.last && f.last.cols && f.last.cols[i] ? f.last.cols[i].till : f.told; }
-    renderVexFlowScore(); updateHudAndStrips(); setVerdict("neutral", i < activeColIdx ? "Dropped. Go on from here." : "Dropped. Play it and go on.", null, rxMisheardTip(s)); rxUndoSync();
+    renderVexFlowScore(); updateHudAndStrips(); if (stuck) { rxRowStep(i, null); cols[i].rxMiss = false; if (c.done || rxMem.s.cur !== c) return; }   // it can't be heard, so the line goes on without it
+    setVerdict("neutral", stuck && i >= cols.length - 1 ? "Dropped." : stuck || i < activeColIdx ? "Dropped. Go on from here." : "Dropped. Play it and go on.", null, ""); rxUndoSync();
   }
   // a wrong note that was never played: the question is dropped and nothing is recorded
   function rxMemSkip() {
@@ -5552,23 +5554,23 @@
     s.undos = (s.undos || 0) + 1; c.done = true;
     if (s.exam && s.phase === "exam") s.exam.queue.push(c.pick.e);
     else if (s.only && s.only.mode === "test") s.only.queue.push(c.pick.e);
-    else if (s.only && c.kind === "try") s.only.learn.unshift(c.id);
+    else if (s.only && c.kind === "try") s.only.learn.splice(c.wrong.length ? 0 : 1, 0, c.id);
     else if (c.kind === "step" && s.steps.includes(c.pick.step)) c.pick.step.at = s.n + 5;
     else if (c.pick.again) s.steps.forEach(x => { if (c.pick.as[x.id]) x.at = s.n + 3; });
     else if (!rxTested(c.pick, c.kind)) rxPutBack(s, c.pick);   // a test stays due, and is asked cold another day
     dealPrompt();
-    setVerdict("neutral", rxDropped(s, c), null, rxMisheardTip(s));
+    setVerdict("neutral", rxDropped(s, c), null, "");
     rxUndoSync();
   }
   // whether there was a test in it
   const rxTested = (pick, kind) => kind === "test" || Object.values(pick.as || {}).includes("test");
   const rxMisheardTip = (s) => s.undos === 2 ? "If that keeps happening, try “Piano and room” in Settings." : "";
-  function rxDropped(s, c) { const row = c.kind === "row"; return (s.exam && s.phase === "exam") || (s.only && s.only.mode === "test") ? "Dropped. It comes back at the end." : rxTested(c.pick, c.kind) ? `Dropped. ${row ? "What was due stays due" : "It stays due"} for your next lesson.` : c.kind === "try" || (row && c.pick.from) ? "Dropped. You’ll be asked again." : "Dropped."; }
+  function rxDropped(s, c) { const row = c.kind === "row"; return (s.exam && s.phase === "exam") || (s.only && s.only.mode === "test") ? "Dropped. It comes back at the end." : rxTested(c.pick, c.kind) ? `Dropped. ${row ? "What was due stays due" : "It stays due"} for your next lesson.` : c.kind === "try" || (row && c.pick.from) ? "Dropped. You’ll be asked again." : c.kind === "study" ? "Dropped. You’ll see it again." : c.kind === "warm" ? "On to the first one." : "Dropped."; }
   function rxMemUndo() {
     const s = rxMem.s, u = s && s.undo;
-    if (!s || s.ending || rxUndoLeft() <= 0) { rxUndoSync(); return; }
-    if (s.cur && !s.cur.done && s.cur.wrong.length) { rxMemSkip(); return; }
-    if (!u || Date.now() - u.at > RX_UNDO_MS) { rxUndoSync(); return; }
+    if (!s || s.ending || rxUndoLeft() <= 0) { rxUndoSync(); return ""; }
+    if (s.cur && !s.cur.done && (s.cur.wrong.length || rxUnheard())) { const why = s.cur.wrong.length ? "a wrong note" : "not heard"; rxMemSkip(); return why; }
+    if (!u || Date.now() - u.at > RX_UNDO_MS) { rxUndoSync(); return ""; }
     const held = !!(s.cur && s.cur.done);   // its answer is still on view, so the next question hasn't come yet
     const some = !!u.marks && u.marks.some(x => x.ok) && u.marks.some(x => !x.ok && !x.skip);   // a row in which only some of it is in doubt
     const m = rxM();
@@ -5591,7 +5593,7 @@
     s.steps = u.steps; s.drill = u.drill;
     if (u.only && s.only) { Object.assign(s.only, u.only); if (s.only.mode === "test" && u.pick.e && !some) s.only.queue.push(u.pick.e); }
     if (u.drillObj) { u.drillObj.x.run = u.drillObj.run; u.drillObj.x.reps = u.drillObj.reps; }
-    const msg = some ? "Dropped. The rest of the line counts." : u.exam ? "Dropped. It comes back at the end." : rxDropped(s, u);
+    const away = !held && !shown, msg = some ? away ? "Dropped from your last line. The rest of it counts." : "Dropped. The rest of the line counts." : away ? `Your last ${u.kind === "row" ? "line" : "answer"} is dropped.` : u.exam ? "Dropped. It comes back at the end." : rxDropped(s, u);   // when the question on the page stays, it says which one went
     if (u.exam && s.exam) {
       const ex = s.exam;
       ex.done = u.exam.done; ex.fast = u.exam.fast; ex.miss = u.exam.miss;
@@ -5607,8 +5609,9 @@
     s.undos = (s.undos || 0) + 1; s.undo = null;
     saveState(); rxLessonKeep();
     if (held) rxMemNext(); else if (shown) { s.cur.done = true; dealPrompt(); } else updateHudAndStrips();
-    setVerdict("neutral", msg, null, rxMisheardTip(s));
+    setVerdict("neutral", msg, null, "");
     rxUndoSync();
+    return "the answer before";
   }
   function rxExamClose(ex, run) {
     if (ex.closed) return;
@@ -7859,6 +7862,7 @@
   }
 
   function completeSimultaneousChordFromMic(keys) {
+    rxSaw("heard", { keys: keys || currentCols[activeColIdx] && currentCols[activeColIdx].notes.map(n => n.midi), step: activeColIdx });
     const now = performance.now();
     if (advancingTimer || overlayState || !currentCols[activeColIdx]) return;
     markGuidedActivity();
@@ -7898,6 +7902,7 @@
   function rxHeardChord(keys, odd, sure) {
     const col = currentCols[activeColIdx];
     if (!col || advancingTimer || overlayState || rxTakeOn) return;
+    rxSaw("heard", { keys, odd, step: activeColIdx, by: sure ? "closer look" : "mic" });
     if (!sure && rxRowOn()) { if (odd.length && keys.length >= Math.min(3, col.notes.length)) rxRow.keys[activeColIdx] = { k: odd[0], at: performance.now() }; return; }   // in a row, what isn't right yet is told once the whole row has been listened to again
     const pc = m => ((m % 12) + 12) % 12, { said, known, name } = rxKeysSaid(col, keys);
     // spelled as in the chord he played: E♭ in C minor, C♯ in A major
@@ -7999,6 +8004,7 @@
   function handleDetectedPitch(midi, source) {
     if (rxTakeOn) { if (source !== "mic" && source !== "row") rxTakeKey(midi, source); return; }
     if (rxCard) { if (source !== "mic" && source !== "row") rxCardEnd(); return; }   // the card at the start of a step: a key goes on, and answers nothing
+    rxSaw("heard", { key: midi, step: activeColIdx, by: source });
     if (source === "mic") {
       const rxCol = currentCols[activeColIdx];
       if (rxCol && rxCol.notes.length > 1 && midi < Math.min(...rxCol.notes.map(n => n.midi)) - 7) return;
@@ -8190,7 +8196,7 @@
     promptStartTs = performance.now();
     updateHudAndStrips();
     renderVexFlowScore();
-    rxQuiet();
+    rxQuiet(); rxUndoSync();
   }
   function completeCurrentColumn(now, lastMidi, preferFlats) {
     if (rxSoloOn() && !rxRow.done && rxSoloClose(() => completeCurrentColumn(now, lastMidi, preferFlats))) return;
@@ -9839,7 +9845,7 @@
   }
 
   // A short record of what the listener decided, and the last 30 seconds of mic audio, for troubleshooting.
-  const rxmDiag = { log: [], rec: null, recPos: 0, recFull: false, mic: null };
+  const rxmDiag = { log: [], rec: null, recPos: 0, recFull: false, run: 0, at: 0, mic: null };   // run: how many samples there have been since the last gap; at: when the last of them came
   function rxmDiagLog(now, r) {
     if (!r.entry && r.accept == null) return;
     const e = r.entry;
@@ -9851,8 +9857,10 @@
   function rxmRecPush(samples) {
     if (!audioCtx) return;
     const len = Math.round(audioCtx.sampleRate * 30);
-    if (!rxmDiag.rec || rxmDiag.rec.length !== len) { rxmDiag.rec = new Int16Array(len); rxmDiag.recPos = 0; rxmDiag.recFull = false; }
-    const rec = rxmDiag.rec; rxmTaken += samples.length;
+    if (!rxmDiag.rec || rxmDiag.rec.length !== len) { rxmDiag.rec = new Int16Array(len); rxmDiag.recPos = 0; rxmDiag.recFull = false; rxmDiag.run = 0; }
+    const rec = rxmDiag.rec, now = performance.now(); rxmTaken += samples.length;
+    if (now - rxmDiag.at > 1500) rxmDiag.run = 0;   // the microphone was off for a while: what comes before that is another time
+    rxmDiag.at = now; rxmDiag.run += samples.length;
     for (let i = 0; i < samples.length; i++) {
       const v = Math.max(-1, Math.min(1, samples[i]));
       rec[rxmDiag.recPos] = v * 32767;
@@ -10802,6 +10810,7 @@
     ov.classList.remove("hidden");
     ov.scrollTop = 0;
     overlayState = { onPrimary, onSecondary };
+    rxSndCard();
   }
 
   // under the headline, what moved up as a line of music, as many of them as fit
@@ -10918,6 +10927,8 @@
       if (act === "restore") { const inp = document.getElementById("importProgressInput"); if (inp) inp.click(); }
       else if (act === "backup") { const r = await rxSaveBackup(); if (r !== "cancelled") { b.innerHTML = "<b>Saved</b>"; b.disabled = true; } }
       else if (act === "remind") { const inp = document.querySelector("[data-rx-time]"); rxAddReminder(inp ? inp.value : "19:30"); rxRenderPage("settings"); rxToast("Open the downloaded event to add it to your calendar."); }
+      else if (act === "sendsound") rxSndSend();
+      else if (act === "dropsound") rxSndClear();
       else if (act === "copy") rxCopyProgress();
       else if (act === "paste") rxPasteProgress();
       else if (act === "pastego") rxTakePasted(document.getElementById("pasteBox").value);
@@ -11308,7 +11319,7 @@
         toggleMicrophone();
       } else if (e.code === "KeyU") {
         e.preventDefault();
-        if (activeMode === "daily" && !overlayState) rxMemUndo();
+        if (activeMode === "daily" && !overlayState) rxMisheard();
       } else if (e.code === "KeyR") {
         e.preventDefault();
         if (overlayState && overlayState.onSecondary) {
@@ -11333,7 +11344,7 @@
       hideStageOverlay();
       fn();
     });
-    document.getElementById("rxMicUndoBtn").addEventListener("click", () => rxMemUndo());
+    document.getElementById("rxMicUndoBtn").addEventListener("click", () => rxMisheard());
     document.getElementById("ovSecondaryBtn").addEventListener("click", () => {
       if (!overlayState || !overlayState.onSecondary) return;
       const fn = overlayState.onSecondary;
@@ -11446,7 +11457,7 @@
       resetSprintMetrics();
       saveState();
       dealPrompt();
-      rxMem.s = null; rxLessonDrop();
+      rxMem.s = null; rxLessonDrop(); rxSndClear(true);
       rxRenderPage("settings");
       rxToast("Erased. Your next lesson starts from the beginning.");
     });
@@ -12301,7 +12312,7 @@
     rxMountTakeButton();
     try { rxLessonBack(); } catch (_) { rxMem.s = null; rxLessonDrop(); }
     rxGo("today");
-    setTimeout(rxFitSoon, 6000);
+    setTimeout(rxFitSoon, 6000); setTimeout(rxSndLoad, 1200);
     if (RX_TRIAL) rxTrialStart();
     else try {
       const host = location.hostname;

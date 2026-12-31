@@ -170,9 +170,9 @@
     rxEl("weakBtn").addEventListener("click", () => rxPracticeLearning());
     rxEl("readBtn").addEventListener("click", () => rxOpenRead());
     // a button that has nothing to do at the moment says why, and does not come and go
-    ["rxMicUndoBtn", "revealBtn", "hearBtn"].forEach(id => rxEl(id).addEventListener("click", (e) => {
+    ["revealBtn", "hearBtn"].forEach(id => rxEl(id).addEventListener("click", (e) => {
       if (rxPlaying !== "lesson" || !rxEl(id).classList.contains("hidden")) return; e.stopImmediatePropagation(); const c = rxMem.s && rxMem.s.cur, k = c ? c.kind : "";
-      rxToast(k === "warm" ? "Play middle C to begin." : id === "rxMicUndoBtn" ? rxUndoLeft() > 0 ? "There’s no answer to take back." : "That’s as many as one lesson allows." : id === "hearBtn" ? "This one isn’t played for you." : rxMemRhythm ? "Press Listen to hear how it goes." : "The answer is on the page.");
+      rxToast(k === "warm" ? "Play middle C to begin." : id === "hearBtn" ? "This one isn’t played for you." : rxMemRhythm ? "Press Listen to hear how it goes." : "The answer is on the page.");
     }, true));
     rxEl("panelKeys").addEventListener("pointerdown", e => {
       const k = e.target.closest("[data-midi]"); if (!k || !rxTapping()) return;
@@ -819,7 +819,7 @@
     rxEl("minsHelp").textContent = rxLinkMins ? `Set to ${rxLinkMins} minutes by the link you opened` : Number(state.dailySessionMins) ? `Every day` : `Up to ${rxWeekMins(new Date())} minutes today`;
     rxEl("backupHelp").textContent = days === null ? "Not saved from this device yet" : days === 0 ? "Saved today" : days === 1 ? "Saved yesterday" : `Saved ${days} days ago`;
     rxEl("remHelp").textContent = t.reminderTime ? `Added for ${rxClock(t.reminderTime)}` : "Repeats in your calendar";
-    rxEl("rxVersionTag").textContent = APP_BUILD_VERSION;
+    rxEl("rxVersionTag").textContent = APP_BUILD_VERSION; rxSndRow();
     let look = ""; try { look = localStorage.getItem("reflex_look") || ""; } catch (_) {}
     rxEl("lookSelect").value = look; rxEl("lookHelp").textContent = look ? "Always" : `This device is set to ${document.documentElement.dataset.look === "night" ? "dark" : "light"} now`;
   }

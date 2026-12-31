@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const APP_BUILD_VERSION = "11.4";
+  const APP_BUILD_VERSION = "11.5";
   const MY_BOOT_GEN = (window.__REFLEX_GEN__ = (window.__REFLEX_GEN__ || 0) + 1);
 
   /* =====================================================================
@@ -2130,8 +2130,8 @@
       return w ? { cents: Math.atan2(y, x) * 50 / Math.PI, sure: Math.hypot(x, y) / w, w } : { cents: 0, sure: 0, w: 0 };
     }
     /* Two small networks weigh those clues. pair: was k struck rather than m? there: was this key struck at all? Both give odds, as a logarithm:
-       above 0 is likelier than not. Each is the average of three, trained on recordings of fourteen pianos played with known slips, in many rooms
-       and through many microphones, with knocks, spoken words and the noises of a house among them, and tested on five pianos they had never heard. */
+       above 0 is likelier than not. Each is the average of three, trained on recordings of twenty pianos played with known slips, in many rooms
+       and through many microphones, with knocks, spoken words and the noises of a house among them. */
     const EARS = {}; Object.keys(EAR || {}).forEach(k => { EARS[k] = EAR[k].map(net => net.map(([n, m, s, w]) => { const by = (t) => { const b = atob(t), a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a.buffer; }, sc = new Float32Array(by(s)), q = new Int16Array(by(w)), W = new Float32Array(q.length); for (let i = 0; i <= n; i++) for (let j = 0; j < m; j++) W[i * m + j] = q[i * m + j] * sc[i]; return { n, m, W, y: new Float32Array(m) }; })); });
     // hopeless: below this the first of them is enough, and the others are spared the work
     function weighUp(nets, v, hopeless) {
@@ -2198,7 +2198,7 @@
     const other = (d) => held(d) < 0 && d.z > -1;   // another key in its place
     // the key asked for at this attack: how likely it was struck, and the likeliest other key in its place
     function doubt(h, m, others, tune, was, ring, skip) {
-      let best = null; for (let k = m - 12; k <= m + 12; k++) { if (k === m || k < 33 || k > 104 || others.includes(k) || (skip && skip(k))) continue; const z = swapped(h, m, k, others, tune, was, ring); if (!best || z > best.z) best = { k, z }; }
+      let best = null; for (let k = m - 12; k <= m + 12; k++) { if (k === m || k < 28 || k > 104 || others.includes(k) || (skip && skip(k))) continue; const z = swapped(h, m, k, others, tune, was, ring); if (!best || z > best.z) best = { k, z }; }
       return { m, z: best ? best.z : -20, k: best ? best.k : null, y: struck(h, m, others, tune, was, ring), hid: hidden(m, others, tune) };
     }
     // hidden: most of what a key would sound like belongs to the other keys as well
@@ -2290,7 +2290,7 @@
       const strays = new Map(), stray = (j, keys, any) => {
         const id = j + "|" + keys.join(); let r = strays.get(id); if (r) return r;
         const h = hits[j], p = prevOf(j), was = new Set(p >= 0 ? before[p] : []), ring = ringOf(j), has = new Set(keys.map(pc)), on = keys.filter(m => struck(h, m, keys.filter(q => q !== m), tune, was, ring) > 0); let k = null;
-        for (let q = Math.max(33, keys[0] - 5); q <= keys[keys.length - 1] + 5; q++) { if (keys.includes(q) || (any && has.has(pc(q))) || on.some(m => [12, 19, 24].includes(q - m))) continue; const y = struck(h, q, on, tune, was, ring); if (y > 3 && (!k || y > k.y)) k = { q, y }; }
+        for (let q = Math.max(28, keys[0] - 5); q <= keys[keys.length - 1] + 5; q++) { if (keys.includes(q) || (any && has.has(pc(q))) || on.some(m => [12, 19, 24].includes(q - m))) continue; const y = struck(h, q, on, tune, was, ring); if (y > 3 && (!k || y > k.y)) k = { q, y }; }
         // or one that stands where one of its keys should
         if (!k) keys.forEach(m => { const oth = on.filter(o => o !== m), d = doubt(h, m, oth, tune, was, ring, (q) => keys.includes(q) || (any && has.has(pc(q))) || (Math.abs(q - m) > 4 && was.has(q)) || oth.some(o => [12, 19, 24].includes(q - o))); if (d.z > SURE.wrong + 0.5 && (!k || d.z > k.y)) { const y = struck(h, d.k, oth, tune, was, ring); if (y > 0) k = { q: d.k, y: d.z + 1 }; } });
         r = { on, k }; strays.set(id, r); return r;
@@ -2298,7 +2298,7 @@
       // the surest key that sounds beside these, though it is none of theirs
       const besides = (j, keys, any, was, ring, least) => {
         const has = new Set(keys.map(pc)); let r = null;
-        for (let k = Math.max(33, keys[0] - 12); k <= keys[keys.length - 1] + 12; k++) { if (keys.includes(k) || was.has(k) || (any && has.has(pc(k))) || keys.some(m => [12, 19, 24, 28, 31].includes(k - m))) continue; const y = struck(hits[j], k, keys, tune, was, ring); if (y > least && (!r || y > r.y)) r = { k, y }; }
+        for (let k = Math.max(28, keys[0] - 12); k <= keys[keys.length - 1] + 12; k++) { if (keys.includes(k) || was.has(k) || (any && has.has(pc(k))) || keys.some(m => [12, 19, 24, 28, 31].includes(k - m))) continue; const y = struck(hits[j], k, keys, tune, was, ring); if (y > least && (!r || y > r.y)) r = { k, y }; }
         return r;
       };
       const there = (j, m, oth, was, ring) => struck(hits[j], m, oth, tune, was, ring);
@@ -2347,7 +2347,7 @@
         for (let pass = 0; pass <= keys.length; pass++) {
           let x = -1; told = keys.map((m, y) => bad[y] != null ? told[y] : doubt(hits[where[y]], m, got.filter((z, w) => w !== y && where[w] === where[y]), tune, prev, ring, skip)); told.forEach((d, y) => { if (bad[y] == null && other(d) && (x < 0 || held(d) < held(told[x]))) x = y; });
           if (x < 0) break; const h = hits[where[x]], oth = got.filter((z, w) => w !== x && where[w] === where[x]); told[x].yk = struck(h, told[x].k, oth, tune, prev, ring); told[x].kept = prev.has(keys[x]);
-          { const l = [], m = keys[x]; for (let k = m - 12; k <= m + 12; k++) if (k !== m && k >= 33 && k <= 100 && !oth.includes(k) && !skip(k) && (k === told[x].k || key(h, k).v >= 0.25)) l.push({ k, y: struck(h, k, oth, tune, prev, ring) }); l.sort((p, q) => q.y - p.y);
+          { const l = [], m = keys[x]; for (let k = m - 12; k <= m + 12; k++) if (k !== m && k >= 28 && k <= 100 && !oth.includes(k) && !skip(k) && (k === told[x].k || key(h, k).v >= 0.25)) l.push({ k, y: struck(h, k, oth, tune, prev, ring) }); l.sort((p, q) => q.y - p.y);
             let c = l[0]; l.slice(1, 5).forEach(q => { if (q.y > l[0].y - 5 && swapped(h, c.k, q.k, oth, tune, prev, ring) > 1) c = q; }); if (c && c.k !== told[x].k) { told[x].k = c.k; told[x].yk = c.y; } }
           bad[x] = got[x] = told[x].k;
         }
@@ -2372,11 +2372,11 @@
           const w = best(i, hits[j]), h2 = hits[j], was = new Set(old);
           if (!i && w.f > 0.62 && !judge(w.keys, w.keys.map(() => j), was, old, col.any).bad.some(b => b != null)) { tried = null; extra = 0; again = true; break; }   // the row was started over
           extra++;
-          if (w.keys.length === 1) { const k = doubt(h2, w.keys[0], [], tune, was, old, null); if (!tried && k.z > SURE.wrong + 0.5 && !old.includes(k.k)) tried = { k: k.k, z: k.z, keys: [k.k], t: h2.t }; continue; }   // the last key over again is no try
+          if (w.keys.length === 1) { const k = doubt(h2, w.keys[0], [], tune, was, old, null); if (!tried && k.z > SURE.wrong + 0.5 && !old.includes(k.k) && (i || struck(h2, k.k, [], tune, was, old) > 3)) tried = { k: k.k, z: k.z, keys: [k.k], t: h2.t }; continue; }   // the last key over again is no try
           // judged as the chord it was meant to be, and, where it came a key at a time, by what stands out
           let on = [], k = null;
           [keys, w.keys].forEach(v => { const r = judge(v, v.map(() => j), was, old, col.any), have = v.filter((m, y) => r.bad[y] == null && r.told[y].y > 0); if (!have.length) return; r.bad.forEach((b, y) => { if (b != null && r.told[y].z > SURE.wrong + 0.5 && (!old.includes(b) || (r.told[y].z > 4 && have.some(m => !old.includes(m)))) && (!k || r.told[y].z > k.y)) { k = { q: b, y: r.told[y].z }; on = have; } }); });
-          if (!k) { const r = stray(j, w.keys, col.any); if (r.k && !old.includes(r.k.q) && (r.on.length || r.k.y > 5)) { k = r.k; on = r.on; } }
+          if (!k) { const r = stray(j, w.keys, col.any); if (r.k && !old.includes(r.k.q) && (r.on.length || (i && r.k.y > 5))) { k = r.k; on = r.on; } }
           if (!k) continue;
           // the last key of the chord before it, found a key at a time
           if (last && last.st === "wrong" && last.bad.includes(k.q) && on.every(m => last.keys.includes(m))) continue;
@@ -5242,7 +5242,7 @@
      A phone often drops a page once you have been in another app for a while. So where the lesson stands is written down after every
      answer and every line read, and when you come back the same day it goes on from there. One left around midnight goes on for three
      hours more, and still counts for the day it was begun. */
-  const RX_OPEN_KEY = STORAGE_KEY + "_open", RX_OPEN_FROM = [APP_BUILD_VERSION, "11.3", "11.2", "11.1"];   // versions whose lessons have the same parts, so one begun in any of them goes on here
+  const RX_OPEN_KEY = STORAGE_KEY + "_open", RX_OPEN_FROM = [APP_BUILD_VERSION, "11.4", "11.3", "11.2", "11.1"];   // versions whose lessons have the same parts, so one begun in any of them goes on here
   function rxLessonKeep() {
     const s = rxMem.s; if (!s || s.only || s.practice || !(s.n > 0) || (s.ending && !(s.reading && !s.reading.over))) return;
     s.touched = Date.now();
@@ -9308,6 +9308,11 @@
     rxmLook = { on: rxmOnsetTs, taken: rxmTaken, asks: asks.map(q => q.m).join(), at: r ? r.at : null, y: r ? r.y : null }; return rxmLook.y;
   }
   const rxmAll = (keys, least) => { const y = rxmClosely(keys.map(m => ({ m, others: keys.filter(q => q !== m) }))); return y ? Math.min(...y) > least : true; };
+  // a chord that the checks put together has to have been struck as well. A key of it may be faint, but not most of them, and before the first of a row less so
+  function rxmStruck(keys, now) {
+    const y = rxmClosely(keys.map(m => ({ m, others: keys.filter(q => q !== m) }))); if (!y) return !micWorkletNode || (now - rxmOnsetTs > 600 && !rxSoloOn() && !rxRowOn());
+    return y.reduce((a, v) => a + Math.max(-6, Math.min(6, v)), 0) / y.length > (rxRowOn() ? (activeColIdx ? 0.5 : 2) : !rxSoloOn() && now - rxmOnsetTs > 300 ? -1 : 0.5);
+  }
   const rxmAsk = (m) => { const y = rxmClosely([{ m }]); return y ? y[0] : null; };
   // Is it really the key beside this one? A loud F sharp leaves a faint trace at F, enough to pass for a D minor's third. If the
   // key a semitone away has a clear peak of its own that is much the louder, it is that one, unless another asked-for key explains it.
@@ -9804,8 +9809,8 @@
       if (v !== 1) entry = Object.assign({}, entry, { midi: v });
     }
 
-    // and it has to be a key: at the first note of a row, where all sorts may be heard before it, more surely so
-    if (isTarget && targets.includes(entry.midi)) { const y = rxmAsk(entry.midi); if (y != null ? y < (rxRowOn() && !activeColIdx ? 2.5 : 0) : micWorkletNode && now - rxmOnsetTs < 140) return { rms, gate, meterOn, armed: true, entry, why: 'a key?' }; }
+    // and it has to be a key: at the first note of a row, where all sorts may be heard before it, more surely so, and less where no second look follows
+    if (isTarget && targets.includes(entry.midi)) { const y = rxmAsk(entry.midi); if (y != null ? y < (rxRowOn() ? (activeColIdx ? 0 : 2.5) : !rxSoloOn() && now - rxmOnsetTs > 300 ? -1.5 : 0) : micWorkletNode && now - rxmOnsetTs < 140) return { rms, gate, meterOn, armed: true, entry, why: 'a key?' }; }
     else if (!isTarget) { const after = rxRowOn() && rxRow.slip[activeColIdx] && currentCols[activeColIdx + 1], on = after && after.notes.length === 1 && after.notes[0].midi === entry.midi;   // after a slip, the next note means you have played on
       if (!on && (rxSoloOn() || rxRowOn())) return { rms, gate, meterOn, armed: true, entry, why: 'left to the second look' }; if (micWorkletNode) { const y = now - rxmOnsetTs < 220 ? null : rxmAsk(entry.midi); if (y == null || y < 2) return { rms, gate, meterOn, armed: true, entry, why: 'a key?' }; } }
     rxmUsedMidis.add(entry.midi);
@@ -10020,11 +10025,11 @@
             const alt = rxmOctaveCheck(now, lo + a, hi + b, true); if (alt.both) { octRes = alt; moved = [a, b]; break; }
           }
         }
-        // both keys have to have been struck, wherever the checks put them. And where they can't tell, the closer look may
+        // both keys have to have been struck, wherever the checks put them, and at the first step for certain. And where they can't tell, the closer look may
         if (now - rxmOnsetTs >= 118 && now - rxmOnsetTs < 450) {
           const at = moved ? [allColMidis[0] + moved[0], allColMidis[1] + moved[1]] : allColMidis, own = rxmClosely([{ m: allColMidis[0], others: [allColMidis[1]] }, { m: allColMidis[1], others: [allColMidis[0]] }]);
-          if (own && own[0] > 1.5 && own[1] > -1 && !octRes.foreign) { octRes = Object.assign({}, octRes, { both: true }); moved = null; }
-          else if (own && octRes.both) { const y = moved ? rxmClosely([{ m: at[0], others: [at[1]] }, { m: at[1], others: [at[0]] }]) : own; if (y && Math.min(...y) < 0) octRes = Object.assign({}, octRes, { both: false }); }
+          if (own && own[0] > (activeColIdx ? 1.5 : 3) && own[1] > (activeColIdx ? -1 : 1) && !octRes.foreign) { octRes = Object.assign({}, octRes, { both: true }); moved = null; }
+          else if (own && octRes.both) { const y = moved ? rxmClosely([{ m: at[0], others: [at[1]] }, { m: at[1], others: [at[0]] }]) : own; if (y && Math.min(...y) < (activeColIdx ? 0 : 1.5)) octRes = Object.assign({}, octRes, { both: false }); }
         } else if (micWorkletNode && now - rxmOnsetTs < 118) octRes = Object.assign({}, octRes, { both: false });
         // one hand already heard: only the other is waited for
         if (unsolvedNotes.length === 1 && (unsolvedNotes[0].midi === allColMidis[0] ? octRes.low : octRes.high)) octRes.both = true;
@@ -10061,7 +10066,7 @@
         const got = rxmChordTry(now, activeCol);
         // where the octave or the position matters, make sure nothing is sounding underneath
         const lower = activeCol.clef === "both" || (activeCol.rxAnyOctave && !activeCol.rxBass) || unsolvedNotes.length < activeCol.notes.length ? false : now - rxmOnsetTs < (activeCol.rxBass ? 220 : 160) ? null : rxmLower(activeCol);
-        if (cc.complete && lower === false) {
+        if (cc.complete && lower === false && rxmStruck(checkMidis, now)) {
           chordVoteFrames = 0; voteFrames = 0; rxmUsed = true;
           if (engineTag) engineTag.textContent = "Heard chord " + cc.status.map(x => rxmNoteLabel(x.midi, null)).join(" ");
           completeSimultaneousChordFromMic();
@@ -10072,12 +10077,13 @@
         if (got) {
           if (engineTag) engineTag.textContent = "Heard " + got.keys.map(m => rxmNoteLabel(m, null)).join(" ");
           if (got.right) {
-            rxmUsed = true;
-            completeSimultaneousChordFromMic(got.keys);
-            requestAnimationFrame(pollMicrophoneLoop);
-            return;
-          }
-          if (got.odd.length ? !rxSoloOn() && !rxRowOn() && rxmAll(got.keys, 1) : rxmAll(got.keys, 0)) rxHeardChord(got.keys, got.odd);
+            if (rxmStruck(got.keys, now)) {
+              rxmUsed = true;
+              completeSimultaneousChordFromMic(got.keys);
+              requestAnimationFrame(pollMicrophoneLoop);
+              return;
+            }
+          } else if (got.odd.length ? !rxSoloOn() && !rxRowOn() && rxmAll(got.keys, 1) : rxmAll(got.keys, 0)) rxHeardChord(got.keys, got.odd);
         }
       }
     } else {
@@ -10092,7 +10098,7 @@
       }
       if (key != null && (rxSoloOn() || rxRowOn()) && key !== activeCol.notes[0].midi && !(activeCol.rxAnyOctave && (key - activeCol.notes[0].midi) % 12 === 0)) key = null;   // a wrong key is told by the second look
       if (key != null) { const y = rxmAsk(key); if (y != null && y < 0) key = null; }
-      if (key == null && now - rxmOnsetTs >= 118 && now - rxmOnsetTs < 450 && !activeCol.rxAnyOctave) { const y = rxmAsk(activeCol.notes[0].midi); if (y != null && y > 2.5) key = activeCol.notes[0].midi; }
+      if (key == null && now - rxmOnsetTs >= 118 && now - rxmOnsetTs < 450 && !activeCol.rxAnyOctave) { const y = rxmAsk(activeCol.notes[0].midi); if (y != null && y > (!rxSoloOn() && !rxRowOn() && now - rxmOnsetTs > 250 ? 0.5 : 2.5)) key = activeCol.notes[0].midi; }
       if (key != null) { r.accept = key; rxmUsed = true; rxmLastAccMidi = key; rxmLastAccTs = now; }
     }
     if (rxmCarry && r.accept == null && !advancingTimer && !overlayState) {

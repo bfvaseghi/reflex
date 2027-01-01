@@ -50,6 +50,7 @@ Never tune to one sound. A rule or a threshold that puts this one right has to h
     python3 evenings.py now.jsonl ../../index.html 6 notes,daily,noisy,slips
     python3 score.py ~/reflex-ear/out/now.jsonl
     python3 practice.py ../../index.html 4                        the practice pages
+    python3 reading.py ../../index.html stuck,twolearner,noisy 8  song lines, by somebody who stops, slips and starts a bar again
     python3 opening.py ../../index.html                           “Play middle C to begin”, at pianos in and out of tune
     node lines.mjs ../../src/app.js 0 60                          lines and rows straight into the closer listener
 
@@ -58,6 +59,8 @@ Everything they fetch and write goes to `~/reflex-ear` (or `REFLEX_EAR`), outsid
 On December 30, 2026 version 10.4 had something wrong in 1 of 732 questions of whole lessons and in none of 66 scales, and told 1 right note in 4,000 wrong in lines and rows at two pianos it had never met. On December 31, 10.5 and 11.6 had nothing wrong in eight lessons more. Anything clearly worse than that is a step back.
 
 Those pianos were all within some 25 cents of 440, and the sums left the opening step out. So nobody noticed that 10.2 to 10.5 no longer heard middle C on a piano 30 cents flat, and there the lesson never began. Real pianos often stand that far off. So test both: pianos in tune, and `WORN=any`.
+
+`lessons.py` leaves out the reading at the end of a lesson. So nobody noticed until December 31, 2026 that a song line was given up on after a stop of four and a half seconds. `reading.py` covers it: with 10.7 and 11.8, of 40 lines of each kind at most one was cut short, and about 1 right note in 400 was called wrong.
 
 ### The networks
 

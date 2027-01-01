@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const APP_BUILD_VERSION = "11.7";
+  const APP_BUILD_VERSION = "11.8";
   const MY_BOOT_GEN = (window.__REFLEX_GEN__ = (window.__REFLEX_GEN__ || 0) + 1);
 
   /* =====================================================================
@@ -2303,7 +2303,7 @@
       };
       const there = (j, m, oth, was, ring) => struck(hits[j], m, oth, tune, was, ring);
       const cells = new Map(), cell = (i, a, b) => {
-        const id = i * 4096 + a * 64 + b; let c = cells.get(id); if (c) return c;
+        const id = (i * 1024 + a) * 1024 + b; let c = cells.get(id); if (c) return c;
         const any = cols[i].any, k0 = prevOf(a), was = new Set(k0 >= 0 ? before[k0] : []), ring = ringOf(a), js = []; for (let j = a; j <= b; j++) js.push(j);
         // of the ways a chord can lie under the hand that fit nearly as well, the one whose keys are surest to have been struck
         const fit = (q) => a === b ? fits(hits[a], q).f : q.reduce((p, m) => p + Math.max(...js.map(j => key(hits[j], m).v)), 0) / q.length;
@@ -2633,7 +2633,27 @@
       res.forEach((r, x) => { if (!r.found) r.t = x ? res[x - 1].t + (r.beat - res[x - 1].beat) * P : H ? l[0].t : 0; });
       return Object.assign(timed(res, P, give || 1), { sure: true, duration: H ? l[H - 1].t - l[0].t : 0 });
     }
-    return { analyze, keys, row, instant, stand, fft };
+    /* A line of a song, the way somebody learning it plays it: with stops to find the next note, and keys put right or gone over again. So it is followed by its
+       keys, as a row is, and not by its tempo. Until December 31, 2026 it was followed by its tempo (analyze), which holds only when it is played straight through.
+       The speed and the stops are worked out afterwards, from when each note came. opt: as for a row, and cut, the silence that was taken out: [where, how long]. */
+    function line(x, sr, events, opt) {
+      if (!events.length) return null; const r = row(x, sr, events.map(e => ({ notes: e.notes.map(n => n.midi) })), opt); if (!r.hits) return { error: x.length / sr < 0.5 ? "The recording was too short." : "Reflex did not hear any playing." };
+      const whole = (t) => ((opt && opt.cut) || []).reduce((a, [at, sec]) => a + (at < t ? sec : 0), t);   // the time it was, with the silence put back
+      const res = events.map((e, i) => {
+        const q = r.cols[i], found = !!q && /^(ok|wrong|part)$/.test(q.st), t = found ? q.t : 0, sure = found && q.meant && q.low < -0.5;
+        return { i, bar: e.bar, beatInBar: e.beatInBar, beat: e.beat, found, j: found ? i : -1, at: t, t: whole(t), notes: e.notes.map(n => {
+          const d = found && q.told.find(d => d[0] === n.midi), o = { midi: n.midi, hand: n.hand, ok: false, at: whole(t), v: d ? d[1] : 0, masked: false }; if (!found) return o;
+          if (q.st === "ok" || q.keys.includes(n.midi)) { o.ok = true; if (q.tried && q.tried.z > 1.2) o.first = q.tried.k; }   // first: what was played before it was put right
+          else if (q.st === "wrong" && !sure) o.ok = o.unsure = o.masked = true;   // too close to call
+          else if (q.st === "wrong" && d && q.bad.includes(d[3])) o.wrong = d[3];
+          return o;
+        }) };
+      });
+      const gap = []; res.forEach((q, i) => { const a = res[i - 1]; if (a && a.found && q.found && q.beat - a.beat >= 0.25) gap.push((q.t - a.t) / (q.beat - a.beat)); }); gap.sort((a, b) => a - b);
+      const P = Math.max(0.2, Math.min(3, gap.length ? gap[gap.length >> 1] : 0.8)), first = res.find(q => q.found); res.forEach((q, i) => { if (q.found) return; q.t = i ? res[i - 1].t + (q.beat - res[i - 1].beat) * P : first ? first.t : 0; q.at = i ? res[i - 1].at : 0; });
+      return Object.assign(timed(res, P, 1), { duration: r.end, tune: r.tune });
+    }
+    return { analyze, line, keys, row, instant, stand, fft };
   }
   /*@@EAR@@*/
   const RXL = rxLineListener(RX_EAR);
@@ -2655,7 +2675,8 @@
       rxlBeside.postMessage({ id, kind, x, sr, what, opt });
     });
   }
-  const rxlAsk = (x, sr, events, n) => rxlSend("analyze", x, sr, events.map(e => ({ beat: e.beat, bar: e.bar, beatInBar: e.beatInBar, notes: e.notes.map(n => ({ midi: n.midi, hand: n.hand })) })), { n, tune: rxTuneNow() });
+  // rec: what the page noticed while it was recording: where it heard keys go down (pos), and the silence it took out (cut)
+  const rxlAsk = (x, sr, events, rec) => rxlSend("line", x, sr, events.map(e => ({ beat: e.beat, bar: e.bar, beatInBar: e.beatInBar, notes: e.notes.map(n => ({ midi: n.midi, hand: n.hand })) })), { count: rec.pos.length, on: rec.pos, cut: rec.cut, tune: rxTuneNow(), still: rxRoomNow(), usual: rxLoudAsRule() });
   const rxlRow = (x, sr, cols, opt) => rxlSend("row", x, sr, cols, opt);
 
 
@@ -4375,7 +4396,19 @@
     else rxEngrave(rxTakeModal().querySelector("#rxTakeBars"), rxTake.piece, rxTake.idxs, { size: 0.86, staff: "", color });
   }
   /* Recording. It waits for the first note as long as it takes. A note is counted each time the loudness jumps, and when it goes quiet the
-     line is listened to as far as it has got. If its last note is there, that is the end; if not, you have only paused, and it waits. */
+     line is listened to as far as it has got. If its last note is there, that is the end. If not, you have only stopped to find the next one, and it
+     waits for that as long as it takes, as the rows do (RX_TAKE_WAIT: after that you have gone). Until December 31, 2026 it gave up after four and a
+     half seconds: the line was marked as broken off or thrown out, and the rest of it ran into the next one. */
+  const RX_TAKE_WAIT = 40000;
+  /* A long think is cut down to a moment, so that there is never much to listen to: of a stretch in which nothing sounds, the first and the last half
+     second stay. rec.cut keeps what was taken out, and where, so that a stop can still be told as long as it was. */
+  function rxTakeTrim(rec, loud, now) {
+    if (loud) { rec.still = 0; return; } if (!rec.still) rec.still = now;
+    const last = rec.on[rec.on.length - 1]; if (rec.asking || now - Math.max(rec.still, last) < 2200) return;
+    const k = Math.ceil(0.5 * rec.sr / 4096), since = Math.max(rec.still, last + 600), i = rec.when.findIndex(t => t > since), a = i + k, b = rec.chunks.length - k; if (i < 0 || b <= a) return;
+    const len = (l) => l.reduce((s, c) => s + c.length, 0), t = len(rec.chunks.slice(0, a)) / rec.sr, gone = len(rec.chunks.splice(a, b - a)), was = rec.cut[rec.cut.length - 1]; rec.when.splice(a, b - a); rec.n -= gone;
+    if (was && Math.abs(was[0] - t) < 0.3) was[1] += gone / rec.sr; else rec.cut.push([t, gone / rec.sr]);
+  }
   function rxTakeSound(rec) { const x = new Float32Array(rec.chunks.reduce((a, c) => a + c.length, 0)); let o = 0; rec.chunks.forEach(c => { x.set(c, o); o += c.length; }); return x; }
   async function rxStartTake(why) {
     if (rxByKeys()) { if (!rxTake.rec) rxStartKeys(why); return; }
@@ -4384,44 +4417,48 @@
     if (rxTake !== own || !own || own.rec) return;
     if (!micActive || !micSourceNode || !audioCtx) { say("Turn on the microphone first."); return; }
     const sp = audioCtx.createScriptProcessor(4096, 1, 1), sr = audioCtx.sampleRate, ev = own.events, N = ev.length, slice = 512, dt = slice / sr * 1000;
-    const rec = { sp, chunks: [], sr, heard: false, lastLoud: 0, t0: performance.now(), on: [], db: [], room: null };
-    const maxSec = own.beats * 60 / 22 + 12;          // slower than 22 beats a minute is treated as finished
+    const rec = { sp, chunks: [], when: [], n: 0, pos: [], cut: [], still: 0, sr, heard: false, lastLoud: 0, t0: performance.now(), on: [], db: [], room: null };
+    const maxSec = own.beats * 4 + 24;                // of sound, with the long stops taken out of it: slower than this and something else is sounding
     const ask = () => {
       const c = rec.on.length, at = performance.now(), x = rxTakeSound(rec); rec.asking = true;
-      rxlAsk(x, sr, ev, c).then(r => {
+      rxlAsk(x, sr, ev, rec).then(r => {
         const l = (r && r.res) || [], n = l.filter(q => q.found).length; let last = -1; l.forEach((q, i) => { if (q.found) last = i; });
         const beat = last > 1 ? Math.min(2600, 60000 / r.bpm) : 1200, next = last < N - 1 ? ev[last + 1].beat : own.beats, z = last === N - 1 ? l[last].notes : [];
         // the end is the last note, right, with most of the others there too
         const end = z.length > 0 && 2 * z.filter(x => x.ok).length >= z.length && n >= Math.min(N - 1, 0.75 * N) && r.right >= 0.6 * r.total;
-        rec.asking = false; rec.seen = { c, at, r, end, sure: n === N || c >= N, age: last < 0 ? 0 : 1000 * (x.length / sr - r.res[last].t), ahead: last < 0 ? 0 : (next - ev[last].beat) * beat };
+        // how far you have got, and whether it was this line: a third of it right so far is enough to go on waiting for the rest. Where as many
+        // keys have gone down since as there were notes left, it has been played, however it went
+        const upTo = l.slice(0, last + 1).flatMap(q => q.notes), since = last < 0 ? 0 : rec.pos.slice(0, c).filter(t => t > l[last].at + 0.25).length, mid = !end && last >= 0 && last < N - 1 && since < N - 1 - last && upTo.filter(x => x.ok).length >= Math.max(1, 0.34 * upTo.length);
+        rec.asking = false; rec.seen = { c, at, r, end, mid, sure: n === N || c >= N, age: last < 0 ? 0 : 1000 * (x.length / sr - r.res[last].at), ahead: last < 0 ? 0 : (next - ev[last].beat) * beat };
       });
     };
     sp.onaudioprocess = (e) => {
       if (rec.away) return;
       const x = e.inputBuffer.getChannelData(0), now = performance.now(), n = Math.floor(x.length / slice);
-      rec.chunks.push(new Float32Array(x));
+      const from = rec.n; rec.chunks.push(new Float32Array(x)); rec.when.push(now); rec.n += x.length;
       let top = -120, min = 0;
       for (let k = 0; k < n; k++) {
         let s = 0; for (let i = k * slice; i < (k + 1) * slice; i += 2) s += x[i] * x[i];
         const v = 10 * Math.log10(s / (slice / 2) + 1e-12), past = rec.db.slice(-5), t = now - (n - 1 - k) * dt, room = rec.room == null ? v : rec.room;
         rec.db.push(v); if (rec.db.length > 8) rec.db.shift();
         top = Math.max(top, v); min = Math.min(min, v);
-        if (past.length === 5 && v - Math.min(...past) > 5 && v > Math.max(room + 9, -52) && t - (rec.on[rec.on.length - 1] || -1e9) > 75) { rec.on.push(t); markGuidedActivity(); }
+        if (past.length === 5 && v - Math.min(...past) > 5 && v > Math.max(room + 9, -52) && t - (rec.on[rec.on.length - 1] || -1e9) > 75) { rec.on.push(t); rec.pos.push((from + k * slice) / sr); markGuidedActivity(); }
       }
       rec.room = rec.room == null ? min : Math.min(rec.room + 0.03, min);   // how quiet it gets here: a note still ringing when the page opened dies away and lets it down
       const loud = top > Math.max(-50, rec.room + 8);
       if (loud || (rec.on.length && now - rec.on[rec.on.length - 1] < 200)) rec.lastLoud = now;
-      if (!rec.heard) { if (rec.on.length) { rec.heard = true; if (line) say(""); else go.classList.remove("hidden"); rxWantAwake = true; rxKeepAwake(); } else { rec.t0 = now; while (rec.chunks.length > 12) rec.chunks.shift(); if (now - shown > 6 * 60000 && rxWakeLock) rxAllowSleep(); return; } }
+      if (!rec.heard) { if (rec.on.length) { rec.heard = true; if (line) say(""); else go.classList.remove("hidden"); rxWantAwake = true; rxKeepAwake(); } else { rec.t0 = now; while (rec.chunks.length > 12) { rec.n -= rec.chunks.shift().length; rec.when.shift(); } if (now - shown > 6 * 60000 && rxWakeLock) rxAllowSleep(); return; } }
+      rxTakeTrim(rec, loud, now);
       const c = rec.on.length, since = now - rec.on[c - 1], q = rec.seen;
       if (!rec.asking && !(q && q.c === c) && (since > 2500 || (since > 1000 && c >= N * 0.5) || (q && now - q.at > 6000 && since > 300))) ask();
-      let done = since > 16000;
+      let done = since > (q && q.mid ? RX_TAKE_WAIT : 16000);
       if (q) {
-        // the last note: until you let go of it, or for most of its length. A stop: long enough to find the next note, and longer when that was
-        // still a while off. Noises that pass for notes keep the count going, so it also ends when a fresh look finds the last note long past.
-        const wait = q.end ? !q.sure ? 2800 : now - rec.lastLoud > 500 ? 1300 : Math.max(1300, Math.min(3600, 0.9 * q.ahead)) : Math.max(4500, 1.8 * q.ahead + 3000);
+        // the last note: until you let go of it, or for most of its length. A stop in the middle: for as long as you need. Anything else is no try at the line, or one that
+        // got lost: long enough to go on, and longer when the next note was still a while off. Noises that pass for notes keep the count going, so it also ends when a fresh look finds the last note long past.
+        const wait = q.end ? !q.sure ? 2800 : now - rec.lastLoud > 500 ? 1300 : Math.max(1300, Math.min(3600, 0.9 * q.ahead)) : q.mid ? RX_TAKE_WAIT : Math.max(4500, 1.8 * q.ahead + 3000);
         done = done || (q.c === c && since > wait) || (now - q.at < 1500 && q.age + now - q.at > wait + (q.end ? 2700 : 5000));
       }
-      if (done || now - rec.t0 > maxSec * 1000) setTimeout(() => { if (own.rec === rec) rxStopTake(); }, 0);
+      if (done || rec.chunks.length * 4096 / sr > maxSec || now - rec.t0 > 600000) setTimeout(() => { if (own.rec === rec) rxStopTake(); }, 0);
     };
     micSourceNode.connect(sp); sp.connect(micZeroGainNode || audioCtx.destination);
     own.rec = rec;
@@ -4447,8 +4484,8 @@
     if (silent) return;
     if (own.line) {
       if (!rec.heard) { rxStartTake(); return; }
-      const over = (r) => { clearTimeout(slow); if (rxTake !== own || own.rec) return; rxReadOver(r, { x: rxTakeSound(rec), sr: rec.sr, n: rec.on.length }); }, slow = setTimeout(() => { if (rxTake === own && !own.over && !own.rec) rxReadSaid("Checking…"); }, 900);
-      if (rec.seen && rec.seen.c === rec.on.length) over(rec.seen.r); else rxlAsk(rxTakeSound(rec), rec.sr, own.events, rec.on.length).then(over);   // mostly it was worked out while it was going quiet
+      const over = (r) => { clearTimeout(slow); if (rxTake !== own || own.rec) return; rxReadOver(r, { x: rxTakeSound(rec), sr: rec.sr, n: rec.on.length, rec }); }, slow = setTimeout(() => { if (rxTake === own && !own.over && !own.rec) rxReadSaid("Checking…"); }, 900);
+      if (rec.seen && rec.seen.c === rec.on.length) over(rec.seen.r); else rxlAsk(rxTakeSound(rec), rec.sr, own.events, rec).then(over);   // mostly it was worked out while it was going quiet
       return;
     }
     const m = rxTakeModal(), stat = m.querySelector("#rxTakeStatus"), go = m.querySelector("#rxTakeGo"); go.classList.add("hidden");
@@ -4456,7 +4493,7 @@
     const show = (r) => { if (rxTake === own && !own.rec) rxShowTakeResult(r); };
     if (rec.seen && rec.seen.c === rec.on.length) { show(rec.seen.r); return; }   // it was worked out while it was going quiet
     stat.textContent = "Checking your take…";
-    rxlAsk(rxTakeSound(rec), rec.sr, own.events, rec.on.length).then(show);
+    rxlAsk(rxTakeSound(rec), rec.sr, own.events, rec).then(show);
   }
   function rxTakeLines(result) {
     const ev = rxTake.events, esc = (x) => String(x).replace(/&/g, "&amp;").replace(/</g, "&lt;");
@@ -5260,7 +5297,7 @@
      A phone often drops a page once you have been in another app for a while. So where the lesson stands is written down after every
      answer and every line read, and when you come back the same day it goes on from there. One left around midnight goes on for three
      hours more, and still counts for the day it was begun. */
-  const RX_OPEN_KEY = STORAGE_KEY + "_open", RX_OPEN_FROM = [APP_BUILD_VERSION, "11.6", "11.5", "11.4", "11.3", "11.2", "11.1"];   // versions whose lessons have the same parts, so one begun in any of them goes on here
+  const RX_OPEN_KEY = STORAGE_KEY + "_open", RX_OPEN_FROM = [APP_BUILD_VERSION, "11.7", "11.6", "11.5", "11.4", "11.3", "11.2", "11.1"];   // versions whose lessons have the same parts, so one begun in any of them goes on here
   function rxLessonKeep() {
     const s = rxMem.s; if (!s || s.only || s.practice || !(s.n > 0) || (s.ending && !(s.reading && !s.reading.over))) return;
     s.touched = Date.now();

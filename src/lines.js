@@ -647,7 +647,7 @@
      is a good thing to do; so the line stays and waits. The second time that as much was played as it has notes, it counts. */
   async function rxReadStray(result, rec) {
     const L = rxRead, c = L.cur, got = result.right / Math.max(1, result.total); if (!rec || got >= 0.34 || result.right >= 7) return "";
-    if (L.was && !c.marked) { const r = rec.keys ? RXL.keys(rec.keys, 0, L.was.events, 1) : await rxlAsk(rec.x, rec.sr, L.was.events, rec.n); if (r && !r.error && r.right >= Math.max(3, result.right + 2)) return "That was the line before. This one is waiting."; }
+    if (L.was && !c.marked) { const r = rec.keys ? RXL.keys(rec.keys, 0, L.was.events, 1) : await rxlAsk(rec.x, rec.sr, L.was.events, rec.rec); if (r && !r.error && r.right >= Math.max(3, result.right + 2)) return "That was the line before. This one is waiting."; }
     if (rec.n >= 0.6 * rxTake.events.length && (c.tries = (c.tries || 0) + 1) > 1) return "";
     return rec.keys && rxTapping() ? "That wasn’t much of this line. Tap it again." : "That didn’t sound like this line. Play it again.";
   }

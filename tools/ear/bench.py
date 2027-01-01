@@ -24,10 +24,10 @@ def ms(y, m, d, h=19, mi=30):
     import datetime, zoneinfo
     return int(datetime.datetime(y, m, d, h, mi, tzinfo=zoneinfo.ZoneInfo("America/New_York")).timestamp() * 1000)
 def X(pg, code): return pg.evaluate("(c)=>window.__x(c)", code)
-def ear_page(b, port, name, start=None, store=None, sr=48000):
-    """the page, nine seconds after it opened, with a pianist (play.js) in front of its microphone (ear.js)"""
+def ear_page(b, port, name, start=None, store=None, sr=48000, seed=1):
+    """the page, nine seconds after it opened, with a pianist (play.js) in front of its microphone (ear.js). seed: for the page's own random choices, so that a run can be repeated"""
     c = b.new_context(timezone_id="America/New_York", locale="en-US", service_workers="block", viewport={"width": 1280, "height": 800}); pg = c.new_page(); pg.set_default_timeout(0)
-    c.add_init_script(f"window.__START={int(start or ms(2026, 12, 30, 15, 0))};window.__EARSR={sr};\n{(HERE.parent / 'clock.js').read_text(encoding='utf-8')}\n" + "".join(f"localStorage.setItem({json.dumps(k)},{json.dumps(v)});" for k, v in (store or {}).items()))
+    c.add_init_script(f"window.__START={int(start or ms(2026, 12, 30, 15, 0))};window.__EARSR={sr};(() => {{ let s = {int(seed)} * 7919; Math.random = () => {{ s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }}; }})();\n{(HERE.parent / 'clock.js').read_text(encoding='utf-8')}\n" + "".join(f"localStorage.setItem({json.dumps(k)},{json.dumps(v)});" for k, v in (store or {}).items()))
     pg.goto(f"http://127.0.0.1:{port}/{name}/index.html")
     for _ in range(200):
         if pg.evaluate("!!(window.FSRS&&window.Vex&&window.Tonal&&window.__x)"): break

@@ -15,7 +15,7 @@ window.__heard = async (url, info) => {
   /* ---- the page as it was set ---- */
   audioCtx = null; workletLoadedOnCtx = false; rxlBeside = false; playReferencePitches = async () => {}; hearCurrentPrompt = async () => {};
   state.micProfile = info.settings.piano; micSensIdx = info.settings.sensitivity; tuningA4Hz = info.settings.a4; state.rhythmOn = false; if (!rxM().check) rxM().check = { d: rxMemToday(), no: {}, n: 0, skip: 1 };
-  rxRowTune = info.tune.closer; rxmTuneCents = info.tune.quick || 0; rxLoudKeys.length = 0; if (info.usual != null) for (let k = 0; k < 6; k++) rxLoudKeys.push(info.usual);
+  rxRowTune = info.tune.closer; rxmTuneCents = info.tune.quick || 0; if (typeof rxOwnMake === "function") { rxKeys = Object.assign({}, info.tune.keys); rxOwnMake(); } rxLoudKeys.length = 0; if (info.usual != null) for (let k = 0; k < 6; k++) rxLoudKeys.push(info.usual);
   /* ---- the questions, one after another, each when it came ---- */
   const asked = info.happened.filter(q => q.what === "asked"); if (!asked.length) return { error: "no question goes with this sound" };
   asked.forEach(q => { const ids = q.id.startsWith("row:") ? [].concat(...rxRowIds(q.id)) : [q.id]; if (q.kind !== "study") ids.forEach(id => { if (RX_GROUP_OF[id] && !rxM().items[id]) rxMeet(id, 2); }); });

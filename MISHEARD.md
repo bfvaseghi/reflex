@@ -17,7 +17,7 @@ In each `.json`:
 - `why` is what the tap was taken to mean. “a wrong note”: a wrong note was on the page. “not heard”: part of the question had been played, or a key was struck, and nothing came of it. “the answer before”: nothing had been played since the question came up, so the answer before it was taken back.
 - `happened` lists what was asked (`keys` are MIDI numbers, one list for each step), what was heard and by which listener, what was told wrong, and how each answer was marked. An `asked` with a time below zero was already up when the sound begins.
 - `closer` is the closer listener’s last look at the question on the page, and `quick` is every frame in which the quick listener weighed something, with the reason it held back (`why`).
-- `mic`, `settings`, `tune`, `room` and `usual` say how it was set, how far the piano stands from 440, how loud the room is and how loud the playing is as a rule. `copy` says whether it was the live page or the trial.
+- `mic`, `settings`, `tune`, `room` and `usual` say how it was set, how far the piano and each of its keys stand from 440, how loud the room is and how loud the playing is as a rule. `copy` says whether it was the live page or the trial.
 
 ## Play it back
 
@@ -49,6 +49,7 @@ Never tune to one sound. A rule or a threshold that puts this one right has to h
     python3 lessons_sum.py -20 ~/reflex-ear/out/now.jsonl         what went wrong in them, and where
     python3 evenings.py now.jsonl ../../index.html 6 notes,daily,noisy,slips
     python3 score.py ~/reflex-ear/out/now.jsonl
+    WORN=any python3 evenings.py now.jsonl ../../index.html 12 clean       notes and chords, all of them right: is any not heard?
     python3 practice.py ../../index.html 4                        the practice pages
     python3 reading.py ../../index.html stuck,twolearner,noisy 8  song lines, by somebody who stops, slips and starts a bar again
     python3 opening.py ../../index.html                           “Play middle C to begin”, at pianos in and out of tune
@@ -60,7 +61,9 @@ On December 30, 2026 version 10.4 had something wrong in 1 of 732 questions of w
 
 Those pianos were all within some 25 cents of 440, and the sums left the opening step out. So nobody noticed that 10.2 to 10.5 no longer heard middle C on a piano 30 cents flat, and there the lesson never began. Real pianos often stand that far off. So test both: pianos in tune, and `WORN=any`.
 
-`lessons.py` leaves out the reading at the end of a lesson. So nobody noticed until December 31, 2026 that a song line was given up on after a stop of four and a half seconds. `reading.py` covers it: with 10.7 and 11.8, of 40 lines of each kind at most one was cut short, and about 1 right note in 400 was called wrong.
+On January 1, 2027, version 10.8 had nothing wrong in the 488 questions of eight lessons at pianos in tune (`lessons.py now.jsonl ../../index.html 8 400`). At pianos that nobody has tuned for years (`WORN=any`) it was 1 of 488, a chord that had to be played twice. The page’s own random choices repeat now too (`seed` in `bench.py`), so the same lesson can be played before a change and after it. `sounds` says which noises went into each question.
+
+`lessons.py` leaves out the reading at the end of a lesson. So nobody noticed until December 31, 2026 that a song line was given up on after a stop of four and a half seconds. `reading.py` covers it: with 10.7 and 11.8, of 40 lines of each kind at most one was cut short, and about 1 right note in 400 was called wrong. In the lines for both hands it was the last step that was listened to before it had sounded for long enough. Since 10.8 and 11.9 it was 1 in 2,600.
 
 ### The networks
 

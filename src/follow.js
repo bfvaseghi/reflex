@@ -13,8 +13,25 @@
   const rxTuneGuess = () => { const t = rxTuneNow(); return t != null ? t : 1200 * Math.log2(tuningA4Hz / 440); };   // the same, and what Settings says until it is known
   const rxRoomNow = () => rxmFloorSeeded ? 20 * Math.log10(rxmFloor) : null;
   // a piano stands where it stood yesterday, so its tuning is kept in the browser, apart from the record
-  const RX_PIANO = "reflex_piano", RX_OFF = 130; try { const e = JSON.parse(localStorage.getItem(RX_PIANO) || "null"); if (e && Math.abs(e.tune) <= RX_OFF) rxRowTune = e.tune; } catch (_) {}   // RX_OFF: the furthest from 440 a piano may stand, in cents
-  function rxTuneSet(t) { if (rxRowTune != null && Math.abs(t - rxRowTune) < 0.5) return; const far = rxRowTune == null || Math.abs(t - rxRowTune) > 12; rxRowTune = Math.round(t * 10) / 10; if (far) { rxTuned.length = 0; rxmTuneTake(); } try { localStorage.setItem(RX_PIANO, JSON.stringify({ tune: rxRowTune })); } catch (_) {} }
+  const RX_PIANO = "reflex_piano", RX_OFF = 130;   // RX_OFF: the furthest from 440 a piano may stand, in cents
+  /* No piano is quite in tune with itself, least of all one that nobody has tuned for years. So where each key stands is kept as well, in cents from 440, as answers that were surely
+     right show it, and both listeners look for it there. A key that hasn't been heard yet is taken to lean the way the ones beside it do, and is given the more room around that, the
+     less the keys of this piano have been found to agree. */
+  let rxKeys = {}; const rxOwnT = new Float32Array(128), rxGiveT = new Float32Array(128), rxOwn = (m) => rxOwnT[m] || 0;
+  try { const e = JSON.parse(localStorage.getItem(RX_PIANO) || "null"); if (e && Math.abs(e.tune) <= RX_OFF) { rxRowTune = e.tune; if (e.keys && typeof e.keys === "object") for (const m in e.keys) if (Math.abs(e.keys[m] - e.tune) <= 70) rxKeys[m] = e.keys[m]; } } catch (_) {}
+  function rxOwnMake() {
+    rxOwnT.fill(0); rxGiveT.fill(0); const l = Object.keys(rxKeys).map(m => [Number(m), rxKeys[m] - rxRowTune]); if (rxRowTune == null || !l.length) return;
+    const each = Math.sqrt((4 * 81 + l.reduce((a, q) => a + q[1] * q[1], 0)) / (4 + l.length) * (1 + 1 / l.length));   // and the fewer are known, the less is known of where the piano stands
+    for (let m = 21; m < 109; m++) { rxGiveT[m] = each; if (rxKeys[m] != null) { rxOwnT[m] = Math.max(-65, Math.min(65, rxKeys[m] - rxRowTune)); rxGiveT[m] = 6; continue; } let s = 0, w = 1.2; l.forEach(([k, d]) => { const a = Math.abs(k - m); if (a < 9) { const u = Math.exp(-a / 3); s += u * d; w += u; } }); rxOwnT[m] = s / w; }
+  }
+  const rxPianoKeep = () => { try { localStorage.setItem(RX_PIANO, JSON.stringify({ tune: rxRowTune, keys: rxKeys })); } catch (_) {} };
+  // other: this is another piano, or one that has been tuned since, and nothing that is known of its keys holds any longer
+  function rxTuneSet(t, other) { if (other) rxKeys = {}; else if (rxRowTune != null && Math.abs(t - rxRowTune) < 0.5) return; const far = rxRowTune == null || Math.abs(t - rxRowTune) > 12; rxRowTune = Math.round(t * 10) / 10; rxOwnMake(); if (far) { rxTuned.length = 0; rxmTuneTake(); } rxPianoKeep(); }
+  function rxKeysLearn(r, most) {
+    if (!r || !r.own || !r.own.length || rxRowTune == null) return;
+    r.own.forEach(([m, c]) => { if (Math.abs(c - rxRowTune) > (most || 50)) return; const was = rxRowTune + rxOwn(m), g = rxGiveT[m] || 9; rxKeys[m] = Math.round((was + (rxKeys[m] != null ? 0.35 : g * g / (g * g + 16)) * (c - was)) * 10) / 10; });   // a first finding counts for the more, the less was known
+    const l = Object.values(rxKeys).sort((a, b) => a - b), mid = l[l.length >> 1]; if (l.length > 2 && Math.abs(mid - rxRowTune) > 3) rxTuneSet(mid); else { rxOwnMake(); rxPianoKeep(); }   // the piano stands where most of its keys do
+  }
   const rxTuned = []; function rxTuneLearn(r) { const q = r && r.cols && r.cols[0]; if (!q || q.st !== "ok" || q.low < 2 || q.key < 4) return; rxTuned.push(r.tune); if (rxTuned.length > 5) rxTuned.shift(); const l = [...rxTuned].sort((a, b) => a - b), m = l[l.length >> 1]; if (l.length > 2 && (rxRowTune == null || Math.abs(m - rxRowTune) > 6)) rxTuneSet(m); }
 
   /* ---------- the opening step ----------
@@ -34,8 +51,9 @@
   }
   const rxWarmLikely = (c) => c > -70 && c < 35;   // pianos go flat with the years, and hardly ever sharp
   const rxWarmSure = (q) => !!q && q.y != null && q.y > 3.5 && q.oct < 0;
-  // one key may be a little off by itself, so a tuning that hears it well enough stays as it is
-  function rxWarmTune(q) { const k = rxTuneNow(); if (k == null || Math.abs(q.cents - k) > 30 || q.had < 3) rxTuneSet(q.cents); }
+  function rxWarmSet(c) { rxTuneSet(c, true); rxKeys[60] = Math.round(c * 10) / 10; rxOwnMake(); rxPianoKeep(); }
+  // the same piano as the last time: middle C stands where it stood. Before that is known, one key may well be a little off the rest, so a tuning that hears it well enough stays as it is
+  function rxWarmTune(q) { const k = rxTuneNow(), c = rxKeys[60]; if (k == null || (c != null ? Math.abs(q.cents - c) > 15 : Math.abs(q.cents - k) > 30 || q.had < 3)) rxWarmSet(q.cents); }
   // true: that was it. Three looks at every strike, each surer than the last
   function rxWarmListen(now, r) {
     const W = rxWarm, c = rxMem.s.cur, m = currentCols[0].notes[0].midi; if (W.c !== c) Object.assign(W, { c, on: 0, look: 3, tries: 0, far: [], at: -1e9 });
@@ -54,20 +72,22 @@
     const W = rxWarm, q = W.q, k = rxTuneNow(); if (W.on - W.at < 700) return false; W.at = W.on;   // one strike can look like two, where its strings beat
     // the key beside it would look the same on a piano that stands a half step off. So what is that far from where this one was thought to stand has to come again, and the unlikelier
     // such a piano is, the more often
-    if (rxWarmSure(q)) { const n = rxWarmLikely(q.cents) || (k == null && Math.abs(q.cents) < 75) ? 2 : k == null ? 3 : 4, l = W.far = W.far.concat([q.cents]).slice(-4), m = l.slice(-n); W.tries++; if (m.length === n && Math.max(...m) - Math.min(...m) < 25) { rxTuneSet(q.cents); return true; } }
+    if (rxWarmSure(q)) { const n = rxWarmLikely(q.cents) || (k == null && Math.abs(q.cents) < 75) ? 2 : k == null ? 3 : 4, l = W.far = W.far.concat([q.cents]).slice(-4), m = l.slice(-n); W.tries++; if (m.length === n && Math.max(...m) - Math.min(...m) < 25) { rxWarmSet(q.cents); return true; } }
     else if (r.rms >= r.gate) W.tries += W.held ? 1.5 : W.told ? 0.75 : (q && q.y > 0) || Math.max(0, ...W.tone.values()) * rxmFrameMs > 180 ? 1 : 0.25;
     rxUndoSync(); return W.tries >= (rxWarmSure(q) ? 4 : 3);
   }
   // the quick listener had it before there was enough to measure: that is done a moment later, while the first question is coming up
   function rxWarmLater(m) { const at = rxmOnsetAt, sr = audioCtx.sampleRate; setTimeout(() => { try { const q = rxWarmAsk(m, at); if (rxWarmSure(q) && Math.abs(q.cents - rxTuneGuess()) < 75) rxWarmTune(q); } catch (_) {} }, Math.max(0, 440 - (rxmTaken - at) / sr * 1000)); }
 
-  /* On the practice pages nothing listens a second time, so nothing there would ever find out that the piano stands elsewhere than was thought. So when a note isn't heard
-     there, it is asked whether it would have been on a piano tuned a little differently. */
-  const rxElse = { on: 0 };
+  /* A note that isn't heard may have been played all the same, on a key that stands far off the rest, or on a piano that stands elsewhere than was thought. So it is asked where
+     that key would have to stand for this to have been it. Up to half the way to the next key that is good enough, and a little further when it comes again. Words and knocks
+     pass for a key at no pitch at all, and the key beside it lies twice as far off. */
+  const rxElse = { on: 0, c: null, far: [] };
   function rxElsewhere(m, now) {
-    if (rxElse.on === rxmOnsetTs || now - rxmOnsetTs < 300 || rxSoloOn() || rxRowOn() || rxWarmOn()) return false; rxElse.on = rxmOnsetTs;
-    const q = rxWarmAsk(m, rxmOnsetAt), d = q && q.y != null ? Math.abs(q.cents - rxTuneGuess()) : 0; if (!rxWarmSure(q) || d < 15 || d > 60 || q.had > 0) return false;
-    rxTuneSet(q.cents); return true;
+    const solo = rxSoloOn(); if (rxElse.on === rxmOnsetTs || now - rxmOnsetTs < (solo ? 480 : 300) || rxRowOn() || rxWarmOn()) return false; rxElse.on = rxmOnsetTs;
+    const q = rxWarmAsk(m, rxmOnsetAt); if (!rxWarmSure(q)) return false; if (rxElse.c !== currentCols) { rxElse.c = currentCols; rxElse.far = []; }
+    const d = Math.abs(q.cents - rxTuneGuess() - rxOwn(m)), again = rxElse.far.some(c => Math.abs(c - q.cents) < 15); rxElse.far.push(q.cents); if (d > (again ? 65 : 50)) return false;
+    if (Object.keys(rxKeys).length > 2 || Math.abs(q.cents - rxTuneGuess()) < 15) rxKeysLearn({ own: [[m, q.cents]] }, 65); else { rxTuneSet(q.cents); rxKeysLearn({ own: [[m, q.cents]] }); } return true;
   }
 
   const RX_SETTLE = 430;   // a key has to sound this long, in milliseconds, before it is judged with the rest
@@ -126,7 +146,7 @@
     const ends = [], when = f.when.slice(), sr = f.sr; let sum = 0; f.chunks.forEach(c => { sum += c.length; ends.push(sum); });
     const clock = (sec) => { const at = sec * sr; let k = 0, b = ends.length - 1; while (k < b) { const m = (k + b) >> 1; if (ends[m] < at) k = m + 1; else b = m; } return when[k] - (ends[k] - at) / sr * 1000; };
     const place = (t) => { const k = when.findIndex(w => w >= t); if (k < 0) return null; const at = ends[k] / sr - (when[k] - t) / 1000; return at >= (k ? ends[k - 1] / sr : 0) - 0.002 ? at : null; };   // and back again
-    rxlRow(x, f.sr, f.spec, { count, on: f.on.map(place).filter(t => t != null), tune: rxTuneNow(), open: f.open, still: f.quiet = Math.min(f.quiet == null ? 0 : f.quiet, rxRoomNow() == null ? 0 : rxRoomNow()), usual: f.usual == null ? f.usual = rxLoudAsRule() : f.usual }).then(r => { f.asking = false; f.took.push(Math.round(performance.now() - t0)); if (r && r.cols) { r.cols.forEach(q => { if (q.t != null) q.at = clock(q.t); }); if (r.hits > 2 && r.cols.filter(q => q.st === "ok" && q.low > 1).length > 2) rxTuneSet(r.tune); } f.all = all && count >= f.on.length; if (rxRow === f && rxRowHere()) { (f.solo ? rxSoloTake : rxRowTake)(r, f); rxUndoSync(); } });
+    rxlRow(x, f.sr, f.spec, { count, on: f.on.map(place).filter(t => t != null), tune: f.deaf > 2 ? null : rxTuneNow(), own: rxOwnT, give: f.solo && f.tries > 1 ? rxGiveT.map(v => (v || 9) * (1 + 0.6 * Math.min(3, f.tries - 1))) : rxGiveT, open: f.open, still: f.quiet = Math.min(f.quiet == null ? 0 : f.quiet, rxRoomNow() == null ? 0 : rxRoomNow()), usual: f.usual == null ? f.usual = rxLoudAsRule() : f.usual }).then(r => { f.asking = false; f.took.push(Math.round(performance.now() - t0)); if (r && r.cols) { r.cols.forEach(q => { if (q.t != null) q.at = clock(q.t); }); if (r.struck) r.struck.forEach(s => { s[3] = clock(s[0]); }); if (r.hits > 2 && r.cols.filter(q => q.st === "ok" && q.low > 1).length > 2) rxTuneSet(r.tune); } f.all = all && count >= f.on.length; if (rxRow === f && rxRowHere()) { (f.solo ? rxSoloTake : rxRowTake)(r, f); rxUndoSync(); } });
   }
 
   /* What was heard, brought to the page. to: the last column that was certainly right. Everything before it has been played or passed. */
@@ -152,9 +172,9 @@
       r.cols.forEach((q, i) => { if (!fine(q)) return; const gap = r.cols.slice(activeColIdx, i).some((p, k) => !fine(p) && !(p.st === "wrong" && p.meant && !(f.open && !(activeColIdx + k)))), after = r.cols.slice(i).filter(fine).length; if (!gap || to === i - 1 || after > 1 || (q.low > 2.5 && q.key > 2.5 && !(f.open && !activeColIdx))) to = i; });
       // before you have begun, a few faint likenesses in a row are words or a rustle, not a start
       if (!activeColIdx && to >= 0 && r.cols.slice(0, to + 1).filter(q => fine(q) && q.key > 2 && (q.low > 1 || q.half)).length < Math.max(1, (to + 1) / 2)) to = -1;
-      // right as far as it can tell, but not for certain. Played once more, and right again, that will do
+      // right as far as it can tell, but not for certain. Played once more, and right again, that will do, and so will going on from it
       const here = r.cols[activeColIdx];
-      if (to < activeColIdx && here && here.st === "ok") { if (!f.twice || f.twice.i !== activeColIdx) f.twice = { i: activeColIdx, on: f.seen, at: here.at }; else if (f.seen > f.twice.on && here.at > f.twice.at + 150 && (!first || here.key > 0.5)) to = activeColIdx; }
+      if (to < activeColIdx && here && here.st === "ok" && here.low > -1) { if (!f.twice || f.twice.i !== activeColIdx) f.twice = { i: activeColIdx, on: f.seen, at: here.at, hits: r.hits }; else if (f.seen > f.twice.on && (here.at > f.twice.at + 150 || r.hits > f.twice.hits) && (!first || here.key > 0.5)) to = activeColIdx; }
       if (!f.closing) {
         while (rxRow === f && !f.closing && activeColIdx <= to && !f.done) {
           const i = activeColIdx, q = r.cols[i]; rxRowStep(i, q && q.st === "ok" ? q.keys : null);
@@ -215,7 +235,7 @@
   }
   function rxRowEnd() {
     const f = rxRow; if (!f || f.done) return; f.done = true;
-    const r = f.last, n = f.cols.length, c = f.c, marks = []; rxLoudLearn(r);
+    const r = f.last, n = f.cols.length, c = f.c, marks = []; rxLoudLearn(r); rxKeysLearn(r);
     if (advancingTimer) { clearTimeout(advancingTimer); advancingTimer = null; }
     /* A step of a scale that wasn't heard: was it left out? A scale goes along evenly, so if it took as long to the next one as two steps take, a key went
        down in between, and it was Reflex that missed it. */
@@ -257,10 +277,10 @@
   function rxSoloEnd() {
     const f = rxRow; if (!f || f.done) return; f.done = true;
     if (advancingTimer) { clearTimeout(advancingTimer); advancingTimer = null; }
-    rxLoudLearn(f.last); rxTuneLearn(f.last); f.go();
+    rxLoudLearn(f.last); rxTuneLearn(f.last); rxKeysLearn(f.last); f.go();
   }
   function rxSoloTake(r, f) {
-    const q = r && r.cols && r.cols[0], col = currentCols[activeColIdx]; f.last = r; if (!col || f.done) return;
+    const q = r && r.cols && r.cols[0], col = currentCols[activeColIdx]; f.last = r; if (!col || f.done) return; f.tries = rxStrikes(r, f.saidAt || 0); if (r && r.noise && f.on.length > 1 && f.spec[0].notes.length > 1) f.deaf = (f.deaf || 0) + 1;   // nothing at all that could be a key, again and again: then what is known of the tuning may be wrong
     if (f.closing) {
       if (f.asked < f.due) return;   // asked before the key that settled it
       const odd = q && q.st === "wrong" && (q.low < -3 || rxAbsent(q)) && rxWrongSure(q) > 1, short = q && q.st === "part" && q.keys.length && q.low < -7;   // it takes more to go against the first listener
@@ -273,8 +293,18 @@
     if (!q || q.at == null || advancingTimer || overlayState || f.saidAt > q.at) return;   // the quick listener has already spoken of this one
     if (rxmOnsetTs < q.at - 250 && !(q.low > 3 && q.key > 3) && !(q.st === "wrong" && q.low < -5 && q.clear > 3)) return;   // it heard no key at all, so this one has to be beyond doubt
     if (q.st === "ok" && q.low > 1 && q.key > 0.5) { f.at = Math.min(performance.now(), q.at + 250); if (col.notes.length > 1) completeSimultaneousChordFromMic(q.keys); else handleDetectedPitch(q.keys[0], "row"); }
+    else if (rxSoloAgain(q, r, f)) { f.at = Math.min(performance.now(), q.at + 250); if (col.notes.length > 1) completeSimultaneousChordFromMic(q.want); else handleDetectedPitch(q.want[0], "row"); }
     else if (q.st === "wrong" && q.low < -0.5 && rxWrongSure(q) > 0) rxSoloSay(q);
     else if (q.st === "part" && q.keys.length && !(Math.abs(q.at - (f.partAt || 0)) < 90) && q.told.every(d => !q.keys.includes(d[0]) || d[1] > 3)) { f.partAt = q.at; rxHeardChord(q.keys, [], true); }
+  }
+  // how often something was struck since then that was a key or a chord: what goes down within half a second or so is one
+  const rxStrikes = (r, since) => { let n = 0, last = -1e9; ((r && r.struck) || []).forEach(s => { if (s[2] > 1 && s[3] > since && s[3] > last + 600) { n++; last = s[3]; } }); return n; };
+  /* Whoever plays the same thing again and again is most likely playing what was asked. So with every time the keys are given more room to stand off the rest. What is right as far as it
+     can tell, but not for certain, will do the second time. And so will, the third time, a chord in which one key is only faintly there and nothing sounds that doesn't belong: then it
+     is the microphone that hides it. A key that was left out isn't there at all. */
+  function rxSoloAgain(q, r, f) {
+    const gone = q.st === "part" && q.keys.length > 1 && q.key > 2 ? q.want.filter(m => !q.keys.includes(m)) : [], short = gone.length === 1 && q.told.some(d => d[0] === gone[0] && d[1] > -6.5) ? String(gone[0]) : ""; if (!short && !(q.st === "ok" && q.key > -1 && q.low > -1)) return false;
+    return f.tries >= (short ? 3 : 2);
   }
   /* How sure it is that a wrong key went down, and not a word or a knock: from the odds that the key asked for was struck (d[1]), that another was in its place
      (d[2]), that this one was struck at all (clear), and that it was a key of any kind (key). In a chord the keys beside it speak for it too. The weights come from

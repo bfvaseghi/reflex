@@ -37,6 +37,7 @@
     mix.fill(0); E.gain = db(C.level + 24);   // the recordings stand at -24
     ns = [0, 0, 0, 0, 0, 0, 0]; E.C = C;
   };
+  E.stands = (m) => C.cents + (off[m] || 0);   // how far key m stands from 440, in cents
   /* ---- what is on its way to the microphone ---- */
   const RN = 1 << 20, mix = new Float32Array(RN); let ns = [0, 0, 0, 0, 0, 0, 0], at = 0;   // at: samples taken so far
   const A = new Float32Array(N), B = new Float32Array(N);

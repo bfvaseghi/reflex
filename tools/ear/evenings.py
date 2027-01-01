@@ -1,6 +1,6 @@
 """evenings.py OUT PAGE N KINDS [FIRST]: N evenings of playing, each at a different piano in a different room, and what Reflex made of every question.
 
-PAGE is a built page (index.html, or new/index.html for the trial). KINDS, one or more with commas: noisy, daily, quick, hold, slips, notes, notesnoisy, talky,
+PAGE is a built page (index.html, or new/index.html for the trial). KINDS, one or more with commas: clean (single notes and chords, all of them right), noisy, daily, quick, hold, slips, notes, notesnoisy, talky,
 talkscale, both, talkboth, left, right. PIANOS=yamaha-up,iowa in the environment keeps to those. Then: python3 score.py OUT"""
 import sys, json, time, random, multiprocessing as mp
 from bench import *
@@ -28,6 +28,7 @@ def make(n, kind, base=0):
         if kind in ("left", "right"): ids = [r.choice(["sc:C|b", "sc:G|b", "sc:F|b", "sc:D|b"]) for _ in range(4)]; style = dict(only=kind[0], pace=[.4, .8])
         if kind.startswith("notes"): ids = [r.choice(NOTES if r.random() < .6 else CHS) for _ in range(16)]; style = dict(miss=.3, fidget=.35 if kind == "notesnoisy" else .1, talk=.2 if kind == "notesnoisy" else .05, think=[.7, 2.4], chord=[.3, 1.6])
         if kind == "slips": style = dict(slip=1, fix=.5)
+        if kind == "clean": ids = [r.choice(NOTES if r.random() < .45 else CHS + CH) for _ in range(20)]; style = dict(fidget=.1, talk=.05, think=[.7, 1.8], chord=[.4, 1.6])   # single notes and chords, all of them right: what is played again and again and not heard?
         if kind == "both": ids = [r.choice([x for x in SC if x.endswith("|b")]) for _ in range(10)]; style = dict(slip=.4, fix=.5, fidget=.2, think=[.6, 1.8], pace=[.28, .85], hold=[.3, 2.0])
         if kind == "talky": ids = [r.choice(NOTES if r.random() < .6 else CHS) for _ in range(16)]; style = dict(miss=.45, fidget=.9, talk=.8, think=[1.8, 3.6], chord=[.3, 1.6])
         if kind == "talkboth": ids = [r.choice([x for x in SC if x.endswith("|b")]) for _ in range(8)]; style = dict(slip=.2, fidget=.9, talk=.8, during=.2, think=[1.8, 3.6], pace=[.3, .85], hold=[.3, 2.0])

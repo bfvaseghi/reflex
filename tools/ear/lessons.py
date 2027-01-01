@@ -11,7 +11,7 @@ def work(a):
             t = time.time(); r = random.Random(8000 + k); c = room(r, k)
             try:
                 if pg: pg.context.close()
-                pg = ear_page(b, port, page, store={key: rec}, start=ms(2026, 12, 30 + k % 2, 9 + k % 9, 0)); qs = pg.evaluate("async ([room, seed]) => { const E = __EAR; await E.setup(room); await E.begin(); return await E.lesson({}, seed); }", [c, k + 1]); r2 = dict(k=k, kind="lesson", room=c, page=page, qs=qs, errs=pg.evaluate("window.__ERR")[:3], sec=round(time.time() - t, 1))
+                pg = ear_page(b, port, page, store={key: rec}, start=ms(2026, 12, 30 + k % 2, 9 + k % 9, 0), seed=k + 1); qs = pg.evaluate("async ([room, seed]) => { const E = __EAR; await E.setup(room); await E.begin(); return await E.lesson({}, seed); }", [c, k + 1]); r2 = dict(k=k, kind="lesson", room=c, page=page, qs=qs, errs=pg.evaluate("window.__ERR")[:3], sec=round(time.time() - t, 1))
             except Exception as e: r2 = dict(k=k, kind="lesson", room=c, page=page, qs=[], errs=[str(e)[:300]], sec=0); pg = None
             with open(out, "a") as f2: f2.write(json.dumps(r2) + "\n")
         b.close()

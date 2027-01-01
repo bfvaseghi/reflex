@@ -28,7 +28,7 @@ def trim(x):
 def sets():
     g = lambda p: sorted(glob.glob(p)); d = {}
     d["salamander"] = [[(num(re.search(r"/([A-G]#?\d)v", f)[1]), f) for f in g(f"{R}/SalamanderGrandPiano/Samples/*v{v}.flac")] for v in (5, 9, 13)]
-    d["splendid"] = [[(num(re.search(r" ([A-G]#?\d)\.", f)[1]), f) for f in g(f"{R}/SplendidGrandPiano/Samples/{v} *.flac")] for v in ("Mp", "MF", "FF")]
+    d["splendid"] = [[(num(re.search(r" ([A-G]#?-?\d)\.", f)[1]), f) for f in g(f"{R}/SplendidGrandPiano/Samples/{v} *.flac")] for v in ("Mp", "MF", "FF")]
     d["kawai-up"] = [[(num(re.search(r"/([A-G]#?\d)v", f)[1]), f) for f in g(f"{R}/upright-piano-KW/samples/*v{v}.flac")] for v in ("L", "H")]
     Z = f"{R}/vcsl/Chordophones/Zithers"
     d["kawai-gr"] = [[(num(re.search(r"sus_([A-G]#?-?\d)_v", f)[1]), f) for f in g(f"{Z}/Grand Piano, Kawai/Sustains/*_v{v}_rr1*.wav")] for v in (2, 3, 4)]

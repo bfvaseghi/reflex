@@ -17,7 +17,7 @@
   let nz = null, NZ = null; E.piano = async (name) => { if (!nz) { NZ = (await (await fetch("/bank/noise.json")).json()).filter(q => q.test); nz = new Int16Array(await (await fetch("/bank/noise.i16")).arrayBuffer()); } if (bankOf === name) return; meta = await (await fetch(`/bank/${name}.json`)).json(); bank = new Int16Array(await (await fetch(`/bank/${name}.i16`)).arrayBuffer()); bankOf = name; };
   /* ---- the room and the microphone, as one long echo ---- */
   let irR = null, irI = null, C = null;
-  const biq = (x, type, f, q, g) => { const w = 2 * Math.PI * f / SR, c = Math.cos(w), s = Math.sin(w), al = s / (2 * q), A = Math.pow(10, (g || 0) / 40); let b0, b1, b2, a0, a1, a2;
+  const biq = (x, type, f, q, g) => { f = Math.min(f, 0.45 * SR); const w = 2 * Math.PI * f / SR, c = Math.cos(w), s = Math.sin(w), al = s / (2 * q), A = Math.pow(10, (g || 0) / 40); let b0, b1, b2, a0, a1, a2;
     if (type === "hp") { b0 = (1 + c) / 2; b1 = -(1 + c); b2 = b0; a0 = 1 + al; a1 = -2 * c; a2 = 1 - al; } else if (type === "lp") { b0 = (1 - c) / 2; b1 = 1 - c; b2 = b0; a0 = 1 + al; a1 = -2 * c; a2 = 1 - al; } else { b0 = 1 + al * A; b1 = -2 * c; b2 = 1 - al * A; a0 = 1 + al / A; a1 = -2 * c; a2 = 1 - al / A; }
     let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < x.length; i++) { const v = (b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; x[i] = v; } return x; };
   const MIC = { phone: () => ({ hp: U(60, 110), hq: .7, lp: 15000 }), laptop: () => ({ hp: U(110, 190), hq: .8, lp: 13000 }), wide: () => ({ hp: 30, hq: .7, lp: 18000 }) };
@@ -32,19 +32,22 @@
     if (C.hall) { const M = Math.min(N * .5, Math.round(SR * C.hall.rt * 1.05)) | 0, x = new Float32Array(M); for (let i = 900; i < M; i++) x[i] = norm() * Math.exp(-6.9 * i / SR / C.hall.rt) * Math.min(1, (i - 900) / 2400); biq(x, "lp", 5200, .6); biq(x, "hp", 160, .6); let e = 0; for (let i = 0; i < M; i++) e += x[i] * x[i]; const g = db(C.hall.wet) / Math.sqrt(e + 1e-9); for (let i = 0; i < M; i++) h[8 + i] += g * x[i]; biq(h, "hp", 65, .7); }
     const m = MIC[C.mic](); biq(h, "hp", m.hp, m.hq); if (C.mic === "laptop") biq(h, "hp", m.hp * .8, .7); biq(h, "lp", m.lp, .7); for (let k = 0; k < 5; k++) biq(h, "pk", 120 * Math.pow(60, rnd()), U(1.2, 5), norm() * 3.2);
     let e = 0; for (let i = 0; i < N; i++) e += h[i] * h[i]; const g = 1 / Math.sqrt(e); irR = new Float32Array(N); irI = new Float32Array(N); for (let i = 0; i < N; i++) irR[i] = h[i] * g; fft(irR, irI, false);
+    off = {}; if (C.uneven) { const w = [0, 1, 2].map(() => [U(3, 9), U(0, 6.3), norm() * .5]); for (let k = 21; k <= 108; k++) off[k] = C.uneven * (norm() * .75 + w.reduce((a, [l, p, g]) => a + g * Math.sin(k / l + p), 0)); }   // uneven: how far the keys stand from each other, in cents
+    strings = {}; if (C.unison) for (let k = 21; k <= 108; k++) { const n = k < 34 ? 1 : k < 46 ? 2 : 3; strings[k] = Array.from({ length: n }, (_, i) => [i ? norm() * C.unison : 0, U(.6, 1)]); const s = Math.sqrt(strings[k].reduce((a, q) => a + q[1] * q[1], 0)); strings[k].forEach(q => q[1] /= s); }
     mix.fill(0); E.gain = db(C.level + 24);   // the recordings stand at -24
     ns = [0, 0, 0, 0, 0, 0, 0]; E.C = C;
   };
   /* ---- what is on its way to the microphone ---- */
   const RN = 1 << 20, mix = new Float32Array(RN); let ns = [0, 0, 0, 0, 0, 0, 0], at = 0;   // at: samples taken so far
   const A = new Float32Array(N), B = new Float32Array(N);
-  function dry(x, off, q) {   // one key, from its strike to well past its release
-    const lay = Math.min(meta.layers - 1, Math.floor(q.vel * meta.layers)), k = Math.max(LO, Math.min(HI, q.midi)), from = (lay * (HI - LO + 1) + k - LO) * meta.len, g = db(-13 + 15 * q.vel) * E.gain / 32767, r = 48000 / SR * Math.pow(2, (C.cents + (q.cents || 0)) / 1200 + (q.midi - k) / 12);
-    const hold = Math.max(.03, q.off - q.on) * SR, tau = (q.midi >= 90 ? 1.2 : .045 + .075 * Math.max(0, Math.min(1, (72 - q.midi) / 36))) * SR, n = Math.min(N - off - 1, Math.floor((meta.len - 3) / r), Math.floor(hold + 7 * tau));
-    for (let i = 0; i < n; i++) { const p = i * r, j = p | 0, f = p - j; let v = (bank[from + j] * (1 - f) + bank[from + j + 1] * f) * g; if (i > hold) v *= Math.exp(-(i - hold) / tau); if (n - i < 2400) v *= (n - i) / 2400; x[off + i] += v; }
-    if (C.press) { const M = 3600, u = g * 32767 * .25 * db(C.press + U(-7, 7)), lo = U(.02, .09), ta = U(400, 1200), s = off + Math.round(U(0, .006) * SR); let y = 0, z = 0; for (let i = 0; i < M; i++) { y += lo * (norm() - y); z += .5 * lo * (y - z); x[s + i] += u * 7 * z * Math.exp(-i / ta); } }   // the finger and the key bed
+  let off = {}, strings = {};
+  function dry(x, start, q) {   // one key, from its strike to well past its release
+    const lay = Math.min(meta.layers - 1, Math.floor(q.vel * meta.layers)), k = Math.max(LO, Math.min(HI, q.midi)), from = (lay * (HI - LO + 1) + k - LO) * meta.len, g = db(-13 + 15 * q.vel) * E.gain / 32767, r = 48000 / SR * Math.pow(2, (C.cents + (q.cents || 0) + (off[q.midi] || 0)) / 1200 + (q.midi - k) / 12);
+    const hold = Math.max(.03, q.off - q.on) * SR, tau = (q.midi >= 90 ? 1.2 : .045 + .075 * Math.max(0, Math.min(1, (72 - q.midi) / 36))) * SR, n = Math.min(N - start - 1, Math.floor((meta.len - 3) / r), Math.floor(hold + 7 * tau));
+    for (const [c, u] of strings[q.midi] || [[0, 1]]) { const rs = r * Math.pow(2, c / 1200), m = Math.min(n, Math.floor((meta.len - 3) / rs)); for (let i = 0; i < m; i++) { const p = i * rs, j = p | 0, f = p - j; let v = (bank[from + j] * (1 - f) + bank[from + j + 1] * f) * g * u; if (i > hold) v *= Math.exp(-(i - hold) / tau); if (n - i < 2400) v *= (n - i) / 2400; x[start + i] += v; } }
+    if (C.press) { const M = 3600, u = g * 32767 * .25 * db(C.press + U(-7, 7)), lo = U(.02, .09), ta = U(400, 1200), s = start + Math.round(U(0, .006) * SR); let y = 0, z = 0; for (let i = 0; i < M; i++) { y += lo * (norm() - y); z += .5 * lo * (y - z); x[s + i] += u * 7 * z * Math.exp(-i / ta); } }   // the finger and the key bed
     // the damper falling, and the key coming up: a small thud
-    if (C.thud !== 0 && q.midi < 90) { const s = off + Math.round(hold), M = Math.min(3600, N - s - 1); let y = 0; const u = g * 32767 * db((C.thud || -34) + U(-6, 5)) * .25; for (let i = 0; i < M; i++) { y += .06 * (norm() - y); x[s + i] += u * 6 * y * Math.exp(-i / 700); } }
+    if (C.thud !== 0 && q.midi < 90) { const s = start + Math.round(hold), M = Math.min(3600, N - s - 1); let y = 0; const u = g * 32767 * db((C.thud || -34) + U(-6, 5)) * .25; for (let i = 0; i < M; i++) { y += .06 * (norm() - y); x[s + i] += u * 6 * y * Math.exp(-i / 700); } }
   }
   // keys: [{ midi, on, off, vel }], in seconds of the evening
   E.play = (keys) => {

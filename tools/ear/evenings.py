@@ -11,7 +11,12 @@ CH = ["chy:C", "chy:F", "chy:G", "chy:Am", "chy:Dm", "chy:Em", "chy:G7", "chy:D"
 NOTES = ["note:" + x for x in "D4 E4 F4 G4 C3 D3 E3 F3 G3 A4 B4 C5 D5 E5 F5 G5 C4_LH B3 A3 B2 A2 G2 F2 A5 B5 C6 E2 D2 C2 B3_treble A3_treble D4_bass E4_bass".split()]
 CHS = "chy:C chy:F chy:G chs:C chs:F chs:G chy:Am chy:Dm chy:Em chs:Am chs:Dm chs:Em inv:C|1 inv:F|1 inv:G|1 inv:C|2 inv:G|2 chy:D chy:A chy:E chs:G7 chs:Bdim chs:Dm7 chy:Bb chy:G7 chy:D7 chs:D".split()
 def room(r, k):
-    """a different evening: k settles which piano"""
+    """a different evening: k settles which piano. WORN in the environment makes it one that nobody has tuned for years: how far off it stands, how far the keys
+    stand from each other and the strings of a key from each other, in cents, as in WORN=-35,8,3, or any, for another in every evening"""
+    c = evening(r, k); w = os.environ.get("WORN")
+    if w: z = random.Random(90000 + k); c.update(zip(("cents", "uneven", "unison"), (round(z.uniform(-60, 25)), round(z.uniform(0, 11), 1), round(z.uniform(0, 6), 1)) if w == "any" else map(float, w.split(",")))); c["hall"] = None
+    return c
+def evening(r, k):
     p = PIANOS[k % len(PIANOS)]; digital = p in ("musyngkite", "fluidr3_gm", "fatboy", "splendid", "salamander", "jclive", "generaluser", "chaos", "aspirin", "sblive", "generaluser-b", "jclive-e") and r.random() < .6
     return dict(piano=p, rt=round(r.uniform(.2, .75), 2), far=round(r.uniform(0, 1), 2), hall=dict(rt=round(r.uniform(1.2, 2.8), 2), wet=round(r.uniform(-24, -11), 1)) if digital else None, mic=r.choice(["phone", "phone", "laptop"]), level=round(r.uniform(-38, -16), 1), room=round(r.uniform(-74, -54), 1), hum=round(r.uniform(-95, -68), 1), cents=0 if digital else round(r.gauss(0, 9), 1), press=round(r.uniform(-34, -12), 1), seed=1000 + k)
 def make(n, kind, base=0):

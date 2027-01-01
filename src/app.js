@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const APP_BUILD_VERSION = "11.6";
+  const APP_BUILD_VERSION = "11.7";
   const MY_BOOT_GEN = (window.__REFLEX_GEN__ = (window.__REFLEX_GEN__ || 0) + 1);
 
   /* =====================================================================
@@ -2260,7 +2260,7 @@
         // then finely, by the overtones that are nearly where they should be; and what it was told is held against them too
         for (let pass = 0; pass < (told ? 1 : 2); pass++) {
           const off = []; hits.forEach((h, j) => { const b = before[j]; if (fits(h, b).f < 0.4) return; b.forEach(m => { for (let q = 1; q <= 3; q++) { const f = tone(m, q, tune); if (f < 150) continue; const p = h.pk.filter(p => p.rise > 3 && Math.abs(1200 * Math.log2(p.f / f)) < 40).sort((a, b) => b.e - a.e)[0]; if (p) off.push(1200 * Math.log2(p.f / f)); } }); });
-          off.sort((a, b) => a - b); const by = off.length > 5 ? off[off.length >> 1] : 0; if (Math.abs(by) < (told ? 9 : 5)) break; retune(Math.max(-52, Math.min(52, tune + by)));
+          off.sort((a, b) => a - b); const by = off.length > 5 ? off[off.length >> 1] : 0; if (Math.abs(by) < (told ? 9 : 5)) break; retune(cut(tune + by, -OFF, OFF));
         }
       }
       // each attack as the likeliest key it could be. What is no key at all goes, and then the ones before it have more room to be heard in
@@ -2415,9 +2415,26 @@
       const h = near({ t, s: 1 }, x, sr, room, opt.still == null ? quiet(x) : opt.still, opt.usual == null ? null : opt.usual), was = new Set(opt.was || []), ring = opt.ring || [];
       return { at: end - t, y: asks.map(q => { const oth = q.others || [], y = struck(h, q.m, oth, opt.tune || 0, was, ring); if (y < 0) return y; let z = -9; for (const d of [-1, 1, -2, 2]) if (!oth.includes(q.m + d)) z = Math.max(z, swapped(h, q.m, q.m + d, oth, opt.tune || 0, was, ring)); return z > 0 ? -z : y; }) };
     }
+    /* How far from 440 does this piano stand? A lesson begins with middle C, so that is the one key whose name is known before anything is known of the piano. It is
+       looked for from more than a half step flat to as much sharp, and where it sounds most like a key that was struck, there the piano stands. x, from, to and at as
+       above. Comes back with that, in cents, with the odds that it was this key (y), that it was an octave of it instead (oct), and that it was this key if the piano stands
+       where it was thought to (had). */
+    const OFF = 130;   // the furthest from 440 a piano may stand, in cents
+    function stand(x, sr, from, to, m, opt) {
+      x = even(x, sr); sr = 22050; const end = x.length / sr; let t = opt.at != null ? end - opt.at : -1;
+      if (t < 0) { t = moment(x, sr, end - from - 0.02, end - to); if (t == null) return null; }
+      const room = Math.min(0.6, end - t - 0.01) - 0.02; if (room < 0.1) return { at: end - t, y: null };
+      const h = near({ t, s: 1 }, x, sr, room, opt.still == null ? quiet(x) : opt.still, opt.usual == null ? null : opt.usual), none = new Set(), odds = (c) => struck(h, m, [], c, none, []), all = [];
+      for (let c = -OFF; c <= OFF; c += 10) all.push({ c, y: odds(c) });
+      // the odds are even over some twenty cents, so the middle of the best of them is a fair first guess, and the overtones themselves say the rest
+      let top = null; all.forEach((q, i) => { const s = q.y + 0.5 * ((all[i - 1] || q).y + (all[i + 1] || q).y); if (!top || s > top.s) top = { c: q.c, y: q.y, s }; });
+      const off = []; for (let q = 1; q <= 5; q++) { const f = tone(m, q, top.c); h.pk.forEach(p => { const d = 1200 * Math.log2(p.f / f); if (p.rise > 3 && Math.abs(d) < 35) off.push([d, p.e / Math.sqrt(q)]); }); }
+      off.sort((a, b) => a[0] - b[0]); const sum = off.reduce((a, q) => a + q[1], 0); let run = 0, by = 0; for (const [d, w] of off) { run += w; if (run >= sum / 2) { by = d; break; } }
+      const c = cut(top.c + by, -OFF, OFF); return { at: end - t, cents: c, y: Math.max(top.y, odds(c)), oct: Math.max(...[-12, 12].map(d => swapped(h, m, m + d, [], c, none, []))), had: opt.tune == null ? null : odds(opt.tune), all: opt.all ? all.map(q => +q.y.toFixed(1)) : undefined };
+    }
     /* events: [{beat, notes: [{midi, hand: "t"|"b"}], bar, beatInBar}] in score order. x: mono samples. */
     function analyze(x, sr, events, count, not) {
-      if (!events.length) return null; const again = [x, sr, events, count];
+      if (!events.length) return null; const again = [x, sr, events, count], known = count && typeof count === "object" ? count.tune : null; if (count && typeof count === "object") count = count.n;   // or { n, tune }: how many strikes the page counted, and where the piano was last found to stand
       if (events[0].beat) { const b0 = events[0].beat; events = events.map(e => Object.assign({}, e, { beat: e.beat - b0 })); }   // a line can begin with a rest
       x = even(x, sr); sr = 22050;
       const heard = attacks(x, sr, count ? Math.max(2, Math.min(events.length, Math.round(1.2 * count))) : events.length); if (!heard) return { error: x.length / sr < 0.5 ? "The recording was too short." : "Reflex did not hear any playing." };
@@ -2479,11 +2496,11 @@
         return best;
       };
       // first how far the piano stands from 440, as near as it takes to follow it
-      { const g = offGrid(hits); let top = null; [0, g.cents, 24, -24, 42, -42].forEach(t => { tune = t; weigh(); let f = 0; hits.forEach((h, j) => { let m = 0; fit.forEach(l => { if (l[j] > m) m = l[j]; }); f += m * loud[j]; }); if (g.sure > 0.4 && Math.abs(t - g.cents) > 18 && Math.abs(t - g.cents) < 82) f *= 0.85; if (!top || f > top.f * 1.02) top = { t, f }; }); tune = top.t; }
+      { const g = offGrid(hits); let top = null; (known == null ? [] : [known]).concat([0, g.cents, 24, -24, 42, -42]).forEach(t => { tune = t; weigh(); let f = 0; hits.forEach((h, j) => { let m = 0; fit.forEach(l => { if (l[j] > m) m = l[j]; }); f += m * loud[j]; }); if (g.sure > 0.4 && Math.abs(t - g.cents) > 18 && Math.abs(t - g.cents) < 82) f *= 0.85; if (!top || f > top.f * 1.02) top = { t, f }; }); tune = top.t; }
       weigh(); let way = search();
       // then finely, by the overtones that are nearly where they should be; and once more through if that changed much
       const off = []; way.path.forEach((q, i) => { if (q.j >= 0) events[i].notes.forEach(n => { for (let h = 1; h <= 3; h++) { const f = tone(n.midi, h, tune); if (f < 150) continue; const p = hits[q.j].pk.filter(p => p.rise > 3 && Math.abs(1200 * Math.log2(p.f / f)) < 40).sort((a, b) => b.e - a.e)[0]; if (p) off.push(1200 * Math.log2(p.f / f)); } }); });
-      off.sort((a, b) => a - b); if (off.length > 5 && Math.abs(off[off.length >> 1]) > 4) { tune = Math.max(-52, Math.min(52, tune + off[off.length >> 1])); weigh(); way = search(); }
+      off.sort((a, b) => a - b); if (off.length > 5 && Math.abs(off[off.length >> 1]) > 4) { tune = cut(tune + off[off.length >> 1], -OFF, OFF); weigh(); way = search(); }
 
       if (!not) {
         const at = new Map(way.path.map((q, i) => [q.j, i])), noise = hits.filter((h, j) => {
@@ -2616,7 +2633,7 @@
       res.forEach((r, x) => { if (!r.found) r.t = x ? res[x - 1].t + (r.beat - res[x - 1].beat) * P : H ? l[0].t : 0; });
       return Object.assign(timed(res, P, give || 1), { sure: true, duration: H ? l[H - 1].t - l[0].t : 0 });
     }
-    return { analyze, keys, row, instant, fft };
+    return { analyze, keys, row, instant, stand, fft };
   }
   /*@@EAR@@*/
   const RXL = rxLineListener(RX_EAR);
@@ -2638,7 +2655,7 @@
       rxlBeside.postMessage({ id, kind, x, sr, what, opt });
     });
   }
-  const rxlAsk = (x, sr, events, count) => rxlSend("analyze", x, sr, events.map(e => ({ beat: e.beat, bar: e.bar, beatInBar: e.beatInBar, notes: e.notes.map(n => ({ midi: n.midi, hand: n.hand })) })), count);
+  const rxlAsk = (x, sr, events, n) => rxlSend("analyze", x, sr, events.map(e => ({ beat: e.beat, bar: e.bar, beatInBar: e.beatInBar, notes: e.notes.map(n => ({ midi: n.midi, hand: n.hand })) })), { n, tune: rxTuneNow() });
   const rxlRow = (x, sr, cols, opt) => rxlSend("row", x, sr, cols, opt);
 
 
@@ -5243,7 +5260,7 @@
      A phone often drops a page once you have been in another app for a while. So where the lesson stands is written down after every
      answer and every line read, and when you come back the same day it goes on from there. One left around midnight goes on for three
      hours more, and still counts for the day it was begun. */
-  const RX_OPEN_KEY = STORAGE_KEY + "_open", RX_OPEN_FROM = [APP_BUILD_VERSION, "11.5", "11.4", "11.3", "11.2", "11.1"];   // versions whose lessons have the same parts, so one begun in any of them goes on here
+  const RX_OPEN_KEY = STORAGE_KEY + "_open", RX_OPEN_FROM = [APP_BUILD_VERSION, "11.6", "11.5", "11.4", "11.3", "11.2", "11.1"];   // versions whose lessons have the same parts, so one begun in any of them goes on here
   function rxLessonKeep() {
     const s = rxMem.s; if (!s || s.only || s.practice || !(s.n > 0) || (s.ending && !(s.reading && !s.reading.over))) return;
     s.touched = Date.now();
@@ -5550,6 +5567,7 @@
   // a wrong note that was never played: the question is dropped and nothing is recorded
   function rxMemSkip() {
     const s = rxMem.s, c = s.cur;
+    if (c.kind === "warm") { c.done = true; dealPrompt(); setVerdict("neutral", "On to the first one.", null, ""); rxUndoSync(); return; }   // nothing had been asked yet
     if (c.kind === "row" && currentCols.length > 1) { rxRowForgive(); return; }
     s.undos = (s.undos || 0) + 1; c.done = true;
     if (s.exam && s.phase === "exam") s.exam.queue.push(c.pick.e);
@@ -9059,6 +9077,8 @@
   /* What the pitch check reads on this piano is not quite how it is tuned: strong high overtones, which on a string stand a little sharp, pull it up by
      as much as 30 cents. A whole row listened to again says how the strings themselves stand, so that is what overtones are looked for by, once there is one. */
   const rxmTuneTrue = () => rxRowTune == null ? rxmTuneCents : rxRowTune - 1200 * Math.log2(tuningA4Hz / 440);
+  // once that is known, the pitch check starts from there as well: a piano a third of a half step flat would be out of its reach from 440
+  function rxmTuneTake() { if (rxRowTune == null) return; const c = rxmTuneTrue(); rxmTuneHist = []; rxmTuneCents = Math.abs(c) < 8 ? 0 : c; }
   let rxmMpm = null;
   let rxmSpecA = null, rxmSpecB = null;
   let rxmLastDebug = null;
@@ -9310,7 +9330,7 @@
     if (since < 0.1 || since > 0.6) return null;
     const n = Math.min(rxmTaken, rec.length, Math.round(sr * (since + 0.45))), x = new Float32Array(n); for (let i = 0, p = rxmDiag.recPos - n; i < n; i++, p++) x[i] = rec[p < 0 ? p + rec.length : p] / 32767;
     const cols = currentCols || [], back = cols[activeColIdx - 1], old = cols.slice(Math.max(0, activeColIdx - 4), Math.max(0, activeColIdx)).flatMap(c => c.notes.map(q => q.midi)), same = rxmLook && rxmLook.on === rxmOnsetTs;
-    const r = RXL.instant(x, sr, since + 0.08, since - 0.02, asks, { at: same && rxmLook.at != null ? rxmLook.at + (rxmTaken - rxmLook.taken) / sr : null, tune: rxTuneNow() || 0, still: rxRoomNow(), usual: rxLoudAsRule(), was: back ? back.notes.map(q => q.midi) : [], ring: old });
+    const r = RXL.instant(x, sr, since + 0.08, since - 0.02, asks, { at: same && rxmLook.at != null ? rxmLook.at + (rxmTaken - rxmLook.taken) / sr : null, tune: rxTuneGuess(), still: rxRoomNow(), usual: rxLoudAsRule(), was: back ? back.notes.map(q => q.midi) : [], ring: old });
     rxmLook = { on: rxmOnsetTs, taken: rxmTaken, asks: asks.map(q => q.m).join(), at: r ? r.at : null, y: r ? r.y : null }; return rxmLook.y;
   }
   const rxmAll = (keys, least) => { const y = rxmClosely(keys.map(m => ({ m, others: keys.filter(q => q !== m) }))); return y ? Math.min(...y) > least : true; };
@@ -9829,7 +9849,7 @@
       if (rxmTuneHist.length >= 5) {
         const sorted = [...rxmTuneHist].sort((a, b) => a - b);
         const med = sorted[Math.floor(sorted.length / 2)];
-        rxmTuneCents = Math.max(-45, Math.min(45, Math.abs(med) < 8 ? 0 : med));
+        rxmTuneCents = Math.max(-RX_OFF, Math.min(RX_OFF, Math.abs(med) < 8 ? 0 : med));
       }
     }
     return { rms, gate, meterOn, armed: true, entry, accept: entry.midi };
@@ -9871,7 +9891,7 @@
   // recording starts). Rebuild it so the listener and the mic agree. The piano's clips belong to no context, so they carry over.
   function rxmRebuildAudioContext() {
     try { if (audioCtx && audioCtx.close) audioCtx.close(); } catch (_) {}
-    audioCtx = null;
+    audioCtx = null; workletLoadedOnCtx = false;   // the recorder belongs to the context it was loaded into, and without it the closer look has nothing to go by
     ensureAudioContext();
   }
   async function rxmCheckMicTrack(stream) {
@@ -9916,12 +9936,16 @@
 
   /* Two things that go wrong while listening: the phone takes the microphone away (a call, Siri, another app), which
      leaves perfect silence or a stopped audio clock, and no piano is within earshot when a lesson opens. */
-  let rxmZeroSince = 0, rxmRestartAt = -1e9, rxmResumeAt = 0, rxmStartedAt = 0, rxmToldFor = null;
+  let rxmZeroSince = 0, rxmStillSince = 0, rxmRestartAt = -1e9, rxmResumeAt = 0, rxmStartedAt = 0, rxmToldFor = null;
   function rxmWatch(now, rms) {
     if (audioCtx && audioCtx.state !== "running" && audioCtx.state !== "closed" && now - rxmResumeAt > 700) { rxmResumeAt = now; audioCtx.resume().catch(() => {}); }
     if (rms > 0) rxmZeroSince = 0;
     else if (!rxmZeroSince) rxmZeroSince = now;
     else if (now - rxmZeroSince > 2500 && now - rxmRestartAt > 12000 && !document.hidden) { rxmRestartAt = now; rxmZeroSince = 0; startMicrophoneStream(selectedMicDeviceId || null); return; }
+    // or the sound just stops coming, and what is read is the same last moment over and over, in which no key is ever struck
+    if (!micWorkletNode || !rxmDiag.at || now - rxmDiag.at < 1000) rxmStillSince = 0;
+    else if (!rxmStillSince) rxmStillSince = now;
+    else if (now - rxmStillSince > 2000 && now - rxmRestartAt > 12000 && !document.hidden) { rxmRestartAt = now; rxmStillSince = 0; rxmDiag.at = 0; rxmRebuildAudioContext(); startMicrophoneStream(selectedMicDeviceId || null); return; }
     const c = rxPlaying === "lesson" && rxMem.s && rxMem.s.cur;
     if (c && c.kind === "warm" && !c.done && !rxAns && rxmToldFor !== c && now - Math.max(promptStartTs, rxmOnsetTs, rxmStartedAt) > 9000) {
       rxmToldFor = c;
@@ -10107,12 +10131,14 @@
       if (key != null && (rxSoloOn() || rxRowOn()) && key !== activeCol.notes[0].midi && !(activeCol.rxAnyOctave && (key - activeCol.notes[0].midi) % 12 === 0)) key = null;   // a wrong key is told by the second look
       if (key != null) { const y = rxmAsk(key); if (y != null && y < 0) key = null; }
       if (key == null && now - rxmOnsetTs >= 118 && now - rxmOnsetTs < 450 && !activeCol.rxAnyOctave) { const y = rxmAsk(activeCol.notes[0].midi); if (y != null && y > (!rxSoloOn() && !rxRowOn() && now - rxmOnsetTs > 250 ? 0.5 : 2.5)) key = activeCol.notes[0].midi; }
+      if (key == null && !activeCol.rxAnyOctave && !activeCol.notes[0].solved && rxElsewhere(activeCol.notes[0].midi, now)) key = activeCol.notes[0].midi;
       if (key != null) { r.accept = key; rxmUsed = true; rxmLastAccMidi = key; rxmLastAccTs = now; }
     }
     if (rxmCarry && r.accept == null && !advancingTimer && !overlayState) {
       if (now > rxmCarry.until || !activeCol || activeCol.notes.length !== 1) rxmCarry = null;
       else if (activeCol.notes[0].midi === rxmCarry.midi && !activeCol.notes[0].solved) { r.accept = rxmCarry.midi; rxmCarry = null; }
     }
+    if (rxWarmOn()) { const m = currentCols[0].notes[0].midi; if (r.accept === m) rxWarmLater(m); else if (rxWarmListen(now, r)) { r.accept = m; rxmUsed = true; rxmLastAccMidi = m; rxmLastAccTs = now; } }
     rxmDiagLog(now, r);
     if (r.accept != null) {
       if (engineTag) engineTag.textContent = "Heard " + rxmNoteLabel(r.accept, r.entry);
@@ -10278,7 +10304,7 @@
     }
     try {
       teardownMicAudioGraph();
-      rxmResetListening(); rxmFloorSeeded = false;
+      rxmResetListening(); rxmFloorSeeded = false; rxmTuneTake();
       const audioConstraints = {
         echoCancellation: false,
         noiseSuppression: false,

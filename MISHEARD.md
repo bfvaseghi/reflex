@@ -50,11 +50,14 @@ Never tune to one sound. A rule or a threshold that puts this one right has to h
     python3 evenings.py now.jsonl ../../index.html 6 notes,daily,noisy,slips
     python3 score.py ~/reflex-ear/out/now.jsonl
     python3 practice.py ../../index.html 4                        the practice pages
+    python3 opening.py ../../index.html                           “Play middle C to begin”, at pianos in and out of tune
     node lines.mjs ../../src/app.js 0 60                          lines and rows straight into the closer listener
 
-Everything they fetch and write goes to `~/reflex-ear` (or `REFLEX_EAR`), outside this folder. `PIANOS=iowa,tonejs` keeps an evening to those pianos. Run the same numbers before the change and after it.
+Everything they fetch and write goes to `~/reflex-ear` (or `REFLEX_EAR`), outside this folder. `PIANOS=iowa,tonejs` keeps an evening to those pianos. `WORN=-35,8,3` makes every piano one that nobody has tuned for years: how far off it stands, how far its keys stand from each other, and the strings of a key from each other, all in cents. With `WORN=any` it is another one every evening. Run the same numbers before the change and after it.
 
 On December 30, 2026 version 10.4 had something wrong in 1 of 732 questions of whole lessons and in none of 66 scales, and told 1 right note in 4,000 wrong in lines and rows at two pianos it had never met. On December 31, 10.5 and 11.6 had nothing wrong in eight lessons more. Anything clearly worse than that is a step back.
+
+Those pianos were all within some 25 cents of 440, and the sums left the opening step out. So nobody noticed that 10.2 to 10.5 no longer heard middle C on a piano 30 cents flat, and there the lesson never began. Real pianos often stand that far off. So test both: pianos in tune, and `WORN=any`.
 
 ### The networks
 

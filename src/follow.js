@@ -10,11 +10,66 @@
   const rxLoudKeys = [], rxLoudAsRule = () => { if (rxLoudKeys.length < 4) return null; const l = [...rxLoudKeys].sort((a, b) => a - b); return l[l.length >> 1]; };
   function rxLoudLearn(r) { if (r && r.cols) r.cols.forEach(q => { if (q.st === "ok" && q.low > 1 && q.loud != null) { rxLoudKeys.push(q.loud); if (rxLoudKeys.length > 16) rxLoudKeys.shift(); } }); }
   const rxTuneNow = () => rxRowTune != null ? rxRowTune : rxmTuneHist.length > 4 ? rxmTuneCents + 1200 * Math.log2(tuningA4Hz / 440) : null;   // from 440; null while it isn't known
+  const rxTuneGuess = () => { const t = rxTuneNow(); return t != null ? t : 1200 * Math.log2(tuningA4Hz / 440); };   // the same, and what Settings says until it is known
   const rxRoomNow = () => rxmFloorSeeded ? 20 * Math.log10(rxmFloor) : null;
   // a piano stands where it stood yesterday, so its tuning is kept in the browser, apart from the record
-  const RX_PIANO = "reflex_piano"; try { const e = JSON.parse(localStorage.getItem(RX_PIANO) || "null"); if (e && Math.abs(e.tune) <= 55) rxRowTune = e.tune; } catch (_) {}
-  function rxTuneSet(t) { if (rxRowTune != null && Math.abs(t - rxRowTune) < 0.5) return; rxRowTune = Math.round(t * 10) / 10; try { localStorage.setItem(RX_PIANO, JSON.stringify({ tune: rxRowTune })); } catch (_) {} }
+  const RX_PIANO = "reflex_piano", RX_OFF = 130; try { const e = JSON.parse(localStorage.getItem(RX_PIANO) || "null"); if (e && Math.abs(e.tune) <= RX_OFF) rxRowTune = e.tune; } catch (_) {}   // RX_OFF: the furthest from 440 a piano may stand, in cents
+  function rxTuneSet(t) { if (rxRowTune != null && Math.abs(t - rxRowTune) < 0.5) return; const far = rxRowTune == null || Math.abs(t - rxRowTune) > 12; rxRowTune = Math.round(t * 10) / 10; if (far) { rxTuned.length = 0; rxmTuneTake(); } try { localStorage.setItem(RX_PIANO, JSON.stringify({ tune: rxRowTune })); } catch (_) {} }
   const rxTuned = []; function rxTuneLearn(r) { const q = r && r.cols && r.cols[0]; if (!q || q.st !== "ok" || q.low < 2 || q.key < 4) return; rxTuned.push(r.tune); if (rxTuned.length > 5) rxTuned.shift(); const l = [...rxTuned].sort((a, b) => a - b), m = l[l.length >> 1]; if (l.length > 2 && (rxRowTune == null || Math.abs(m - rxRowTune) > 6)) rxTuneSet(m); }
+
+  /* ---------- the opening step ----------
+     “Play middle C to begin” makes sure that the piano is heard, and it is the one moment when it is known beforehand which key goes down. So middle C is taken here at
+     whatever pitch this piano gives it, and how far that is from 440 holds for everything after it. A piano nobody has tuned for years is easily a third of a half step
+     flat, and until that is known the rest of the listening, which wants a pitch to within a quarter of one, hears next to nothing of it.
+     And this step may never keep anyone from a lesson: what can't be settled in a few tries is let be, and the first question comes. */
+  const rxWarm = { c: null, on: 0, look: 3, q: null, tries: 0, far: [], held: false, told: false, tone: null, at: -1e9 };   // c: the question, on: the strike it is at, look: how often that was looked at, q: the best of it, tone: the pitches heard in it, each with how many frames
+  const rxWarmOn = () => { const c = rxPlaying === "lesson" && rxMem.s && rxMem.s.cur, q = currentCols && currentCols[0]; return !!c && c.kind === "warm" && !c.done && !rxMem.s.ending && currentCols.length === 1 && !!q && q.notes.length === 1 && !q.notes[0].solved; };
+  // what key m says of the piano, struck when `at` samples had come in, or a little before: where the strings of a key no longer agree they beat against each other, and the quick
+  // listener can take the swell for the strike
+  function rxWarmAsk(m, at) {
+    const rec = rxmDiag.rec, sr = audioCtx ? audioCtx.sampleRate : 0; if (!rec || !micWorkletNode || !sr) return null;
+    const since = (rxmTaken - at) / sr; if (since < 0.12 || since > 2) return null;
+    const n = Math.min(rxmTaken, rec.length, Math.round(sr * (since + 0.8))), x = new Float32Array(n); for (let i = 0, p = rxmDiag.recPos - n; i < n; i++, p++) x[i] = rec[p < 0 ? p + rec.length : p] / 32767;
+    return RXL.stand(x, sr, since + 0.4, since - 0.02, m, { tune: rxTuneGuess(), still: rxRoomNow(), usual: rxLoudAsRule() });
+  }
+  const rxWarmLikely = (c) => c > -70 && c < 35;   // pianos go flat with the years, and hardly ever sharp
+  const rxWarmSure = (q) => !!q && q.y != null && q.y > 3.5 && q.oct < 0;
+  // one key may be a little off by itself, so a tuning that hears it well enough stays as it is
+  function rxWarmTune(q) { const k = rxTuneNow(); if (k == null || Math.abs(q.cents - k) > 30 || q.had < 3) rxTuneSet(q.cents); }
+  // true: that was it. Three looks at every strike, each surer than the last
+  function rxWarmListen(now, r) {
+    const W = rxWarm, c = rxMem.s.cur, m = currentCols[0].notes[0].midi; if (W.c !== c) Object.assign(W, { c, on: 0, look: 3, tries: 0, far: [], at: -1e9 });
+    if (advancingTimer || overlayState || rxTakeOn || !rxmArmed) return false;
+    if (W.on !== rxmOnsetTs) { if (W.look < 3 && W.q && rxWarmOver(r)) return true; Object.assign(W, { on: rxmOnsetTs, look: 0, q: null, held: false, told: false, tone: new Map() }); }
+    if (r.why === "a key?" && r.entry && r.entry.midi === m) W.held = true;   // the quick listener would have had it
+    if (r.accept != null) W.told = true;                                        // and here it has named another key
+    if (r.entry && r.entry.clarity > 0.85) W.tone.set(r.entry.midi, (W.tone.get(r.entry.midi) || 0) + 1);
+    if (W.look > 2 || now - rxmOnsetTs < [200, 330, 470][W.look]) return false;
+    const q = rxWarmAsk(m, rxmOnsetAt), k = rxTuneNow(); W.look++; if (q && q.y != null && !(rxWarmSure(W.q) && !rxWarmSure(q))) W.q = q;
+    if (rxWarmSure(q) && (k == null ? rxWarmLikely(q.cents) : Math.abs(q.cents - k) < 75)) { rxWarmTune(q); return true; }
+    return W.look > 2 && rxWarmOver(r);
+  }
+  // a strike that didn't settle it. true: it has been tried often enough. Three that sounded like a key at all, or had one steady pitch, will do; of knocks and words it takes a dozen
+  function rxWarmOver(r) {
+    const W = rxWarm, q = W.q, k = rxTuneNow(); if (W.on - W.at < 700) return false; W.at = W.on;   // one strike can look like two, where its strings beat
+    // the key beside it would look the same on a piano that stands a half step off. So what is that far from where this one was thought to stand has to come again, and the unlikelier
+    // such a piano is, the more often
+    if (rxWarmSure(q)) { const n = rxWarmLikely(q.cents) || (k == null && Math.abs(q.cents) < 75) ? 2 : k == null ? 3 : 4, l = W.far = W.far.concat([q.cents]).slice(-4), m = l.slice(-n); W.tries++; if (m.length === n && Math.max(...m) - Math.min(...m) < 25) { rxTuneSet(q.cents); return true; } }
+    else if (r.rms >= r.gate) W.tries += W.held ? 1.5 : W.told ? 0.75 : (q && q.y > 0) || Math.max(0, ...W.tone.values()) * rxmFrameMs > 180 ? 1 : 0.25;
+    rxUndoSync(); return W.tries >= (rxWarmSure(q) ? 4 : 3);
+  }
+  // the quick listener had it before there was enough to measure: that is done a moment later, while the first question is coming up
+  function rxWarmLater(m) { const at = rxmOnsetAt, sr = audioCtx.sampleRate; setTimeout(() => { try { const q = rxWarmAsk(m, at); if (rxWarmSure(q) && Math.abs(q.cents - rxTuneGuess()) < 75) rxWarmTune(q); } catch (_) {} }, Math.max(0, 440 - (rxmTaken - at) / sr * 1000)); }
+
+  /* On the practice pages nothing listens a second time, so nothing there would ever find out that the piano stands elsewhere than was thought. So when a note isn't heard
+     there, it is asked whether it would have been on a piano tuned a little differently. */
+  const rxElse = { on: 0 };
+  function rxElsewhere(m, now) {
+    if (rxElse.on === rxmOnsetTs || now - rxmOnsetTs < 300 || rxSoloOn() || rxRowOn() || rxWarmOn()) return false; rxElse.on = rxmOnsetTs;
+    const q = rxWarmAsk(m, rxmOnsetAt), d = q && q.y != null ? Math.abs(q.cents - rxTuneGuess()) : 0; if (!rxWarmSure(q) || d < 15 || d > 60 || q.had > 0) return false;
+    rxTuneSet(q.cents); return true;
+  }
+
   const RX_SETTLE = 430;   // a key has to sound this long, in milliseconds, before it is judged with the rest
   function rxRowOpen() {
     rxRowShut(); rxSawQuestion();

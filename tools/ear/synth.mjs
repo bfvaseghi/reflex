@@ -17,7 +17,8 @@ const biq = (x, type, f, q, g) => { const w = 2 * Math.PI * f / SR, c = Math.cos
   if (type === "hp") { b0 = (1 + c) / 2; b1 = -(1 + c); b2 = b0; a0 = 1 + al; a1 = -2 * c; a2 = 1 - al; } else if (type === "lp") { b0 = (1 - c) / 2; b1 = 1 - c; b2 = b0; a0 = 1 + al; a1 = -2 * c; a2 = 1 - al; } else { b0 = 1 + al * A; b1 = -2 * c; b2 = 1 - al * A; a0 = 1 + al / A; a1 = -2 * c; a2 = 1 - al / A; }
   let x1 = 0, x2 = 0, y1 = 0, y2 = 0; for (let i = 0; i < x.length; i++) { const v = (b0 * x[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2) / a0; x2 = x1; x1 = x[i]; y2 = y1; y1 = v; x[i] = v; } return x; };
 const MIC = { phone: () => ({ hp: U(60, 110), hq: .7, lp: 15000 }), laptop: () => ({ hp: U(110, 190), hq: .8, lp: 13000 }), wide: () => ({ hp: 30, hq: .7, lp: 18000 }) };
-let C, irR, irI, gain, LEN, X, done; const A = new Float32Array(N), B = new Float32Array(N);   // two takes in the same room at once
+let C, irR, irI, gain, LEN, X, done, off = {}, strings = {}; const A = new Float32Array(N), B = new Float32Array(N);   // two takes in the same room at once
+export const stands = (m) => C.cents + (off[m] || 0);   // how far key m stands from 440, in cents
 export const side = (k) => { X = k ? B : A; };
 export function setup(o, sec) {
   C = Object.assign({ piano: "splendid", rt: 0.4, far: .3, hall: null, mic: "phone", level: -26, room: -62, hum: -80, cents: 0, thud: -34, press: -26 }, o); seed(C.seed || 1);
@@ -29,15 +30,17 @@ export function setup(o, sec) {
   if (C.hall) { const M = Math.min(N * .5, Math.round(SR * C.hall.rt * 1.05)) | 0, x = new Float32Array(M); for (let i = 900; i < M; i++) x[i] = norm() * Math.exp(-6.9 * i / SR / C.hall.rt) * Math.min(1, (i - 900) / 2400); biq(x, "lp", 5200, .6); biq(x, "hp", 160, .6); let e = 0; for (let i = 0; i < M; i++) e += x[i] * x[i]; const g = db(C.hall.wet) / Math.sqrt(e + 1e-9); for (let i = 0; i < M; i++) h[8 + i] += g * x[i]; biq(h, "hp", 65, .7); }
   const m = MIC[C.mic](); biq(h, "hp", m.hp, m.hq); if (C.mic === "laptop") biq(h, "hp", m.hp * .8, .7); biq(h, "lp", m.lp, .7); for (let k = 0; k < 5; k++) biq(h, "pk", 120 * Math.pow(60, rnd()), U(1.2, 5), norm() * 3.2);
   let e = 0; for (let i = 0; i < N; i++) e += h[i] * h[i]; const g = 1 / Math.sqrt(e); irR = new Float32Array(N); irI = new Float32Array(N); for (let i = 0; i < N; i++) irR[i] = h[i] * g; fft(irR, irI, false);
+  off = {}; if (C.uneven) { const w = [0, 1, 2].map(() => [U(3, 9), U(0, 6.3), norm() * .5]); for (let k = 21; k <= 108; k++) off[k] = C.uneven * (norm() * .75 + w.reduce((a, [l, p, g]) => a + g * Math.sin(k / l + p), 0)); }   // how far each key stands from the rest, in cents
+  strings = {}; if (C.unison) for (let k = 21; k <= 108; k++) { const n = k < 34 ? 1 : k < 46 ? 2 : 3; strings[k] = Array.from({ length: n }, (_, i) => [i ? norm() * C.unison : 0, U(.6, 1)]); const s = Math.sqrt(strings[k].reduce((a, q) => a + q[1] * q[1], 0)); strings[k].forEach(q => q[1] /= s); }   // and the strings of a key from each other
   LEN = Math.round(sec * SR); A.fill(0); B.fill(0); X = A; done = false; gain = db(C.level + 24);
 }
 function through() { fft(A, B, false); for (let k = 0; k < N; k++) { const r = A[k] * irR[k] - B[k] * irI[k]; B[k] = A[k] * irI[k] + B[k] * irR[k]; A[k] = r; } fft(A, B, true); done = true; }
 function thump(x, s, u, lo, tau) { const M = Math.min(3600, N - s - 1); let y = 0, z = 0; if (s < 0) return; for (let i = 0; i < M; i++) { y += lo * (norm() - y); z += .5 * lo * (y - z); x[s + i] += u * 7 * z * Math.exp(-i / tau); } }
-function dry(x, off, q) {
-  const lay = Math.min(meta.layers - 1, Math.floor(q.vel * meta.layers)), k = Math.max(LO, Math.min(HI, q.midi)), from = (lay * (HI - LO + 1) + k - LO) * meta.len, g = db(-13 + 15 * q.vel + (q.db || 0)) * gain / 32767, r = 48000 / SR * Math.pow(2, (C.cents + (q.cents || 0)) / 1200 + (q.midi - k) / 12);
-  const hold = Math.max(.03, q.off - q.on) * SR, tau = (q.midi >= 90 ? 1.2 : .045 + .075 * Math.max(0, Math.min(1, (72 - q.midi) / 36))) * SR, n = Math.min(N - off - 1, Math.floor((meta.len - 3) / r), Math.floor(hold + 7 * tau));
-  for (let i = 0; i < n; i++) { const p = i * r, j = p | 0, f = p - j; let v = (bank[from + j] * (1 - f) + bank[from + j + 1] * f) * g; if (i > hold) v *= Math.exp(-(i - hold) / tau); if (n - i < 2400) v *= (n - i) / 2400; x[off + i] += v; }
-  const u = g * 32767 * .25; if (q.midi < 90) thump(x, off + Math.round(hold), u * db(C.thud + U(-6, 5)), .06, 700); thump(x, off + Math.round(U(0, .006) * SR), u * db(C.press + U(-7, 7)), U(.02, .09), U(400, 1200));
+function dry(x, start, q) {
+  const lay = Math.min(meta.layers - 1, Math.floor(q.vel * meta.layers)), k = Math.max(LO, Math.min(HI, q.midi)), from = (lay * (HI - LO + 1) + k - LO) * meta.len, g = db(-13 + 15 * q.vel + (q.db || 0)) * gain / 32767, r = 48000 / SR * Math.pow(2, (C.cents + (q.cents || 0) + (off[q.midi] || 0)) / 1200 + (q.midi - k) / 12);
+  const hold = Math.max(.03, q.off - q.on) * SR, tau = (q.midi >= 90 ? 1.2 : .045 + .075 * Math.max(0, Math.min(1, (72 - q.midi) / 36))) * SR, n = Math.min(N - start - 1, Math.floor((meta.len - 3) / r), Math.floor(hold + 7 * tau));
+  for (const [c, u] of strings[q.midi] || [[0, 1]]) { const rs = r * Math.pow(2, c / 1200), m = Math.min(n, Math.floor((meta.len - 3) / rs)); for (let i = 0; i < m; i++) { const p = i * rs, j = p | 0, f = p - j; let v = (bank[from + j] * (1 - f) + bank[from + j + 1] * f) * g * u; if (i > hold) v *= Math.exp(-(i - hold) / tau); if (n - i < 2400) v *= (n - i) / 2400; x[start + i] += v; } }
+  const u = g * 32767 * .25; if (q.midi < 90) thump(x, start + Math.round(hold), u * db(C.thud + U(-6, 5)), .06, 700); thump(x, start + Math.round(U(0, .006) * SR), u * db(C.press + U(-7, 7)), U(.02, .09), U(400, 1200));
 }
 export function play(keys) { keys.forEach(q => dry(X, Math.round(q.on * SR), q)); }
 // a recorded noise, lev: how loud its loudest tenth of a second is, in dB

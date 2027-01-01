@@ -56,7 +56,7 @@
       reflex: APP_BUILD_VERSION, copy: RX_TRIAL ? "trial" : "live", tapped: new Date().toString(), seconds: Math.round(n / sr * 100) / 100, rate: sr, why: "",
       question: c ? { id: c.id, kind: c.kind, since: sec(c.dealt), at: activeColIdx, done: c.done, wrong: c.wrong.slice() } : null, before: s && s.undo ? { id: s.undo.id, kind: s.undo.kind } : null,
       happened: (was ? [Object.assign({}, was, { at: sec(was.t), t: undefined })] : []).concat(late(rxSawLog)), closer: rxLookSay(rxRow && rxRow.last, sec), quick: late(rxmDiag.log),
-      mic: d.mic, settings: { piano: state.micProfile, sensitivity: micSensIdx, a4: tuningA4Hz }, tune: { quick: rxmTuneCents, closer: rxRowTune }, room: rxRoomNow(), usual: rxLoudAsRule(), frame: Math.round(rxmFrameMs), screen: `${innerWidth} by ${innerHeight}`, device: navigator.userAgent
+      mic: d.mic, settings: { piano: state.micProfile, sensitivity: micSensIdx, a4: tuningA4Hz }, tune: { quick: rxmTuneCents, closer: rxRowTune, keys: rxKeys }, room: rxRoomNow(), usual: rxLoudAsRule(), frame: Math.round(rxmFrameMs), screen: `${innerWidth} by ${innerHeight}`, device: navigator.userAgent
     } };
   }
   // why: what the tap was taken to mean
@@ -86,7 +86,7 @@
     const cols = currentCols.filter(q => !q.rxRest && q.notes.length).map(q => ({ notes: q.notes.map(n => n.midi), any: !!q.rxAnyOctave, bass: !!q.rxBass })); if (!x || c.kind === "quiz" || rxMemRhythm || !cols.length) return false;
     const all = new Int16Array(x.sound), a = Math.max(0, all.length - 8 * x.sr, Math.round((Math.max(c.dealt + 300, c.t0 || 0) - x.from) / 1000 * x.sr)); if (all.length - a < 0.45 * x.sr) return false;
     const part = new Float32Array(all.length - a); for (let i = 0; i < part.length; i++) part[i] = all[a + i] / 32767;
-    return rxStruckIn(await Promise.race([rxlRow(part, x.sr, cols, { tune: rxTuneNow(), still: rxRoomNow(), usual: rxLoudAsRule() }), new Promise(ok => setTimeout(ok, 1200))]));
+    return rxStruckIn(await Promise.race([rxlRow(part, x.sr, cols, { tune: rxTuneNow(), own: rxOwnT, give: rxGiveT, still: rxRoomNow(), usual: rxLoudAsRule() }), new Promise(ok => setTimeout(ok, 1200))]));
   }
   async function rxMisheard() {
     const s = rxMem.s, c = s && s.cur; if (rxPlaying !== "lesson" || !s || s.ending || rxSnd.wait) return;

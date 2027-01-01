@@ -590,10 +590,10 @@
       });
       const svg = div.querySelector("svg"), ns = "http://www.w3.org/2000/svg";
       svg.querySelectorAll("rect").forEach(r => { if (Number(r.getAttribute("width")) <= 2 && Number(r.getAttribute("height")) > 38) r.setAttribute("fill", RX_CLEF); });   // every barline in one colour, the clef's
-      let top = fit ? 58 : 20, bot = 26 + (one ? 84 : gap + 84);   // the staff begins at 66; a page of a piece leaves more room between its lines
-      try { svg.querySelectorAll("path,rect,text").forEach(el => { const q = el.getBBox(); if (q.width || q.height) { top = Math.min(top, q.y); bot = Math.max(bot, q.y + q.height); } }); } catch (_) {}
-      // the names of the chords stand on one level, over everything in the line
-      if (said.length) { const y = Math.min(top - 7, 50); said.forEach(([nx, name]) => { const g = document.createElementNS(ns, "g"); g.setAttribute("stroke", "none"); g.innerHTML = muSym(nx, y, name, 21, "blue").replace('text-anchor="middle"', 'text-anchor="start"'); svg.appendChild(g); }); top = y - 19; }
+      let top = fit ? 58 : 20, high = top, bot = 26 + (one ? 84 : gap + 84);   // the staff begins at 66; a page of a piece leaves more room between its lines
+      try { svg.querySelectorAll("path,rect,text").forEach(el => { const q = el.getBBox(); if (q.width || q.height) { top = Math.min(top, q.y); bot = Math.max(bot, q.y + q.height); if (said.some(([nx]) => q.x < nx + 40 && q.x + q.width > nx - 4)) high = Math.min(high, q.y); } }); } catch (_) { high = top; }
+      // the names of the chords stand on one level, over everything in the line that one of them would touch
+      if (said.length) { const y = Math.min((fit ? high : top) - 7, 50); said.forEach(([nx, name]) => { const g = document.createElementNS(ns, "g"); g.setAttribute("stroke", "none"); g.innerHTML = muSym(nx, y, name, 21, "blue").replace('text-anchor="middle"', 'text-anchor="start"'); svg.appendChild(g); }); top = Math.min(top, y - 19); }
       const h = fit ? step / k : Math.ceil(bot - Math.floor(top - 14) + 6), y0 = fit ? 66 - up / k : Math.floor(top - 14), num = document.createElementNS(ns, "text");
       // a line of a few bars needs no number until its second row, and an upbeat isn't counted
       if (!fit || l !== lines[0]) { num.setAttribute("x", L + 1); num.setAttribute("y", fit ? 54 : y0 + 11); num.setAttribute("class", "page-num"); num.setAttribute("stroke", "none"); num.textContent = l.bars[0].bi + (piece.up ? 0 : 1); svg.appendChild(num); }

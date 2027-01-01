@@ -72,6 +72,10 @@ Lines can also be played in real time, with Chrome’s microphone fed from a fil
 
 A line that ends on the keys it has just had can look finished one step early. There it waits some ten seconds while a note is missing, and four and a half when one was wrong.
 
+**How long the listening takes** doesn’t show in the tests that run on a clock of their own. Until 10.9 and 12.0 it compared every note of a line with every strike. For the Habanera with both hands, 45 notes, that was 17 seconds of work for the first half of the line, and after six seconds the page did it over by itself and stood still. Since 10.10 and 12.1 it looks only where the whole could still come out better (`through` in `row`), which finds the same way through: 175 lines and rows came out the same to the last figure, and the whole Habanera takes 2.4 seconds. So a change to `row` is also timed, with `real.py` and a dense line: “Habanera from Carmen”, “Musette” or “Moonlight Sonata, first movement”, with both hands.
+
+The first line of each of the 60 songs that both hands play as they are written, played without a slip at a learner’s speed, came to 1,806 right notes of 1,811.
+
 ### The networks
 
 When rules won’t do it, the two networks in `src/ear.json` can learn more: `material.mjs` makes practice questions, `train.py` learns from them, `compare.py` holds two trainings against each other, and `export.py` writes the weights the page reads. The ones in the page have 123 numbers into 112, 32 and 1 for “was it a key?” and 214 into 128, 32 and 1 for “was it this one or that one?”, three of each. The first lines of each script say how to call it. Sounds from the owner’s piano can be used to check a training. Learning from them needs a yes first, and the weights would be public.

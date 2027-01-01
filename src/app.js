@@ -1,7 +1,7 @@
 (() => {
   "use strict";
 
-  const APP_BUILD_VERSION = "12.0";
+  const APP_BUILD_VERSION = "12.1";
   const MY_BOOT_GEN = (window.__REFLEX_GEN__ = (window.__REFLEX_GEN__ || 0) + 1);
 
   /* =====================================================================
@@ -2356,18 +2356,43 @@
         c = { i, a, b, w, odds, s: odds === -9 ? -9 : 0.15 + 0.55 * clip(odds / 2, -1, 1) - 0.06 * (b - a) - 0.35 * Math.max(0, w.miss - 1) - (echoes[a] && odds < 0 ? 0.3 : 0) }; cells.set(id, c); return c;
       };
       // the way through. ONE: strikes as close as this are one and the same, for the keys of a chord never go down quite together
-      const PASS = -1.2, LEFT = -0.5, ONE = 0.12, rows = [], over = (a, b) => { let s = 0; for (let j = a; j < b; j++) if (!(j > 0 && hits[j].t - hits[j - 1].t < 0.12) && !(hits[j + 1] && j + 1 === b && hits[b] && hits[b].t - hits[j].t < 0.12)) s += LEFT * loud[j] * (echoes[j] ? 0.3 : 1); return s; };
-      for (let i = 0; i < N; i++) {
-        const r = [], back = i ? rows[i - 1] : [{ b: -1, s: 0, from: null }], many = cols[i].notes.length > 1, skips = new Map();
-        back.forEach(p => { const s = p.s + PASS, q = skips.get(p.b); if (!q || s > q.s) skips.set(p.b, { b: p.b, s, from: i ? p : null, cell: null, i }); });
-        for (let b = 0; b < H; b++) { let top = null; for (let a = b; a >= Math.max(0, many ? b - 4 : b); a--) {
-          if (a < b && (hits[b].t - hits[a].t > 9 || hits[a + 1].t - hits[a].t > 4)) break;
-          let from = null; back.forEach(p => { if (p.b >= a || (p.b >= 0 && hits[a].t - hits[p.b].t < ONE)) return; const s = p.s + (i ? over(p.b + 1, a) : (open ? 0.15 : 0.5) * over(0, a)); if (!from || s > from.s) from = { s, p }; }); if (!from) continue;
-          const c = cell(i, a, b), s = from.s + c.s; if (!top || s > top.s) top = { b, s, from: i ? from.p : null, cell: c, i };
-        } if (top) r.push(top); }
-        r.push(...skips.values()); rows.push(r);
+      const PASS = -1.2, LEFT = -0.5, ONE = 0.12, overs = new Map(), over = (a, b) => { const id = a * 1024 + b; let s = overs.get(id); if (s != null) return s; s = 0; for (let j = a; j < b; j++) if (!(j > 0 && hits[j].t - hits[j - 1].t < 0.12) && !(hits[j + 1] && j + 1 === b && hits[b] && hits[b].t - hits[j].t < 0.12)) s += LEFT * loud[j] * (echoes[j] ? 0.3 : 1); overs.set(id, s); return s; };
+      /* A close look at every note of a line at every strike takes longer than the line itself when both are many: 45 notes, 45 strikes, and half a minute of work, until January 1,
+         2027. So first what each could come to at the very best (most): one that hardly fits is known for what it is, and any other may turn out perfect. From that, what is still to
+         be had from each place on (rest). Then it looks only where the whole could come to goal. If it does, nothing left out could have been better, and it is the way it would have
+         found by looking everywhere; if not, the goal is lowered to what was found. */
+      const chord = cols.map(c => c.notes.length > 1), far = (i, a, b) => a < b && (hits[b].t - hits[a].t > 9 || hits[a + 1].t - hits[a].t > 4), mosts = new Map(), most = (i, a, b) => {
+        const id = (i * 1024 + a) * 1024 + b, c = cells.get(id); if (c) return c.s; let s = mosts.get(id); if (s != null) return s;
+        let f = 0; ways[i].forEach(q => { let v = 0; if (a === b) v = fits(hits[a], q).f; else { q.forEach(m => { let top = 0; for (let j = a; j <= b; j++) top = Math.max(top, key(hits[j], m).v); v += top; }); v /= q.length; } if (v > f) f = v; });
+        s = f >= 0.2 ? 0.7 - 0.06 * (b - a) : a < b ? -9 : -0.4 - 0.35 * (cols[i].notes.length - 1) - (echoes[a] ? 0.3 : 0); mosts.set(id, s); return s;
+      };
+      const ahead = () => {   // rest[i][b + 1]: the best that columns i and later can add when the last strike used is b
+        const rest = []; rest[N] = Array.from({ length: H + 1 }, (_, b) => over(b, H));
+        for (let i = N - 1; i >= 0; i--) {
+          const next = rest[i + 1], at = []; for (let a = 0; a < H; a++) { let top = -1e9; for (let b = a; b < H && b <= a + (chord[i] ? 4 : 0) && !far(i, a, b); b++) top = Math.max(top, most(i, a, b) + next[b + 1]); at.push(top); }
+          rest[i] = next.map((v, k) => { let top = Math.max(over(k, H), PASS + v); for (let a = k; a < H; a++) if (!k || hits[a].t - hits[k - 1].t >= ONE) top = Math.max(top, (i ? over(k, a) : (open ? 0.15 : 0.5) * over(0, a)) + at[a]); return top; });
+        }
+        return rest;
+      };
+      const through = (goal, rest) => {
+        const rows = [], g = goal - 1e-9;
+        for (let i = 0; i < N; i++) {
+          const r = [], back = i ? rows[i - 1] : [{ b: -1, s: 0, from: null }], skips = new Map(), next = rest[i + 1];
+          back.forEach(p => { const s = p.s + PASS, q = skips.get(p.b); if (s + next[p.b + 1] >= g && (!q || s > q.s)) skips.set(p.b, { b: p.b, s, from: i ? p : null, cell: null, i }); });
+          for (let b = 0; b < H; b++) { let top = null; for (let a = b; a >= Math.max(0, chord[i] ? b - 4 : b); a--) {
+            if (far(i, a, b)) break;
+            let from = null; back.forEach(p => { if (p.b >= a || (p.b >= 0 && hits[a].t - hits[p.b].t < ONE)) return; const s = p.s + (i ? over(p.b + 1, a) : (open ? 0.15 : 0.5) * over(0, a)); if (!from || s > from.s) from = { s, p }; }); if (!from || from.s + most(i, a, b) + next[b + 1] < g) continue;
+            const c = cell(i, a, b), s = from.s + c.s; if (s + next[b + 1] >= g && (!top || s > top.s)) top = { b, s, from: i ? from.p : null, cell: c, i };
+          } if (top) r.push(top); }
+          r.push(...skips.values()); rows.push(r);
+        }
+        let last = null; rows.forEach(r => r.forEach(q => { if (!q.cell) return; const s = q.s + over(q.b + 1, H); if (!last || s > last.v) last = { q, v: s }; })); return last;
+      };
+      let last = null;
+      for (let less = 1.5; ; less *= 2) {
+        const rest = ahead(), top = rest[0][0], goal = less > 200 ? -1e9 : Math.max(top - less, last ? last.v : -1e9), got = through(goal, rest); if (got && (!last || got.v > last.v)) last = got;
+        if (less > 200 || (last && last.v >= goal - 1e-9)) break;
       }
-      let last = null; rows.forEach(r => r.forEach(q => { if (!q.cell) return; const s = q.s + over(q.b + 1, H); if (!last || s > last.v) last = { q, v: s }; }));
       const struckAt = () => hits.map(h => [+h.t.toFixed(2), h.top1, +h.key.toFixed(1)]);
       if (!last) return Object.assign(none, { struck: struckAt() });
       const path = []; for (let q = last.q; q; q = q.from) path[q.i] = q;
@@ -2704,7 +2729,7 @@
     return new Promise(done => {
       if (!rxlBeside) { setTimeout(() => done(here()), 20); return; }
       const id = ++rxlLast; rxlAsked.set(id, (r) => { rxlAsked.delete(id); done(r || here()); });
-      setTimeout(() => { const f = rxlAsked.get(id); if (f) f(); }, 6000);
+      setTimeout(() => { const f = rxlAsked.get(id); if (f) f(); }, kind === "line" ? 15000 : 6000);   // doing it here would hold up the page, so only when it seems to have died
       rxlBeside.postMessage({ id, kind, x, sr, what, opt });
     });
   }
@@ -5378,7 +5403,7 @@
      A phone often drops a page once you have been in another app for a while. So where the lesson stands is written down after every
      answer and every line read, and when you come back the same day it goes on from there. One left around midnight goes on for three
      hours more, and still counts for the day it was begun. */
-  const RX_OPEN_KEY = STORAGE_KEY + "_open", RX_OPEN_FROM = [APP_BUILD_VERSION, "11.9", "11.8", "11.7", "11.6", "11.5", "11.4", "11.3", "11.2", "11.1"];   // versions whose lessons have the same parts, so one begun in any of them goes on here
+  const RX_OPEN_KEY = STORAGE_KEY + "_open", RX_OPEN_FROM = [APP_BUILD_VERSION, "12.0", "11.9", "11.8", "11.7", "11.6", "11.5", "11.4", "11.3", "11.2", "11.1"];   // versions whose lessons have the same parts, so one begun in any of them goes on here
   function rxLessonKeep() {
     const s = rxMem.s; if (!s || s.only || s.practice || !(s.n > 0) || (s.ending && !(s.reading && !s.reading.over))) return;
     s.touched = Date.now();

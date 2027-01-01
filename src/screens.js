@@ -511,7 +511,7 @@
         const from = Math.max(...staves.map(([, v]) => v.getNoteStartX())) + (i ? 4 : 0); staves.forEach(([, v]) => v.setNoteStartX(from));
         b.fmt.format(b.vs, Math.max(20, x + w - from - 20));
         b.vs.forEach((v, j) => v.draw(ctx, staves[j][1]));
-        rxDrawStaffExtras(VF, ctx, b.rs, T, B, !opt.color ? null : (own) => { const cs = own.map(c => { const r = opt.color(idxs.indexOf(b.bi), c); return r ? r.main : RX_INK; }); return cs.every(c => c === cs[0]) ? cs[0] : RX_INK; });
+        rxDrawStaffExtras(VF, ctx, b.rs, T, B, !opt.color ? null : (own) => { const cs = own.map(c => { const r = opt.color(idxs.indexOf(b.bi), c); return r ? r.main : RX_INK; }); return opt.beam ? opt.beam(idxs.indexOf(b.bi), own) : cs.every(c => c === cs[0]) ? cs[0] : RX_INK; });
         rxDrawFingers(ctx, b.fingers, 12.5);
         (b.names || []).forEach(([when, name]) => { const c = b.cols.findIndex(q => q.rxAt >= when - 1e-6), sn = c >= 0 && (b.rs.byCol[c].t || b.rs.byCol[c].b); if (sn) said.push([sn.getAbsoluteX() - 2, name]); });
         at.push({ bi: b.bi, x: i ? x : L, w });
@@ -728,7 +728,7 @@
     rxEl("memKey").innerHTML = RX_KEYLINE;
     rxEl("topicCards").innerHTML = RX_TOPICS.map((tr, i) => { const ids = rxTrackItems(tr), met = ids.filter(id => rxSt(id)).length; return `<button type="button" class="sys" data-topic="${tr}"><span class="sys-h"><b>${rxEsc(RX_TRACK_NAME[tr])}</b><span><b>${met}</b> of ${ids.length}${i ? "" : " learned"}</span></span><span class="sys-pic">${muTrack(tr, W, g, { pad: rxGut(), up: 2, down: 1.5 })}</span></button>`; }).join("");
     rxEl("readBtn").classList.toggle("hidden", !rxReadReady());
-    rxEl("readSub").textContent = "Tunes, piano pieces and song chords, for as long as you like";
+    rxEl("readSub").textContent = "Songs and piano pieces, for as long as you like";
     rxEl("piecesSub").textContent = rxPieceName(state.pieceId);
     const ids = rxLearningNotes(), certs = RX_TRACKS.filter(tr => m.cert[tr]).length, f = rxExam("final");
     rxEl("weakBtn").classList.toggle("hidden", ids.length < 3);

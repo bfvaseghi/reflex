@@ -78,6 +78,7 @@
   const rxStruckIn = (r) => !!r && (r.struck || []).some(h => h[2] > RX_STRUCK);
   function rxUnheard() {
     const s = rxMem.s, c = s && s.cur; if (rxPlaying !== "lesson" || !micActive || !c || c.done || c.kind === "quiz" || rxMemRhythm || !currentCols.length) return false;
+    if (c.kind === "warm") return !!c.struck || (rxWarm.c === c && rxWarm.tries > 0);   // something was played, and the lesson hasn't begun
     return !!c.struck || activeColIdx > currentCols.findIndex(q => !q.rxRest) || currentCols.some(q => !q.rxGiven && q.notes.some(n => n.solved)) || (rxRowHere() && rxStruckIn(rxRow.last));
   }
   // the sound since the question came up, eight seconds of it at the most, gone over once more for a key that was let go by
@@ -91,6 +92,7 @@
     const s = rxMem.s, c = s && s.cur; if (rxPlaying !== "lesson" || !s || s.ending || rxSnd.wait) return;
     if (rxUndoLeft() <= 0) { rxToast("That’s as many as one lesson allows."); return; }
     const x = rxSndNow();
+    if (c && c.kind === "warm" && !c.done) c.struck = true;   // whoever says at the opening step that it was misheard goes on to the first question
     if (c && !c.done && !c.wrong.length && !rxUnheard()) {
       rxSnd.wait = true; try { if (await rxListenBack(c, x)) c.struck = true; } catch (_) {} rxSnd.wait = false;
       if (rxMem.s !== s || s.cur !== c || c.done) return;   // it was heard after all

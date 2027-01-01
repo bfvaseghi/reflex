@@ -52,6 +52,7 @@ Never tune to one sound. A rule or a threshold that puts this one right has to h
     WORN=any python3 evenings.py now.jsonl ../../index.html 12 clean       notes and chords, all of them right: is any not heard?
     python3 practice.py ../../index.html 4                        the practice pages
     python3 reading.py ../../index.html stuck,twolearner,noisy 8  song lines, by somebody who stops, slips and starts a bar again
+    python3 real.py ../../index.html "Ode to Joy" 2               a song in real time: when each note turned green, and whether the page held up
     python3 opening.py ../../index.html                           “Play middle C to begin”, at pianos in and out of tune
     node lines.mjs ../../src/app.js 0 60                          lines and rows straight into the closer listener
 
@@ -64,6 +65,12 @@ Those pianos were all within some 25 cents of 440, and the sums left the opening
 On January 1, 2027, version 10.8 had nothing wrong in the 488 questions of eight lessons at pianos in tune (`lessons.py now.jsonl ../../index.html 8 400`). At pianos that nobody has tuned for years (`WORN=any`) it was 1 of 488, a chord that had to be played twice. The page’s own random choices repeat now too (`seed` in `bench.py`), so the same lesson can be played before a change and after it. `sounds` says which noises went into each question.
 
 `lessons.py` leaves out the reading at the end of a lesson. So nobody noticed until December 31, 2026 that a song line was given up on after a stop of four and a half seconds. `reading.py` covers it: with 10.7 and 11.8, of 40 lines of each kind at most one was cut short, and about 1 right note in 400 was called wrong. In the lines for both hands it was the last step that was listened to before it had sounded for long enough. Since 10.8 and 11.9 it was 1 in 2,600.
+
+Since 10.9 and 12.0 a lesson ends with whole songs, and the notes take their colours while they are played. `reading.py` follows those too. Over 291 lines in both versions, by players who stop, slip, start a bar again or have noise around them, 3 lines were cut short and none was left standing. At the end of a line 4 of 3,257 right notes were called wrong, and 5 of 89 wrong keys were let by. While he played, 5 of 2,885 right notes were red for a moment, and 73 of 80 wrong keys turned red. Half of the right notes were green within half a second of the key and nine in ten within 0.63, in the page’s own time. In real time (`real.py`) it is 0.6 to 0.7 seconds for one hand, and about one second for both.
+
+Lines can also be played in real time, with Chrome’s microphone fed from a file (`real.py`). That showed what `reading.py` hadn’t: with both hands at an ordinary speed, a third of the keys went down without getting any louder, so they weren’t counted as strikes. When the last ones were missed, nothing looked again, and the line stood there for 40 seconds with every note played. The listener had heard them all along. So since 10.9 and 12.0 it also looks while something sounds, every half second, and what it finds is counted.
+
+A line that ends on the keys it has just had can look finished one step early. There it waits some ten seconds while a note is missing, and four and a half when one was wrong.
 
 ### The networks
 

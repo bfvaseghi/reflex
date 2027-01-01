@@ -1,11 +1,15 @@
 """reading.py PAGE STYLES N: N sittings of five song lines each, played by somebody learning, and how each line was marked against what was really played.
-STYLES, one or more with commas: steady, slips, learner, stuck (stops of up to seven seconds), two and twolearner (both hands), noisy. The pianos stand from 50 cents flat to 15 sharp.
+STYLES, one or more with commas: steady, slips, learner, stuck (stops of up to seven seconds), two, twolearner and smooth (both hands), noisy. The pianos stand from 50 cents flat to 15 sharp.
 cut: lines that were over before he was. hung: lines that never were. right_bad: right notes called wrong. fixed_red: notes put right at once, and red all the same.
-wrong_missed: wrong keys let by. What went wrong in each line is in ~/reflex-ear/out/reading-PAGE-STYLE.json. Needs fetch.sh few."""
+wrong_missed: wrong keys let by.
+While he plays: shown, right notes that were there to be coloured; false_red, those that were red for a moment; wrong_red of wrongs, wrong keys that turned red;
+green_ms, how long after the key a note was green (half of them, nine in ten, nearly all), in the page’s own time, so without what a phone needs to work it out.
+What went wrong in each line is in ~/reflex-ear/out/reading-PAGE-STYLE.json. Needs fetch.sh few."""
 import sys, json, random, multiprocessing as mp, os
 from bench import *
 import bench
 ST = {
+  "smooth": dict(pace=[.42, .62], think=[.8, 1.5], hunt=0, hunts=[0, 0], slip=.03, fix=0, back=0, hands="2"),
   "two": dict(pace=[.7, 1.1], think=[.8, 2], hunt=0, hunts=[0, 0], slip=.05, fix=0, back=0, hands="2"),
   "twolearner": dict(pace=[1, 1.6], think=[1, 3], hunt=.22, hunts=[.8, 6], slip=.08, fix=.6, back=.3, hands="2"),
   "noisy": dict(pace=[.8, 1.4], think=[1.5, 4], hunt=.2, hunts=[.6, 5], slip=.08, fix=.6, back=.3, noise=.7),
@@ -43,6 +47,20 @@ def tally(rows):
                     elif st[0] == "fixed": c["fixed"] += 1; c["fixed_red"] += (not ok)
                     else: c["wrong"] += 1; c["wrong_missed"] += bool(ok)
             c["clean"] += 1; c["clean_bad"] += bad
+    lat=[]; c.update(shown=0, false_red=0, false_green=0, wrong_red=0, wrongs=0)
+    for r in rows:
+        for q in r["res"]:
+            if not q.get("hue") or q.get("back"): continue
+            H=q["hue"]; k=0; on=q["keys"]
+            for i,(st,ms) in enumerate(zip(q["did"],q["ev"])):
+                t=on[k][0] if k<len(on) else None; k+=len(ms)*(2 if st[0]=="fixed" else 1)
+                for x,m in enumerate(ms):
+                    o=H.get(f"{i}.{x}") or {}
+                    if st[0]=="right" or st[1]!=x:
+                        c["shown"]+=1; c["false_red"]+=bool(o.get("n"))
+                        if o.get("g") and t and st[0]=="right": lat.append(o["g"]-t)
+                    elif st[0]=="wrong": c["wrongs"]+=1; c["wrong_red"]+=bool(o.get("r")); c["false_green"]+=bool(o.get("g"))
+    lat.sort(); c["green_ms"]=[round(1000*lat[int(p*len(lat))]) for p in (.5,.9,.98)] if lat else None; c["greened"]=len(lat)
     return c
 if __name__ == "__main__":
     page = put(sys.argv[1]); W = 2

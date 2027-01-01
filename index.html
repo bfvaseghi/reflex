@@ -976,7 +976,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
 (() => {
   "use strict";
 
-  const APP_BUILD_VERSION = "10.8";
+  const APP_BUILD_VERSION = "10.9";
   const MY_BOOT_GEN = (window.__REFLEX_GEN__ = (window.__REFLEX_GEN__ || 0) + 1);
 
   /* =====================================================================
@@ -4391,7 +4391,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
 
   /* ---------- stay current: a restored window can hold an old copy of the page, so ask the site which build is live ---------- */
   (function rxWatchBuild() {
-    const mine = "20270101-003840";
+    const mine = "20270101-032359";
     const check = () => {
       try {
         fetch("sw.js", { cache: "no-store" }).then(r => (r.ok ? r.text() : "")).then(txt => {
@@ -5332,6 +5332,31 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     svg.removeAttribute("width"); svg.removeAttribute("height");
     svg.style.width = "100%"; svg.style.height = "auto";
   }
+  /* While a line is being played each note takes its colour as soon as it has been heard: green, or red for a wrong key or one left out. Nothing is drawn again for
+     that, so nothing can move: a note is drawn in a colour of its own that stands for ink until it is given another (--q and its number, and for the notes of a chord the key as well). */
+  const RX_HUE = { at: null, beams: [], on: {} };   // where the line is drawn, its beams, and the colours that have been given
+  function rxHueInk(own, box) {
+    Object.keys(RX_HUE.on).forEach(n => RX_HUE.at.style.removeProperty(n)); RX_HUE.at = box; RX_HUE.beams = []; RX_HUE.on = own.hue = {}; own.red = {}; const at = {}; own.events.forEach((e, i) => { at[e.barK + ":" + e.ci] = i; });
+    return { color: (k, ci) => { const i = at[k + ":" + ci]; return i == null ? null : { main: `var(--q${i}, ${RX_INK})`, of: (midi) => `var(--q${i}-${midi}, ${RX_INK})` }; },
+      beam: (k, cis) => { const l = cis.map(ci => at[k + ":" + ci]).filter(i => i != null), name = `--qb${l.join("-")}`; if (!l.length) return RX_INK; RX_HUE.beams.push([name, l]); return `var(${name}, ${RX_INK})`; } };
+  }
+  // l: every note as far as it has got, in sec seconds of sound. Those before b were looked at earlier and keep what they have
+  function rxTakeHue(own, l, sec, b) {
+    const box = RX_HUE.at; let last = -1; l.forEach((q, i) => { if (q.found) last = i; }); if (!box || !own.hue || own.hue !== RX_HUE.on || last < 0) return;
+    const upTo = l.slice(0, last + 1).flatMap(q => q.notes); if (upTo.length > 2 && upTo.filter(n => n.ok).length < 0.34 * upTo.length) return;   // something else is being played
+    const put = (n, v) => { if ((own.hue[n] || "") === v) return; own.hue[n] = v; if (v) box.style.setProperty(n, v); else box.style.removeProperty(n); }, of = [], red = own.red;
+    l.forEach((q, i) => {
+      if (i < b) { of[i] = own.hue[`--q${i}`] || ""; return; }
+      const since = sec - (q.found ? q.at : l[last].at);
+      const cs = q.notes.map(n => {
+        // red waits for a second look that says the same
+        const id = `--q${i}-${n.midi}`, no = i <= last && !(q.found && n.ok), v = i > last ? "" : !no ? RX_OK : red[id] && since > (n.wrong != null ? 0.45 : 1) ? RX_NO : own.hue[id] === RX_NO ? RX_NO : "";
+        red[id] = no; put(id, v); return v;
+      });
+      of[i] = cs.every(c => c === cs[0]) ? cs[0] : cs.includes(RX_OK) ? RX_OK : ""; put(`--q${i}`, of[i]);
+    });
+    RX_HUE.beams.forEach(([n, x]) => put(n, x.every(i => of[i] && of[i] === of[x[0]]) ? of[x[0]] : ""));
+  }
   // the bars, drawn like the full page; after a take each note is coloured by what Reflex heard
   function rxDrawTakeBars(result) {
     const box = document.getElementById("rxTakeBars"); if (!box || !rxTake) return;
@@ -5340,12 +5365,12 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     let last = -1; if (result) result.res.forEach((r, i) => { if (r.found) last = i; });
     const GOOD = RX_OK, LATE = "var(--hm)", BAD = RX_NO, SOFT = RX_WAIT, only = rxTake.line && rxTake.line.h !== "2" ? rxTake.line.h : "", m = rxTakeModal();
     // a line is drawn as large as the screen has room for, with its bars shared out evenly, and stays that size once it has been played if it can
-    const W = box.clientWidth || 340, most = W < 560 ? only ? 1.02 : 0.86 : W < 900 ? 1.45 : 1.75, draw = (size) => rxEngrave(box, rxTake.piece, rxTake.idxs, { size, staff: only, color: !result ? null : (k, ci) => {
+    const W = box.clientWidth || 340, most = W < 560 ? only ? 1.02 : 0.86 : W < 900 ? 1.45 : 1.75, draw = (size) => { const ink = result ? null : rxHueInk(rxTake, box); return rxEngrave(box, rxTake.piece, rxTake.idxs, { size, staff: only, beam: ink && ink.beam, color: ink ? ink.color : (k, ci) => {
       const r = byCol[k + ":" + ci]; if (!r) return null;
       if (rxTake.line && r.i > last) return { main: "var(--later)", of: () => null };   // not reached, which isn't the same as missed
       const main = !r.found ? BAD : state.rhythmOn && (r.pause || r.timingOff) ? LATE : GOOD;
       return { main, of: (midi) => { const hit = r.notes.find(x => x.midi === midi); return hit && !hit.ok ? BAD : hit && hit.unsure ? SOFT : null; } };
-    } });
+    } }); };
     if (!rxTake.line) { draw(0.86); return; }
     // over it there is room for how the line before went
     const { H, say } = rxReadRoom(), room = H - say - 6, fits = () => box.offsetHeight <= room, n = rxTake.idxs.length, even = (rows) => { const d = Math.max(...rows) - Math.min(...rows); return !d || (d === 1 && rows.length === 2 && n % 2 === 1); }, start = result && rxTake.size || most; let good = 0, size = start;
@@ -5361,7 +5386,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
   }
   /* Recording. It waits for the first note as long as it takes. A note is counted each time the loudness jumps, and when it goes quiet the
      line is listened to as far as it has got. If its last note is there, that is the end. If not, you have only stopped to find the next one, and it
-     waits for that as long as it takes, as the rows do (RX_TAKE_WAIT: after that you have gone). Until December 31, 2026 it gave up after four and a
+     waits for that as long as it takes, as the rows do (RX_TAKE_WAIT: after that you have gone; for the very last note nine seconds, since it may have been played and not heard). Until December 31, 2026 it gave up after four and a
      half seconds: the line was marked as broken off or thrown out, and the rest of it ran into the next one. */
   const RX_TAKE_WAIT = 40000;
   /* A long think is cut down to a moment, so that there is never much to listen to: of a stretch in which nothing sounds, the first and the last half
@@ -5373,7 +5398,8 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     const len = (l) => l.reduce((s, c) => s + c.length, 0), t = len(rec.chunks.slice(0, a)) / rec.sr, gone = len(rec.chunks.splice(a, b - a)), was = rec.cut[rec.cut.length - 1]; rec.when.splice(a, b - a); rec.n -= gone;
     if (was && Math.abs(was[0] - t) < 0.3) was[1] += gone / rec.sr; else rec.cut.push([t, gone / rec.sr]);
   }
-  function rxTakeSound(rec) { const x = new Float32Array(rec.chunks.reduce((a, c) => a + c.length, 0)); let o = 0; rec.chunks.forEach(c => { x.set(c, o); o += c.length; }); return x; }
+  // what has been recorded, all of it or from one place on
+  function rxTakeSound(rec, from) { const x = new Float32Array(Math.max(0, rec.chunks.reduce((a, c) => a + c.length, 0) - (from || 0))); let o = -(from || 0); rec.chunks.forEach(c => { if (o >= 0) x.set(c, o); else if (o + c.length > 0) x.set(c.subarray(-o), 0); o += c.length; }); return x; }
   async function rxStartTake(why) {
     const m = rxTakeModal(), go = m.querySelector("#rxTakeGo"), stat = m.querySelector("#rxTakeStatus"), own = rxTake, shown = performance.now();
     try { if (!micActive) await toggleMicrophone(); } catch (_) {}
@@ -5382,6 +5408,8 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     const sp = audioCtx.createScriptProcessor(4096, 1, 1), sr = audioCtx.sampleRate, ev = own.events, N = ev.length, slice = 512, dt = slice / sr * 1000;
     const rec = { sp, chunks: [], when: [], n: 0, pos: [], cut: [], still: 0, sr, heard: false, lastLoud: 0, t0: performance.now(), on: [], db: [], room: null };
     const maxSec = own.beats * 4 + 24;                // of sound, with the long stops taken out of it: slower than this and something else is sounding
+    // a line that ends on the keys it has just had: the step before can pass for the end
+    const twin = N > 1 && ev[N - 1].notes.every(n => ev[N - 2].notes.some(m => m.midi === n.midi));
     const ask = () => {
       const c = rec.on.length, at = performance.now(), x = rxTakeSound(rec); rec.asking = true;
       rxlAsk(x, sr, ev, rec).then(r => {
@@ -5392,7 +5420,22 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
         // how far you have got, and whether it was this line: a third of it right so far is enough to go on waiting for the rest. Where as many
         // keys have gone down since as there were notes left, it has been played, however it went
         const upTo = l.slice(0, last + 1).flatMap(q => q.notes), since = last < 0 ? 0 : rec.pos.slice(0, c).filter(t => t > l[last].at + 0.25).length, mid = !end && last >= 0 && last < N - 1 && since < N - 1 - last && upTo.filter(x => x.ok).length >= Math.max(1, 0.34 * upTo.length);
-        rec.asking = false; rec.seen = { c, at, r, end, mid, sure: n === N || c >= N, age: last < 0 ? 0 : 1000 * (x.length / sr - r.res[last].at), ahead: last < 0 ? 0 : (next - ev[last].beat) * beat };
+        rec.asking = false; rec.shown = rec.twice = c; if (r && r.res) { rec.res = r.res; if (own.rec === rec) rxTakeHue(own, r.res, x.length / sr, 0); } rec.seen = { c, at, r, end, mid, near: last === N - 2, sure: n === N || (c >= N && !twin), slow: twin && r.right < r.total, age: last < 0 ? 0 : 1000 * (x.length / sr - r.res[last].at), ahead: last < 0 ? 0 : (next - ev[last].beat) * beat, gap: N > 1 ? Math.min(6000, (ev[N - 1].beat - ev[N - 2].beat) * beat) : 0 };
+      });
+    };
+    /* A look only to give the notes their colours, as soon as a key has sounded for a third of a second, and a second one when that wasn't enough to tell. It
+       begins a few notes back, at one that was surely right, so it takes no longer at the end of a line than at the start. */
+    const look = (c, twice) => {
+      const t0 = rec.looked = performance.now(), l = rec.res || [], sec = rec.n / sr; let b = 0; l.forEach((q, i) => { if (q.found && sec - q.at > 4.5 && q.notes.every(n => n.ok && !n.unsure) && l.slice(i + 1).filter(z => z.found).length > 2) b = i; });
+      const from = b ? Math.max(0, Math.floor((l[b].at - 0.12) * sr)) : 0, x = rxTakeSound(rec, from), pos = rec.pos.slice(0, c).map(t => t - from / sr).filter(t => t > 0); rec.asking = true; rec.shown = c; if (twice) rec.twice = c;
+      rxlAsk(x, sr, ev.slice(b), { pos, cut: [] }).then(r => {
+        rec.asking = false; rec.next = performance.now() + Math.min(900, 0.35 * (performance.now() - t0)); if (!r || !r.res) return;
+        const res = l.slice(0, b).concat(r.res.map(q => Object.assign(q, { at: q.at + from / sr }))); rec.res = res; if (own.rec === rec) rxTakeHue(own, res, sec, b);
+        let last = -1; res.forEach((q, i) => { if (q.found) last = i; });
+        /* A key that goes down while others still sound can be too soft a start for the count of strikes below, which is only how loud it gets. It was heard here, so it
+           is counted now: what ends a line, and when the next look comes, go by that count. */
+        if (last >= 0 && res[last].notes.every(n => n.ok && !n.unsure) && !rec.pos.some(p => p > res[last].at - 0.13)) { rec.pos.push(res[last].at); rec.on.push(t0 - 1000 * (sec - res[last].at)); rec.shown = ++c; rec.twice = c; }
+        rec.told = last >= 0 && res[last].at > rec.pos[c - 1] - 0.15 && res.slice(b, last + 1).every(q => q.found && q.notes.every(n => n.ok));
       });
     };
     sp.onaudioprocess = (e) => {
@@ -5414,11 +5457,16 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
       rxTakeTrim(rec, loud, now);
       const c = rec.on.length, since = now - rec.on[c - 1], q = rec.seen;
       if (!rec.asking && !(q && q.c === c) && (since > 2500 || (since > 1000 && c >= N * 0.5) || (q && now - q.at > 6000 && since > 500))) ask();   // a key has to have sounded for most of half a second, or the look that counts it doesn't hear it
-      let done = since > (q && q.mid ? RX_TAKE_WAIT : 16000);
+      if (!rec.asking && now > (rec.next || 0)) {
+        const old = (ms) => { let k = c; while (k && now - rec.on[k - 1] < ms) k--; return k; }, k = old(310), z = old(540);
+        if (k > (rec.shown || 0)) look(k, false); else if (z > (rec.twice || 0) && !rec.told) look(z, true);
+        else if (loud && c && now - rec.looked > 400) look(c, false);   // something may have been played that wasn't counted
+      }
+      const near = q ? 9000 + q.gap : 0; let done = since > (q && q.mid ? q.near ? near : RX_TAKE_WAIT : 16000);   // the last note may just not have been heard, so it waits less long for that one
       if (q) {
         // the last note: until you let go of it, or for most of its length. A stop in the middle: for as long as you need. Anything else is no try at the line, or one that
         // got lost: long enough to go on, and longer when the next note was still a while off. Noises that pass for notes keep the count going, so it also ends when a fresh look finds the last note long past.
-        const wait = q.end ? !q.sure ? 2800 : now - rec.lastLoud > 500 ? 1300 : Math.max(1300, Math.min(3600, 0.9 * q.ahead)) : q.mid ? RX_TAKE_WAIT : Math.max(4500, 1.8 * q.ahead + 3000);
+        const wait = q.end ? !q.sure ? twin ? near : 2800 : q.slow ? 4500 : now - rec.lastLoud > 500 ? 1300 : Math.max(1300, Math.min(3600, 0.9 * q.ahead)) : q.mid ? q.near ? near : RX_TAKE_WAIT : Math.max(4500, 1.8 * q.ahead + 3000);
         done = done || (q.c === c && since > wait) || (now - q.at < 1500 && q.age + now - q.at > wait + (q.end ? 2700 : 5000));
       }
       if (done || rec.chunks.length * 4096 / sr > maxSec || now - rec.t0 > 600000) setTimeout(() => { if (own.rec === rec) rxStopTake(); }, 0);
@@ -5426,7 +5474,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     micSourceNode.connect(sp); sp.connect(micZeroGainNode || audioCtx.destination);
     own.rec = rec;
     go.textContent = "Stop"; go.classList.add("is-quiet", "hidden");   // while it waits there is nothing to press; this comes with the first note, where Another was
-    stat.textContent = (typeof why === "string" && why) || (own.line && rxRead && rxRead.lines > 2 ? "Play when you’re ready." : "Play when you’re ready. It stops when you do.");
+    stat.textContent = (typeof why === "string" && why) || (own.line ? "Play when you’re ready." : "Play when you’re ready. It stops when you do.");
     if (own.line) m.querySelector("#rxTakeSwap").classList.toggle("hidden", !!own.line.marked);
     m.querySelector("#rxTakeReport").classList.add("hidden");
   }
@@ -6236,7 +6284,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
      A phone often drops a page once you have been in another app for a while. So where the lesson stands is written down after every
      answer and every line read, and when you come back the same day it goes on from there. One left around midnight goes on for three
      hours more, and still counts for the day it was begun. */
-  const RX_OPEN_KEY = STORAGE_KEY + "_open", RX_OPEN_FROM = [APP_BUILD_VERSION, "10.7", "10.6", "10.5", "10.4", "10.3", "10.2", "10.1", "10.0"];   // versions whose lessons have the same parts, so one begun in any of them goes on here
+  const RX_OPEN_KEY = STORAGE_KEY + "_open", RX_OPEN_FROM = [APP_BUILD_VERSION, "10.8", "10.7", "10.6", "10.5", "10.4", "10.3", "10.2", "10.1", "10.0"];   // versions whose lessons have the same parts, so one begun in any of them goes on here
   function rxLessonKeep() {
     const s = rxMem.s; if (!s || s.only || s.practice || !(s.n > 0) || (s.ending && !(s.reading && !s.reading.over))) return;
     s.touched = Date.now();
@@ -13886,7 +13934,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
         const from = Math.max(...staves.map(([, v]) => v.getNoteStartX())) + (i ? 4 : 0); staves.forEach(([, v]) => v.setNoteStartX(from));
         b.fmt.format(b.vs, Math.max(20, x + w - from - 20));
         b.vs.forEach((v, j) => v.draw(ctx, staves[j][1]));
-        rxDrawStaffExtras(VF, ctx, b.rs, T, B, !opt.color ? null : (own) => { const cs = own.map(c => { const r = opt.color(idxs.indexOf(b.bi), c); return r ? r.main : RX_INK; }); return cs.every(c => c === cs[0]) ? cs[0] : RX_INK; });
+        rxDrawStaffExtras(VF, ctx, b.rs, T, B, !opt.color ? null : (own) => { const cs = own.map(c => { const r = opt.color(idxs.indexOf(b.bi), c); return r ? r.main : RX_INK; }); return opt.beam ? opt.beam(idxs.indexOf(b.bi), own) : cs.every(c => c === cs[0]) ? cs[0] : RX_INK; });
         rxDrawFingers(ctx, b.fingers, 12.5);
         (b.names || []).forEach(([when, name]) => { const c = b.cols.findIndex(q => q.rxAt >= when - 1e-6), sn = c >= 0 && (b.rs.byCol[c].t || b.rs.byCol[c].b); if (sn) said.push([sn.getAbsoluteX() - 2, name]); });
         at.push({ bi: b.bi, x: i ? x : L, w });
@@ -14103,7 +14151,7 @@ body[data-view=topic]:has(.pickbar:not(.hidden)) #pageTopic{padding-bottom:calc(
     rxEl("memKey").innerHTML = RX_KEYLINE;
     rxEl("topicCards").innerHTML = RX_TOPICS.map((tr, i) => { const ids = rxTrackItems(tr), met = ids.filter(id => rxSt(id)).length; return `<button type="button" class="sys" data-topic="${tr}"><span class="sys-h"><b>${rxEsc(RX_TRACK_NAME[tr])}</b><span><b>${met}</b> of ${ids.length}${i ? "" : " learned"}</span></span><span class="sys-pic">${muTrack(tr, W, g, { pad: rxGut(), up: 2, down: 1.5 })}</span></button>`; }).join("");
     rxEl("readBtn").classList.toggle("hidden", !rxReadReady());
-    rxEl("readSub").textContent = "Tunes, piano pieces and song chords, for as long as you like";
+    rxEl("readSub").textContent = "Songs and piano pieces, for as long as you like";
     rxEl("piecesSub").textContent = rxPieceName(state.pieceId);
     const ids = rxLearningNotes(), certs = RX_TRACKS.filter(tr => m.cert[tr]).length, f = rxExam("final");
     rxEl("weakBtn").classList.toggle("hidden", ids.length < 3);
@@ -16331,111 +16379,111 @@ record.json  the practice record, the same as Settings, Backup file, Save
       <p class="tp-say how-not">It hears which keys you play and when. It can’t see your hands, so fingering, posture and tone are for you and a teacher.</p>`;
   }
   const RX_SONGS = [
-    ["twinkle-twinkle-little","Twinkle, Twinkle, Little Star","",1761,"f","C","","4/4",[["C4 C4 G4 G4|A4 A4 G4h|F4 F4 E4 E4|D4 D4 C4h","C|F C|F C|G C"],["G4 G4 F4 F4|E4 E4 D4h|G4 G4 F4 F4|E4 E4 D4h","C F|C G|C F|C G"]]],
-    ["mary-had-little","Mary Had a Little Lamb","",1830,"f","C","","4/4",[["E4 D4 C4 D4|E4 E4 E4h|D4 D4 D4h|E4 G4 G4h","C|C|G|C"],["E4 D4 C4 D4|E4 E4 E4 E4|D4 D4 E4 D4|C4w","C|C|G|C"]]],
-    ["hot-cross-buns","Hot Cross Buns","",1798,"f","C","","4/4",[["E4 D4 C4h|E4 D4 C4h|C4e C4e C4e C4e D4e D4e D4e D4e|E4 D4 C4h","C|C|C G|C"]]],
-    ["au-clair-de","Au clair de la lune","",0,"f","C","","4/4",[["C4 C4 C4 D4|E4h D4h|C4 E4 D4 D4|C4w","C|C G|C G|C"],["D4 D4 D4 D4|A3h A3h|D4 C4 B3 A3|G3w"]]],
-    ["frere-jacques","Frère Jacques","",0,"f","C","","4/4",[["C4 D4 E4 C4|C4 D4 E4 C4|E4 F4 G4h|E4 F4 G4h","C|C|C|C"],["G4e A4e G4e F4e E4 C4|G4e A4e G4e F4e E4 C4|C4 G3 C4h|C4 G3 C4h","C|C|C|C"]]],
-    ["london-bridge","London Bridge","",1744,"f","C","","4/4",[["G4q. A4e G4 F4|E4 F4 G4h|D4 E4 F4h|E4 F4 G4h","C|C|G|C"],["G4q. A4e G4 F4|E4 F4 G4h|D4h G4h|E4 C4h.","C|C|G|C"]]],
-    ["row-row-row","Row, Row, Row Your Boat","",1852,"f","C","","6/8",[["C4q. C4q.|C4 D4e E4q.|E4 D4e E4 F4e|G4h.","C|C|C|C"],["C5e C5e C5e G4e G4e G4e|E4e E4e E4e C4e C4e C4e|G4 F4e E4 D4e|C4h.","C|C|G|C"]]],
-    ["old-macdonald","Old MacDonald","",0,"f","G","","4/4",[["G4 G4 G4 D4|E4 E4 D4h|B4 B4 A4 A4|G4w","G|C G|G D|G"]]],
-    ["this-old-man","This Old Man","",0,"f","C","","4/4",[["G4 E4 G4h|G4 E4 G4h|A4 G4 F4 E4|D4 E4 F4 E4e F4e","C|C|F|G"],["G4 C4 C4e C4e C4|C4e D4e E4e F4e G4h|G4 D4 D4 F4|E4 D4 C4h","C|C|G|C"]]],
+    ["twinkle-twinkle-little","Twinkle, Twinkle, Little Star","",1761,"n","C","","4/4",[["C4 C4 G4 G4|A4 A4 G4h|F4 F4 E4 E4|D4 D4 C4h","C|F C|F C|G C"],["G4 G4 F4 F4|E4 E4 D4h|G4 G4 F4 F4|E4 E4 D4h","C F|C G|C F|C G"]]],
+    ["mary-had-little","Mary Had a Little Lamb","",1830,"n","C","","4/4",[["E4 D4 C4 D4|E4 E4 E4h|D4 D4 D4h|E4 G4 G4h","C|C|G|C"],["E4 D4 C4 D4|E4 E4 E4 E4|D4 D4 E4 D4|C4w","C|C|G|C"]]],
+    ["hot-cross-buns","Hot Cross Buns","",1798,"n","C","","4/4",[["E4 D4 C4h|E4 D4 C4h|C4e C4e C4e C4e D4e D4e D4e D4e|E4 D4 C4h","C|C|C G|C"]]],
+    ["au-clair-de","Au clair de la lune","",0,"n","C","","4/4",[["C4 C4 C4 D4|E4h D4h|C4 E4 D4 D4|C4w","C|C G|C G|C"],["D4 D4 D4 D4|A3h A3h|D4 C4 B3 A3|G3w"]]],
+    ["frere-jacques","Frère Jacques","",0,"n","C","","4/4",[["C4 D4 E4 C4|C4 D4 E4 C4|E4 F4 G4h|E4 F4 G4h","C|C|C|C"],["G4e A4e G4e F4e E4 C4|G4e A4e G4e F4e E4 C4|C4 G3 C4h|C4 G3 C4h","C|C|C|C"]]],
+    ["london-bridge","London Bridge","",1744,"n","C","","4/4",[["G4q. A4e G4 F4|E4 F4 G4h|D4 E4 F4h|E4 F4 G4h","C|C|G|C"],["G4q. A4e G4 F4|E4 F4 G4h|D4h G4h|E4 C4h.","C|C|G|C"]]],
+    ["row-row-row","Row, Row, Row Your Boat","",1852,"n","C","","6/8",[["C4q. C4q.|C4 D4e E4q.|E4 D4e E4 F4e|G4h.","C|C|C|C"],["C5e C5e C5e G4e G4e G4e|E4e E4e E4e C4e C4e C4e|G4 F4e E4 D4e|C4h.","C|C|G|C"]]],
+    ["old-macdonald","Old MacDonald","",0,"n","G","","4/4",[["G4 G4 G4 D4|E4 E4 D4h|B4 B4 A4 A4|G4w","G|C G|G D|G"]]],
+    ["this-old-man","This Old Man","",0,"n","C","","4/4",[["G4 E4 G4h|G4 E4 G4h|A4 G4 F4 E4|D4 E4 F4 E4e F4e","C|C|F|G"],["G4 C4 C4e C4e C4|C4e D4e E4e F4e G4h|G4 D4 D4 F4|E4 D4 C4h","C|C|G|C"]]],
     ["oh-darling-clementine","Oh My Darling, Clementine","",1884,"f","F","","3/4",[["F4e F4e|F4 C4 A4e A4e|A4 F4 F4e A4e|C5 C5 Bb4e A4e|G4h -","F|F|F|C"],["G4e A4e|Bb4 Bb4 A4e G4e|A4 F4 F4e A4e|G4 C4 E4e G4e|F4h -","C|F|C|F"]]],
     ["bonnie-lies-over","My Bonnie Lies over the Ocean","",1881,"f","G","","3/4",[["D4|B4q. A4e G4|A4 G4 E4|D4h B3|~B3h -","G|C|G|G"],["D4|B4q. A4e G4|G4 F#4 G4|A4h.|~A4h -","G|A|D|D"]]],
-    ["when-saints-go","When the Saints Go Marching In","",0,"f","C","","4/4",[["C4 E4 F4|G4w|~G4 C4 E4 F4|G4w|~G4 - -h","C|C|C|C"],["C4 E4 F4|G4h E4h|C4h E4h|D4w|~D4h -h","C|C|G|G"],["E4 D4|C4h. C4|E4h G4h|G4 F4h.|~F4h -h","C|C|F|F"],["E4 F4|G4h E4h|C4h D4h|C4w","C|G|C"]]],
-    ["shell-be-coming","She’ll Be Coming ’Round the Mountain","",0,"f","G","","4/4",[["D4 E4|G4 G4 G4 G4|E4 D4 B3 D4|G4w|~G4h -h","G|G|G|G"],["G4 A4|B4 B4 B4 B4|D5 D5 D5 B4|A4w|~A4h -h","G|G|D|D"],["D5 C5|B4h B4h|A4 G4h.|G4h G4h|C5 C5h.","G|G|C|C"],["B4h B4h|A4 A4 A4 A4|G4w","G|D|G"]]],
-    ["yankee-doodle","Yankee Doodle","",1755,"f","G","","4/4",[["G4 G4 A4 B4|G4 B4 A4 D4|G4 G4 A4 B4|G4h F#4h","G|G D|G|G D"],["G4 G4 A4 B4|C5 B4 A4 G4|F#4 D4 E4 F#4|G4h G4h","G|C|D|G"]]],
-    ["aura-lee","Aura Lee","@the tune Elvis sang as “Love Me Tender”",1861,"f","C","","4/4",[["G3 C4 B3 C4|D4 A3 D4h|C4 B3 A3 B3|C4w","C|D|G|C"],["E4 E4 E4h|E4 E4 E4h|E4 D4 C4 D4|E4w"],["E4 E4 F4 E4|D4 A3 D4h|C4 B3 A3 B3|C4w"]]],
-    ["take-out-ball","Take Me Out to the Ball Game","",1908,"p","C","","3/4",[["C4h C5|A4 G4 E4|G4h.|D4h.|C4h C5|A4 G4 E4|G4h.|~G4h.","C|C|G|G|C|C|G|G"],["A4 G#4 A4|E4 F4 G4|A4h F4|D4h.|A4h A4|A4 B4 C5|D5 B4 A4|G4 E4 D4"],["C4h C5|A4 G4 E4|G4h.|D4h D4|C4h D4|E4 F4 G4|A4h.|~A4h -"],["C5h.|C5h.|C5 B4 A4|G4 F#4 G4|A4h.|B4h.|C5h.|~C5h."]]],
+    ["when-saints-go","When the Saints Go Marching In","",0,"f","C","","4/4",[["C4 E4 F4|G4w|~G4 C4 E4 F4|G4w|~G4 - -h","C|C|C|C"],["C4 E4 F4|G4h E4h|C4h E4h|D4w|~D4h -h","C|C|G|G"],["E4 D4|C4h. C4|E4h G4h|G4 F4h.|~F4h -h","C|C|F|F"],["E4 F4|G4h E4h|C4h D4h|C4w","C|G|C"]],1],
+    ["shell-be-coming","She’ll Be Coming ’Round the Mountain","",0,"f","G","","4/4",[["D4 E4|G4 G4 G4 G4|E4 D4 B3 D4|G4w|~G4h -h","G|G|G|G"],["G4 A4|B4 B4 B4 B4|D5 D5 D5 B4|A4w|~A4h -h","G|G|D|D"],["D5 C5|B4h B4h|A4 G4h.|G4h G4h|C5 C5h.","G|G|C|C"],["B4h B4h|A4 A4 A4 A4|G4w","G|D|G"]],1],
+    ["yankee-doodle","Yankee Doodle","",1755,"n","G","","4/4",[["G4 G4 A4 B4|G4 B4 A4 D4|G4 G4 A4 B4|G4h F#4h","G|G D|G|G D"],["G4 G4 A4 B4|C5 B4 A4 G4|F#4 D4 E4 F#4|G4h G4h","G|C|D|G"]]],
+    ["aura-lee","Aura Lee","@the tune Elvis sang as “Love Me Tender”",1861,"f","C","","4/4",[["G3 C4 B3 C4|D4 A3 D4h|C4 B3 A3 B3|C4w","C|D|G|C"],["E4 E4 E4h|E4 E4 E4h|E4 D4 C4 D4|E4w"],["E4 E4 F4 E4|D4 A3 D4h|C4 B3 A3 B3|C4w"]],1],
+    ["take-out-ball","Take Me Out to the Ball Game","",1908,"p","C","","3/4",[["C4h C5|A4 G4 E4|G4h.|D4h.|C4h C5|A4 G4 E4|G4h.|~G4h.","C|C|G|G|C|C|G|G"],["A4 G#4 A4|E4 F4 G4|A4h F4|D4h.|A4h A4|A4 B4 C5|D5 B4 A4|G4 E4 D4"],["C4h C5|A4 G4 E4|G4h.|D4h D4|C4h D4|E4 F4 G4|A4h.|~A4h -"],["C5h.|C5h.|C5 B4 A4|G4 F#4 G4|A4h.|B4h.|C5h.|~C5h."]],1],
     ["starspangled-banner","The Star-Spangled Banner","",1780,"f","C","","3/4",[["G4e. E4s|C4 E4 G4|C5h E5e. D5s|C5 E4 F#4|G4h -"],["G4e G4e|E5q. D5e C5|B4h A4e. B4s|C5 C5 G4|E4 C4 -"]]],
     ["new-world-symphony","New World Symphony, Largo","Antonín Dvořák",1893,"c","C","","4/4",[["E4q. G4e G4h|E4q. D4e C4h|D4q. E4e G4 E4|D4w","C|C|G|G"],["E4q. G4e G4h|E4q. D4e C4h|D4q. E4e D4q. C4e|C4w","C|C|G|C"]]],
     ["cancan","Can-Can","Jacques Offenbach",1858,"c","C","","2/4",[["C4h|D4e F4e E4e D4e|G4 G4|G4e A4e E4e F4e|D4 D4|D4e F4e E4e D4e|C4e C5e B4e A4e|G4e F4e E4e D4e"]]],
     ["eine-kleine-nachtmusik","Eine kleine Nachtmusik","Mozart",1787,"c","G","","4/4",[["G4 -e D4e G4 -e D4e|G4e D4e G4e B4e D5 -|C5 -e A4e C5 -e A4e|C5e A4e F#4e A4e D4 -","G|G|D|D"]]],
-    ["pop-goes-weasel","Pop Goes the Weasel","",1853,"f","G","","6/8",[["D4e|G4 G4e A4 A4e|B4e D5e B4e G4 D4e|G4 G4e A4 A4e|B4q. G4 -e","G D|G|G D|G"],["D4e|G4 G4e A4 A4e|B4e D5e B4e G4 -e|E5q. A4 C5e|B4q. G4 -e","G D|G|C D|G"]]],
-    ["happy-birthday","Happy Birthday","",1893,"f","C","","3/4",[["G4e G4e|A4 G4 C5|B4h G4e G4e|A4 G4 D5|C5h -","C|G|G|C"],["G4e G4e|G5 E5 C5|B4 A4 F5e F5e|E5 C5 D5|C5h -","C|F|C|C"]]],
+    ["pop-goes-weasel","Pop Goes the Weasel","",1853,"n","G","","6/8",[["D4e|G4 G4e A4 A4e|B4e D5e B4e G4 D4e|G4 G4e A4 A4e|B4q. G4 -e","G D|G|G D|G"],["D4e|G4 G4e A4 A4e|B4e D5e B4e G4 -e|E5q. A4 C5e|B4q. G4 -e","G D|G|C D|G"]]],
+    ["happy-birthday","Happy Birthday","",1893,"f","C","","3/4",[["G4e G4e|A4 G4 C5|B4h G4e G4e|A4 G4 D5|C5h -","C|G|G|C"],["G4e G4e|G5 E5 C5|B4 A4 F5e F5e|E5 C5 D5|C5h -","C|F|C|C"]],1],
     ["yankee-doodle-boy","Yankee Doodle Boy","George M. Cohan",1904,"p","G","","2/4",[["D4e|G4e G4e A4e B4e|G4e G4e F#4e D4e|G4e G4e A4e B4e|G4 F#4e -e"],["D4e|G4e G4e A4e B4e|C5e B4e A4e G4e|F#4e D4e E4e F#4e|G4 G4e -e"],["E4e. F#4s E4e D4e|E4e F#4e G4|D4e. E4s D4e C4e|B3e C4e D4"],["E4e. F#4s E4e D4e|E4e F#4e G4e A4e|B4e G4e A4e F#4e|G4 G4e -e"]]],
-    ["oh-susanna","Oh! Susanna","Stephen Foster",1848,"f","G","","4/4",[["G4e A4e|B4 D5 D5 E5|D5 B4 G4 A4|B4 B4 A4 G4|A4h. -","G|G|G|D"],["G4e A4e|B4 D5 D5 E5|D5 B4 G4 A4|B4 B4 A4 A4|G4h. -","G|G|G D|G"],["C5h C5h|E5 E5h E5|D5 D5 B4 G4|A4h. -","C|C|G|D"]]],
+    ["oh-susanna","Oh! Susanna","Stephen Foster",1848,"f","G","","4/4",[["G4e A4e|B4 D5 D5 E5|D5 B4 G4 A4|B4 B4 A4 G4|A4h. -","G|G|G|D"],["G4e A4e|B4 D5 D5 E5|D5 B4 G4 A4|B4 B4 A4 A4|G4h. -","G|G|G D|G"],["C5h C5h|E5 E5h E5|D5 D5 B4 G4|A4h. -","C|C|G|D"]],1],
     ["camptown-races","Camptown Races","Stephen Foster",1850,"f","C","","4/4",[["G4 G4 E4 G4|A4 G4 E4h|E4 D4h.|E4 D4h.","C|C|G|G"],["G4 G4 E4 G4|A4 G4 E4h|D4h E4 D4|C4w","C|C|G|C"],["C4 C4 E4 G4|C5w|A4 A4 C5 A4|G4w","C|C|F|C"],["G4 G4 E4 G4|A4 G4 E4h|D4 F4 E4 D4|C4w","C|C|G|C"]]],
     ["beautiful-dreamer","Beautiful Dreamer","Stephen Foster",1864,"f","C","","3/4",[["C5 B4 C5|G4h.|E4h.|D4 C#4 D4|A4h.|~A4h.","C|C|C|Dm|Dm|Dm"],["G4 B4 A4|A4 G4 F4|F4 E4 D4|E4h.|~E4h.|~E4h.","G|G|G|C|C|C"]]],
-    ["home-on-range","Home on the Range","",1904,"f","G","","3/4",[["D4|D4 G4 A4|B4h G4e F#4e|E4q. C5e C5|C5h -","G|G|C|C"],["C5e C5e|B4q. A4e G4|F#4q. G4e A4|G4h.|~G4h -","G|D|G|G"],["D5h.|C5q. B4e A4|B4h.|~B4h -","G|D|G|G"],["D4e D4e|D4q. G4e G4|G4 F#4 G4|A4h.|~A4h -"]]],
-    ["loch-lomond","Loch Lomond","",1841,"f","C","","4/4",[["G4e A4e|C5 C5e D5e E5 D5e C5e|D5 D5e C5e A4 G4e A4e|C5 C5 C5 E5e G5e|A5h G5 -"],["G5|A5 A5e G5e E5 E5e G5e|F5e E5e D5e C5e A4 G4e A4e|C5e C5e E5e G5e A5 G5e E5e|D5h C5 -"]]],
-    ["drunken-sailor","Drunken Sailor","",0,"f","C","d","4/4",[["A4 A4e. A4s A4e D4e F4e A4e|G4 G4e. G4s G4e C4e E4e G4e|A4 A4e. A4s A4e B4e C5e D5e|C5e A4e G4e E4e D4 D4"]]],
-    ["shenandoah","Shenandoah","",0,"f","F","","4/4",[["C4|F4 F4 F4h|~F4 G4 A4 Bb4|D5w|C5h -h"],["C5|D5 D5 D5h|~D5 A4 C5 A4|G4w|F4h. -"]]],
-    ["red-river-valley","Red River Valley","",0,"f","C","","4/4",[["G4 C5|E5 E5e E5e E5 D5e E5e|D5 C5 G4 C5|E5 C5e E5e G5 F5e E5e|D5h -h"],["G5 F5|E5 E5e D5e C5 D5e E5e|G5 F5 A4 A4|G4 B4e C5e D5e E5e D5|C5w"]]],
+    ["home-on-range","Home on the Range","",1904,"f","G","","3/4",[["D4|D4 G4 A4|B4h G4e F#4e|E4q. C5e C5|C5h C5e C5e","G|G|C|Cm"],["D5q. G4e G4|G4 F#4 G4|A4h.|A4h D4","G|G|D7|D7"],["D4 G4 A4|B4h G4e F#4e|E4q. C5e C5|C5h C5e C5e","G|G|C|Cm"],["B4q. A4e G4|F#4q. G4e A4|G4h.|G4h -","G|D7|G|G"],["D5h.|C5q. B4e A4|B4h.|B4h D4e D4e","G|D7|G|G"],["D4q. G4e G4|G4 F#4 G4|A4h.|A4h D4","G|G|D7|D7"],["D4 G4 A4|B4h G4e F#4e|E4 C5 C5|C5h D5e C5e","G|G|C|Cm"],["B4q. A4e G4|F#4 G4 A4|G4h.","G|D7|G"]],1],
+    ["loch-lomond","Loch Lomond","",1841,"f","C","","4/4",[["G4e A4e|C5 C5e D5e E5 D5e C5e|D5 D5e C5e A4 G4e A4e|C5 C5 C5 E5e G5e|A5h G5 G5","C|F|C|F C"],["A5 A5e G5e E5 E5e G5e|F5e E5e D5e C5e A4 G4e A4e|C5e C5e E5e G5e A5 G5e E5e|D5h C5 G4","Am|Dm G7|C|G7 C"],["C5 C5e D5e E5 E5e D5e|C5 C5e A4e G4 G4e A4e|C5 C5e C5e C5 E5e G5e|A5h G5 G5","C|F G7|C|F C"],["A5 A5e G5e E5 E5e G5e|F5e E5e D5e C5e A4 G4e A4e|C5e C5e E5e G5e A5 G5e E5e|D5h C5h","Am|Dm C7|C|G7 C"]],1],
+    ["drunken-sailor","Drunken Sailor","",0,"f","C","m","4/4",[["A4 A4e. A4s A4e D4e F4e A4e|G4 G4e. G4s G4e C4e E4e G4e|A4 A4e. A4s A4e B4e C5e D5e|C5e A4e G4e E4e D4 D4","Dm|C|Dm|C Dm"],["A4e A4s A4s A4e A4s A4s A4e D4e F4e A4e|G4e G4s G4s G4e G4s G4s G4e C4e E4e G4e|A4e A4s A4s A4e A4s A4s A4e B4e C5e D5e|C5e A4e G4e E4e D4 D4","Dm|C|Dm|C Dm"]],1],
+    ["shenandoah","Shenandoah","",0,"f","F","","4/4",[["C4|F4 F4 F4h|~F4 G4 A4 Bb4|D5w|C5h F5 E5","F|F|Bb|F"],["D5w|~D5 C5 D5 C5|A4 C5h.|~C5h. C5","Bb|C7|F|F"],["D5 D5 D5h|~D5 A4 C5 A4|G4w|F4h. G4","Bb|Bb F|Bb|F"],["A4w|~A4 F4 A4 D5|C5w|~C5 - F4q. G4e","F|Dm|Am|F"],["A4w|~A4h. F4|G4h F4h","Dm|Gm7|C7 F"]],1],
+    ["red-river-valley","Red River Valley","",0,"f","C","","4/4",[["- -e G4 C5 -e|E5e E5e E5e E5 D5e E5e -e|D5 C5 - G4e C5e|E5 C5e E5e G5e F5e E5e -e"],["D5 - G5 F5|E5 E5e D5e C5 D5e E5e|G5 F5 A4e A4e -|G4 B4 C5e D5e E5e D5e"],["C5e -e - G4e -e C5e -e|E5 E5e E5e E5 D5e E5e|D5 C5 G4 C5|E5 C5e E5e G5 F5e E5e"],["D5 - G5 F5|E5 E5e D5e C5 D5e E5e|G5e F5 -e A4 A4|G4 B4e C5e D5e E5e D5e -e|C5w"]],1],
     ["on-top-old","On Top of Old Smoky","",0,"f","C","","3/4",[["C4|C4 E4 G4|C5h.|A4h.|~A4h F4|F4 G4 A4|G4h.|~G4h -","C|F|F|F|C|C|C"],["C4|C4 E4 G4|G4h.|D4h.|~D4h E4|F4 E4 D4|C4h.|~C4h -","C|G|G|G|G|C|C"]]],
-    ["polly-wolly-doodle","Polly Wolly Doodle","",0,"f","C","","4/4",[["C4e D4e|E4 E4 C4 C4e D4e|E4 E4 C4 C4e D4e|E4e E4e E4e E4e F4e F4e E4e E4e|D4h. -","C|C|C|G"],["B3e C4e|D4 D4 B3 B3e C4e|D4 D4 B3 B3e D4e|G4e G4e G4e G4e F4e F4e D4e D4e|C4h. -","G|G|G|C"]]],
-    ["swing-low-sweet","Swing Low, Sweet Chariot","",0,"f","G","","4/4",[["B4 G4h B4|G4q. G4e E4e D4q.|G4s G4e. G4e. G4s B4e D5e D5|D5w","G|C G|G|D"],["E5s D5e. B4h D5|G4q. G4e E4e D4q.|G4s G4e. G4e. G4s B4s B4e. A4|G4w","G|C G|G D|G"]]],
+    ["polly-wolly-doodle","Polly Wolly Doodle","",0,"n","C","","4/4",[["C4e D4e|E4 E4 C4 C4e D4e|E4 E4 C4 C4e D4e|E4e E4e E4e E4e F4e F4e E4e E4e|D4h. -","C|C|C|G"],["B3e C4e|D4 D4 B3 B3e C4e|D4 D4 B3 B3e D4e|G4e G4e G4e G4e F4e F4e D4e D4e|C4h. -","G|G|G|C"]]],
+    ["swing-low-sweet","Swing Low, Sweet Chariot","",0,"f","G","","4/4",[["B4 G4h B4|G4q. G4e E4e D4q.|G4s G4e. G4e. G4s B4e D5e D5|D5w","G|G|G|D7"],["E5s D5e. B4h D5|G4q. G4e E4e D4q.|G4s G4e. G4e. G4s B4s B4e. A4|G4w","G|G|Em A7|G"],["~G4h - B4|D5e G4 E4e G4 G4e G4e|G4e G4e G4 E4e D4q.|G4s G4e. G4e. G4s B4s D5e. D5","G|G|A7 D7|G"],["D5h. D5|E5s D5e. B4 B4 G4|G4e G4e G4e. G4s E4 D4|G4s G4e. G4e. G4s B4s B4e. A4","D7|G|C D7|G A7"],["G4w|B4 G4h B4|G4q. G4e E4e D4q.|G4s G4e. G4e. G4s B4e D5e D5","G|G|G|G"],["D5w|E5s D5e. B4h D5|G4q. G4e E4e D4q.|G4s G4e. G4e. G4s B4s B4e. A4|G4w","D7|G|G|Em A7|G"]],1],
     ["hes-got-whole","He’s Got the Whole World in His Hands","",1927,"f","F","","4/4",[["C5e C5e C5e|C5h A4e F4q.|C5e D5 C5e ~C5e C5e C5e C5e|Bb4h G4e E4q.|C5e D5 C5e ~C5e -e -","F|F|C|C"],["C5e C5e C5e|C5h A4e F4q.|C5e D5 C5e ~C5e C5e C5e C5e|C5 C5 Bb4e G4q.|F4h -h","F|F|C|F"]]],
     ["joshua-fit-battle","Joshua Fit the Battle of Jericho","",0,"f","F","m","4/4",[["D4e C#4e D4e E4e F4e E4e F4e G4e|A4e F4 A4e ~A4 -|G4e E4 G4e ~G4 -|A4e F4 A4e ~A4e G4e F4e E4e","Dm|Dm|A|Dm"],["D4e C#4e D4e E4e F4e E4e F4e G4e|A4e F4 A4e ~A4 F4e G4e|A4 G4 F4 E4|D4h - D5e D5e","Dm|Dm|Dm A|Dm"]]],
-    ["for-hes-jolly","For He’s a Jolly Good Fellow","",0,"f","F","","6/8",[["F4e|A4 A4e A4e G4e A4e|Bb4q. A4 A4e|G4 G4e G4e F4e G4e|A4q. F4 -e","F|Bb F|C|F"]]],
-    ["alouette","Alouette","",1879,"f","F","","4/4",[["F4q. G4e A4 A4|G4e F4e G4e A4e F4 C4|F4q. G4e A4 A4|G4e F4e G4e A4e F4h","F|C F|F|C F"]]],
+    ["for-hes-jolly","For He’s a Jolly Good Fellow","",0,"f","F","","6/8",[["F4s G4s|A4 A4e A4e G4e A4e|Bb4q. A4 A4e|G4 G4e G4e F4e G4e|A4q. F4 F4s G4s","F|C7|C7|F"],["A4 A4e A4e G4e A4e|Bb4 C5e D5 D5e|C5 Bb4e A4 G4e|F4q. ~F4 A4s Bb4s","F|Bb|F C7|F"],["C5 C5e D5 D5e|C5q. ~C5 A4s Bb4s|C5 C5e D5 D5e|C5q. ~C5 Bb4e","F|F|F|F C7"],["A4 A4e A4e G4e A4e|Bb4q. A4 A4e|G4 G4e G4e F4e G4e|A4q. F4 F4s G4s","F|C7|C7|F"],["A4 A4e A4e G4e A4e|Bb4 C5e D5 D5e|C5 Bb4e A4 G4e|F4q. ~F4 -e","F|Bb|F C7|F"]],1],
+    ["alouette","Alouette","",1879,"n","F","","4/4",[["F4q. G4e A4 A4|G4e F4e G4e A4e F4 C4|F4q. G4e A4 A4|G4e F4e G4e A4e F4h","F|C F|F|C F"]]],
     ["la-claire-fontaine","À la claire fontaine","",0,"f","F","","4/4",[["F4 F4e A4e A4e G4e A4e F4e|F4 F4e A4e A4e G4e A4|A4 A4e G4e F4e A4e C5e A4e|C5 C5e A4e F4e A4e G4"]]],
-    ["santa-lucia","Santa Lucia","",1849,"f","C","","3/4",[["G4 G4q. C5e|C5e B4e B4h|F4 F4q. A4e|A4e G4e G4h","C|G|G|C"],["E4 A4 G4|G4e F#4e F4h|F4 E4 D4|A4 G4h"],["E5 D5 C5|B4e A4e D5h|D5 C5 A4|F#4e G4e C5h"],["E5e C5e C5e G4e G4e E4e|F4e D5e D5h|D5 A4q. B4e|D5 C5h"]]],
-    ["funiculi-funicula","Funiculì, Funiculà","",1880,"f","F","","6/8",[["C5e|F5h.|~F5 F5e E5 E5e|C5 C5e D5 D5e|A4q. A4q.|~A4 A4e G4 F4e|F4h."]]],
-    ["aloha-oe","Aloha ʻOe","Queen Liliʻuokalani",1884,"f","C","","4/4",[["G4|A4h C5h|F5h. A4|G4h C5h|E5h. -","F|F|C|C"],["C5|B4 A4 B4 C5|D5 D5 F5 F5|E5w|C5h. -","G|G|C|C"],["C5|B4h. C5|E5 D5h B4|C5w|~C5h. -","G|G|C|C"]]],
-    ["la-marseillaise","La Marseillaise","",1792,"f","G","","4/4",[["D4s D4e. D4s|G4 G4 A4 A4|D5q. B4e G4e -s G4s B4e. G4s|E4 C5h A4e. F#4s|G4h -h"],["G4e. A4s|B4 B4 B4 C5e. B4s|B4 A4 - A4e. B4s|C5 C5 C5 D5e. C5s|B4h -h"]]],
+    ["santa-lucia","Santa Lucia","",1849,"f","C","","3/4",[["G4 G4q. C5e|C5e B4e B4h|F4 F4q. A4e|A4e G4e G4h","C|G7|G7|C"],["E4 A4 G4|G4e F#4e F4h|F4 E4 D4|A4 G4h","C|G7|G7|C"],["G4 G4q. C5e|C5e B4e B4h|F4 F4q. A4e|A4e G4e G4h","C|G7|G7|C"],["E4 A4 G4|G4e F#4e F4h|F4 E4 D4|A4 G4h","C|G7|G7|C"],["E5 D5 C5|B4e A4e D5h|D5 C5 A4|F#4e G4e C5h","C|F|F|C"],["E5e C5e C5e G4e G4e E4e|F4e D5e D5h|D5 A4q. B4e|D5 C5h","C|G7|C|C"],["E5 D5 C5|B4e A4e D5h|D5 C5 A4|F#4e G4e C5h","C|F|F|C"],["E5e C5e C5e G4e G4e E4e|F4e D5e D5h|D5 A4q. B4e|D5 C5h","C|G7|G7|C"]],1],
+    ["funiculi-funicula","Funiculì, Funiculà","Luigi Denza",1880,"f","C","","6/8",[["-e -e A4e B4e C5e D5e|E5q. D5e -e -e|E5q. D5e -e -e|F5e -e E5e D5e -e F5e","C|C7|C7|C7"],["E5q. ~E5 -e|E5q. D5e -|E5q. D5e -|F5e -e E5e D5e -e F5e","C7|C7|C7|C7"],["C5e -e A4e A4 A4e|A4 A4e A4 A4e|A4 A4e A4 A4e|A4 A4e A4 A4e","F|A7|Dm|A7"],["F5h.|-h.|G5e -e F5e D5e -e F5e|C5e -e A4e A4e -e Bb4e","Dm|Dm|Bb|F"],["C5e -e Bb4e A4e -e G4e|F4e -e -e -e F5e -e","C7|F"]],1],
+    ["aloha-oe","Aloha ʻOe","Queen Liliʻuokalani",1884,"f","C","","4/4",[["D4|E4h G4h|C5h. E4|D4h G4h|B4h. G4","C|C|G|G"],["F#4 E4 F#4 G4|A4 A4 C5 C5|B4w|G4h. D4","D7|D7|G|G"],["E4h G4h|C5h. E4|D4h G4h|B4h. G4","C|C|G|G"],["F#4h. G4|B4 A4h F#4|G4w|~G4h. G4","D7|D7|G|G"],["A4h C5h|F5h. A4|G4h C5h|E5h. C5","F|F|C|C"],["B4 A4 B4 C5|D5 D5 F5 F5|E5w|C5h. G4","G7|G7|C|C"],["A4h C5h|F5h. A4|G4h C5h|E5h. C5","F|F|C|C"],["B4h. C5|E5 D5h B4|C5w","G7|G7|C"]],1],
+    ["la-marseillaise","La Marseillaise","",1792,"f","G","","4/4",[["D4s D4e. D4s|G4 G4 A4 A4|D5q. B4e G4e -s G4s B4e. G4s|E4 C5h A4e. F#4s|G4h - G4e. A4s","G C|G|C D7|G"],["B4 B4 B4 C5e. B4s|B4 A4 - A4e. B4s|C5 C5 C5 D5e. C5s|B4h - D5e. D5s","G|D|D7|G"],["D5 B4e. G4s D5 B4e. G4s|D4h -e. D4s D4e. F#4s|A4h C5 A4e. F#4s|A4 G4 F4h","G|G|D7|G"],["E4 G4e. G4s G4 F#4e. G4s|A4h. -e A4e|Bb4q. Bb4e Bb4e Bb4e C5e D5e|A4h. Bb4e A4e","C A7|D|D|D7"],["G4q. G4e G4e Bb4e A4e G4e|G4 F#4e -e - -e. D5s|D5h D5e. D5s B4e. G4s|A4h. -e. D5s","D7 A7|D|G|D"],["D5h D5e. D5s B4e. G4s|A4h A4e -e D4|G4h - A4|B4h. -","G|D|G D7|G"],["C5h D5 E5|A4h A4e -e E5|D5h D5e. B4s C5e. A4s|G4w","C|D|G D7|G"]],1],
     ["entertainer","The Entertainer","Scott Joplin",1902,"p","C","","4/4",[["D4e D#4e|E4e C5 E4e C5 E4e C5e|~C5h ~C5e C5e D5e D#5e|E5e C5e D5e E5e ~E5e B4e D5|C5h. -","C F|C|C G|C"],["E5e C5e D5e E5e ~E5e C5e D5e C5e|E5e C5e D5e E5e ~E5e C5e D5e C5e|E5e C5e D5e E5e ~E5e B4e D5|C5h. -","C|F|C G|C"]]],
-    ["daisy-bell","Daisy Bell","",1892,"p","G","","3/4",[["D5h.|B4h.|G4h.|D4h -|E4 F#4 G4|E4h G4|D4h.|~D4h -"],["A4h.|D5h.|B4h.|G4h.|E4 F#4 G4|A4h B4|A4h.|~A4 - -"],["B4|C5 B4 A4|D5h B4|A4 G4h|~G4 - A4|B4h G4|E4h G4|E4 D4h|~D4 - -"]]],
-    ["stars-and-stripes","The Stars and Stripes Forever","John Philip Sousa",1896,"f","C","","4/4",[["G4|G4h F4 E4|E4h D#4 E4|E4w|~E4h -h"],["D#4 E4|E4h D#4 E4|G4h E4 G4|F4w|D4h. -"]]],
-    ["battle-hymn-republic","Battle Hymn of the Republic","",1862,"f","C","","4/4",[["G4q. F4e E4e G4e C5e D5e|E5h C5h|A4q. B4e C5e B4e C5e A4e|G4h E4h","C|C|F|C"],["G4q. F4e E4e G4e C5e D5e|E5h C5 C5|D5 D5 C5 B4|C5h. -","C|C|Dm G|C"]]],
+    ["daisy-bell","Daisy Bell","",1892,"p","C","","3/4",[["D5h.|B4h.|G4h.|D4h -|E4 F#4 G4|E4h G4|D4h.|~D4h -","G|G|G|G|C|C|G|G"],["A4h.|D5h.|B4h.|G4h.|E4 F#4 G4|A4h B4|A4h.|~A4 - B4","D7|D7|G|G|A7|A7|D7|D7"],["C5 B4 A4|D5h B4|A4 G4h|~G4 - A4|B4h G4|E4h G4|E4 D4h|~D4 - D4","D7|D7|G|G|G|C|G|G"],["G4h B4|A4h B4|G4h B4|A4 - B4e C5e|D5 B4 G4|A4h D4|G4h.","G|D7|G|D7|G|D7|G"]],1],
+    ["stars-and-stripes","The Stars and Stripes Forever","John Philip Sousa",1896,"f","C","","4/4",[["G4|G4h F4 E4|E4h D#4 E4|E4w|~E4h D#4 E4","C|C|C|C"],["E4h D#4 E4|G4h E4 G4|F4w|D4h. D4","C|C|F|F"],["D4h C#4 D4|D4h C#4 D4|F4w|~F4h E4 D4","F|F|F|F"],["E4 G4h G4|A4h A4h|D4w|~D4h G5h","C|F|G7|G7"],["G5h F5 E5|E5h D#5 E5|E5w|~E5h D#5 E5","C|C|C|C"],["E5h D#5 E5|F5 E5 D5 B4|D5w|C5h. C5","E|E|Am|Am"],["C5h B4 C5|Eb5h D5 C5|C6w|~C6 C5 D5 E5","Fm|Fm|C|C"],["G5 C5 D5 E5|G5 G4 A4 E5|D5w|C5 - C6 -","C|C|G7|C"]],1],
+    ["battle-hymn-republic","Battle Hymn of the Republic","",1862,"f","C","","4/4",[["G4e|G4e G4e G4e F4e E4e G4e C5e D5e|E5e E5e E5e D5e C5 C5e B4e|A4e A4e A4e B4e C5e B4e C5e A4e|G4e A4e G4e E4e G4 G4e G4e","C|C|F|C"],["G4e G4e G4e F4e E4e G4e C5e D5e|E5e E5e E5e D5e C5 C5|D5 D5 C5 B4|C5h. -","C|C|F G7|C"],["G4q. F4e E4e G4e C5e D5e|E5h C5h|A4q. B4e C5e B4e C5e A4e|G4h E4h","C|C|F|C"],["G4q. F4e E4e G4e C5e D5e|E5h C5 C5|D5 D5 C5 B4|C5h. G4e G4e","C|C|F G7|C"],["G4e G4e G4e F4e E4e G4e C5e D5e|E5e E5e E5e D5e C5 C5e B4e|A4e A4e A4e B4e C5e B4e C5e A4e|G4e A4e G4e E4e G4 G4e G4e","C|C|F|C"],["G4e G4e G4e F4e E4e G4e C5e D5e|E5e E5e E5e D5e C5 C5|D5 D5 C5 B4|C5h. -","C|C|F G7|C"],["G4q. F4e E4e G4e C5e D5e|E5h C5h|A4q. B4e C5e B4e C5e A4e|G4h E4h","C|C|F|C"],["G4q. F4e E4e G4e C5e D5e|E5h C5 C5|D5 D5 C5 B4|C5h. -","C|C|F G7|C"]],1],
     ["little-brown-jug","Little Brown Jug","",1869,"f","G","","4/4",[["B3 D4 D4h|C4 E4 E4h|F#4e F#4e F#4 E4 F#4|G4 A4 B4h","G|C|D|G"],["B3 D4 D4h|C4 E4 E4h|F#4e F#4e F#4 E4 F#4|A4 G4 G4 G4","G|C|D|G"]]],
-    ["simple-gifts","Simple Gifts","",1848,"f","F","","4/4",[["C4e C4e|F4 F4e G4e A4e F4e A4e Bb4e|C5 C5e Bb4e A4 G4e F4e|G4 G4 G4 G4|G4e A4e G4e E4e C4 -","F|F|C|C"],["C4|F4 F4e G4e A4e F4e A4e Bb4e|C5 C5e Bb4e A4 G4e F4e|G4 G4 A4 A4e G4e|F4 F4 F4h","F|F|C|F"],["C5h A4q. G4e|A4e Bb4e A4e G4e F4q. G4e|A4 A4e Bb4e C5 Bb4e A4e|G4 G4e A4e G4q. C4e","F|F|F|C"]]],
-    ["america-beautiful","America the Beautiful","",1882,"f","C","","4/4",[["G4|G4q. E4e E4 G4|G4q. D4e D4 E4|F4 G4 A4 B4|G4h. -","C|G|G|C"],["G4|G4q. E4e E4 G4|G4q. D4e D4 D5|C#5 D5 E5 A4|D5h. -","C|G|D|G"],["E5q. E5e D5 C5|C5q. B4e B4 C5|D5 B4 A4 G4|C5h. -","C|G|G|C"],["C5q. A4e A4 C5|C5q. G4e G4 G4|A4 C5 G4 D5|C5w","F|C|F G|C"]]],
+    ["simple-gifts","Simple Gifts","",1848,"f","F","","4/4",[["C4e C4e|F4 F4e G4e A4e F4e A4e Bb4e|C5 C5e Bb4e A4 G4e F4e|G4 G4 G4 G4|G4e A4e G4e E4e C4 C4","F|Am|Gm|C7"],["F4 F4e G4e A4e F4e A4e Bb4e|C5 C5e Bb4e A4 G4e F4e|G4 G4 A4 A4e G4e|F4 F4 F4h","F|Am|Gm C|F"],["C5h A4q. G4e|A4e Bb4e A4e G4e F4q. G4e|A4 A4e Bb4e C5 Bb4e A4e|G4 G4e A4e G4q. C4e","F|C7 F|Am|Gm C7"],["F4h F4q. G4e|A4 A4e Bb4e C5 C5e C5e|G4 G4 A4 A4e G4e|F4 F4 F4 -","F|Am|Gm C7|F"]],1],
+    ["america-beautiful","America the Beautiful","",1882,"f","C","","4/4",[["G4|G4q. E4e E4 G4|G4q. D4e D4 E4|F4 G4 A4 B4|G4h ~G4 G4","C Am|Dm7 G7|F G7|C Adim"],["G4q. E4e E4 G4|G4q. D4e D4 D5|C#5 D5 E5 A4|D5h. G4","C Am|Dm7 G7|Bbdim A7|G7"],["E5q. E5e D5 C5|C5q. B4e B4 C5|D5 B4 A4 G4|- - - C5","C G7|F Dm7|G7 G|C C7"],["C5q. A4e A4 C5|C5q. G4e G4 G4|A4 C5 G4 D5","F Dm7|C Am|F G"]],1],
     ["skye-boat-song","The Skye Boat Song","",1884,"f","G","","3/4",[["D4q. E4e D4|G4h G4e G4e|A4q. B4e A4|D5h."],["B4q. A4e B4|E4h E4|D4h.|~D4h."],["B4q. G4e B4|B4h B4|A4q. E4e A4|A4h A4"]]],
-    ["jingle-bells","Jingle Bells","",1857,"x","G","","4/4",[["D4 B4 A4 G4|D4h - D4e D4e|D4 B4 A4 G4|E4h - E4","G|G|G|C"],["E4 C5 B4 A4|F#4h - F#4|D5 D5 C5 A4|B4h -h"],["B4 B4 B4h|B4 B4 B4h|B4 D5 G4q. A4e|B4h. -","G|G|G|G"],["C5 C5 C5q. C5e|C5 B4 B4 B4e B4e|B4 A4 A4 B4|A4h D5h","C|G|A|D"],["C5 C5 C5q. C5e|C5 B4 B4 B4e B4e|D5 D5 C5 A4|G4h. -","C|G|D|G"]]],
+    ["jingle-bells","Jingle Bells","",1857,"x","G","","4/4",[["D4 B4 A4 G4|D4h - D4e D4e|D4 B4 A4 G4|E4h - E4","G|G|G|C"],["E4 C5 B4 A4|F#4h - F#4|D5 D5 C5 A4|B4h -h"],["B4 B4 B4h|B4 B4 B4h|B4 D5 G4q. A4e|B4h. -","G|G|G|G"],["C5 C5 C5q. C5e|C5 B4 B4 B4e B4e|B4 A4 A4 B4|A4h D5h","C|G|A|D"],["C5 C5 C5q. C5e|C5 B4 B4 B4e B4e|D5 D5 C5 A4|G4h. -","C|G|D|G"]],1],
     ["joy-world","Joy to the World","",1839,"x","C","","2/4",[["C5 B4e. A4s|G4q. F4e|E4 D4|C4q. G4e|A4q. A4e|B4q. B4e|C5q. -e"],["C5e|C5e B4e A4e G4e|G4e. F4s E4e C5e|C5e B4e A4e G4e|G4e. F4s E4e -e"]]],
-    ["hark-herald-angels","Hark! The Herald Angels Sing","Felix Mendelssohn",1840,"x","G","","4/4",[["D4 G4 G4q. F#4e|G4 B4 B4 A4|D5 D5 D5q. C5e|B4 A4 B4h"],["D4 G4 G4q. F#4e|G4 B4 B4 A4|D5 A4 A4q. F#4e|F#4 E4 D4h"],["D5 D5 D5 G4|C5 B4 B4 A4|D5 D5 D5 G4|C5 B4 B4 A4"],["E5q. E5e E5 D5|C5 B4 C5h|A4 B4e C5e D5q. G4e|G4 A4 G4h"]]],
-    ["o-come-all","O Come, All Ye Faithful","",1751,"x","G","","4/4",[["G4|G4h D4 G4|A4h D4h|B4 A4 B4 C5|B4h A4 -"],["G4|G4h F#4 E4|F#4 G4 A4 B4|F#4h E4q. D4e|D4w"],["D5h C5 B4|C5h B4h|A4 B4 G4 A4|F#4q. E4e D4 G4"]]],
-    ["we-wish-you","We Wish You a Merry Christmas","",0,"x","C","","3/4",[["G4|C5 C5e D5e C5e B4e|A4 A4 A4|D5 D5e E5e D5e C5e|B4 G4 -"],["G4|E5 E5e F5e E5e D5e|C5 A4 G4e G4e|A4 D5 B4|C5h -"],["G4|C5 C5 C5|B4h B4|C5 B4 A4|G4h -"]]],
+    ["hark-herald-angels","Hark! The Herald Angels Sing","Felix Mendelssohn",1840,"x","G","","4/4",[["D4 G4 G4q. F#4e|G4 B4 B4 A4|D5 D5 D5q. C5e|B4 A4 B4h"],["D4 G4 G4q. F#4e|G4 B4 B4 A4|D5 A4 A4q. F#4e|F#4 E4 D4h"],["D5 D5 D5 G4|C5 B4 B4 A4|D5 D5 D5 G4|C5 B4 B4 A4"],["E5q. E5e E5 D5|C5 B4 C5h|A4 B4e C5e D5q. G4e|G4 A4 G4h"]],1],
+    ["o-come-all","O Come, All Ye Faithful","",1751,"x","G","","4/4",[["G4|G4h D4 G4|A4h D4h|B4 A4 B4 C5|B4h A4 -"],["G4|G4h F#4 E4|F#4 G4 A4 B4|F#4h E4q. D4e|D4w"],["D5h C5 B4|C5h B4h|A4 B4 G4 A4|F#4q. E4e D4 G4"]],1],
+    ["we-wish-you","We Wish You a Merry Christmas","",0,"x","C","","3/4",[["G4|C5 C5e D5e C5e B4e|A4 A4 A4|D5 D5e E5e D5e C5e|B4 G4 -"],["G4|E5 E5e F5e E5e D5e|C5 A4 G4e G4e|A4 D5 B4|C5h -"],["G4|C5 C5 C5|B4h B4|C5 B4 A4|G4h -"]],1],
     ["we-three-kings","We Three Kings","",1857,"x","F","m","3/4",[["A4h G4|F4h D4|E4 F4 E4|D4h.|A4h G4|F4h D4|E4 F4 E4|D4h."]]],
     ["o-christmas-tree","O Christmas Tree","",1824,"x","F","","3/4",[["C4|F4e F4e F4 G4|A4e A4e A4q. A4e|G4e A4e Bb4 E4|G4 F4 -"],["C5e|C5e A4e D5q. C5e|C5e Bb4e Bb4q. Bb4e|Bb4e G4e C5q. Bb4e|Bb4e A4e A4 -"]]],
     ["good-king-wenceslas","Good King Wenceslas","",1853,"x","F","","4/4",[["F4 F4 F4 G4|F4 F4 C4h|D4 C4 D4 E4|F4h F4h"],["C5 Bb4 A4 G4|A4 G4 F4h|D4 C4 D4 E4|F4h F4h"]]],
     ["angels-we-have","Angels We Have Heard on High","",0,"x","F","","4/4",[["A4 A4 A4 C5|C5q. Bb4e A4h|A4 G4 A4 C5|A4q. G4e F4h"],["C5h D5e C5e Bb4e A4e|Bb4h C5e Bb4e A4e G4e|A4h Bb4e A4e G4e F4e|G4q. C4e C4h"]]],
-    ["up-on-housetop","Up on the Housetop","",1864,"x","C","","4/4",[["G4 G4e A4e G4 E4|C4 E4 G4h|A4 A4 G4 E4|D4 G4 G4h","C|C|F C|G"],["G4 G4e A4e G4 E4|C4 E4 G4h|A4 A4 G4 E4|D4 G4 C4h","C|C|F C|G C"]]],
-    ["silent-night","Silent Night","",1818,"x","C","","3/4",[["G4q. A4e G4|E4h.|G4q. A4e G4|E4h.","C|C|C|C"],["D5h D5|B4h.|C5h C5|G4h.","G|G|C|C"],["A4h A4|C5q. B4e A4|G4q. A4e G4|E4h.","F|F|C|C"],["D5h D5|F5q. D5e B4|C5h.|E5h.","G|G|C|C"],["C5 G4 E4|G4q. F4e D4|C4h.|~C4h.","C|G|C|C"]]],
+    ["up-on-housetop","Up on the Housetop","",1864,"n","C","","4/4",[["G4 G4e A4e G4 E4|C4 E4 G4h|A4 A4 G4 E4|D4 G4 G4h","C|C|F C|G"],["G4 G4e A4e G4 E4|C4 E4 G4h|A4 A4 G4 E4|D4 G4 C4h","C|C|F C|G C"]]],
+    ["silent-night","Silent Night","",1818,"x","C","","3/4",[["G4q. A4e G4|E4h.|G4q. A4e G4|E4h.","C|C|C|C"],["D5h D5|B4h.|C5h C5|G4h.","G|G|C|C"],["A4h A4|C5q. B4e A4|G4q. A4e G4|E4h.","F|F|C|C"],["D5h D5|F5q. D5e B4|C5h.|E5h.","G|G|C|C"],["C5 G4 E4|G4q. F4e D4|C4h.|~C4h.","C|G|C|C"]],1],
     ["deck-halls","Deck the Halls","",0,"x","C","","4/4",[["G4q. F4e E4 D4|C4 D4 E4 C4|D4e E4e F4e D4e E4q. D4e|C4 B3 C4h"]]],
     ["first-noel","The First Noel","",0,"x","C","","3/4",[["E4e D4e|C4q. D4e E4e F4e|G4h A4e B4e|C5 B4 A4|G4h -"],["A4e B4e|C5 B4 A4|G4 A4 B4|C5 G4 F4|E4h -"]]],
     ["god-rest-ye","God Rest Ye Merry, Gentlemen","",0,"x","G","m","4/4",[["E4|E4 B4 B4 A4|G4 F#4 E4 D4|E4 F#4 G4 A4|B4h. -"]]],
-    ["give-regards-broadway","Give My Regards to Broadway","George M. Cohan",1904,"p","C","","4/4",[["G4 A4h B4|C5h D5h|C5w|B4h. G4"],["A4 A4 A4 A4|B4h B4h|G4w|~G4h. -"],["G4 A4h B4|C5h A4h|B4h C5h|D5 B4 A4 G4"],["C5h A4h|B4h C5h|D5w|~D5h. -"]]],
-    ["over-there","Over There","George M. Cohan",1917,"p","C","","4/4",[["E5e G4e|C5h. E5e G4e|C5h. E5e G4e|C5 E5e G4e C5 E5e G4e|C5h. -"],["D5e E5e|F5 E5 D5 G5e F5e|E5 D5 C5 E5e C5e|B4 D5 C5e B4e C5e A4e|D5h. -"]]],
+    ["give-regards-broadway","Give My Regards to Broadway","George M. Cohan",1904,"p","C","","4/4",[["G4 A4h B4|C5h D5h|C5w|B4h. G4","C|C|Fm|G7"],["A4 A4 A4 A4|B4h B4h|G4w|~G4h. -","Dm|G7|C|G7"],["G4 A4h B4|C5h A4h|B4h C5h|D5 B4 A4 G4","C|Am|G D7|G"],["C5h A4h|B4h C5h|D5w|~D5h. -","Am|D7|G7|G7"],["G4 A4h B4|C5h D5h|C5w|B4h. G4","C|C|Fm|G7"],["A4 A4 A4 A4|B4h B4h|G4w|~G4h. -","Fm|G7|C|C"],["E5 C#5h A4|F5h E5h|D5h C#5h|D5 C5 D5 D#5","A7|A7|Dm A7|Dm"],["E5h C5h|C5h D5h|C5w","C|Dm G7|C"]],1],
+    ["over-there","Over There","George M. Cohan",1917,"p","C","","4/4",[["E5e G4e|C5h. E5e G4e|C5h. E5e G4e|C5 E5e G4e C5 E5e G4e|C5h. D5e E5e","C|C|C|C"],["F5 E5 D5 G5e F5e|E5 D5 C5 E5e C5e|B4 D5 C5e B4e C5e A4e|D5h. E5e G4e","Dm G7|C Am|G D7|G7"],["C5h. E5e G4e|C5h. E5e G4e|C5 E5e G4e C5 E5e G4e|C5h - E5e D5e","C|C|C|C G7"],["C5h G4e E5e D5e C5e|D5h G4 A4e B4e|C5 C5 C5 C5e C5e|C5e B4e A4e B4e C5h","C|G7|C F|G7 C"]],1],
     ["bill-bailey-wont","Bill Bailey, Won’t You Please Come Home","",1902,"p","G","","4/4",[["D4 E4h G4|B4 A#4 B4 D5|D4 E4h G4|B4w"],["- D4 E4 G4|B4h D5h|D5 F#4h.|~F#4h -h"],["D4 F#4h A4|C5 B4 C5 D5|D4 F#4h A4|C5w"],["- D4 F#4 A4|D5h E5h|E5 B4h.|~B4w"]]],
     ["by-light-silvery","By the Light of the Silvery Moon","",1909,"p","G","","4/4",[["B3e C4e|D4w|~D4 G4e A4e B4e A4e G4|E4w|~E4 A4 G4 E4"],["F#4w|~F#4 D4e E4e F#4e E4e D4|E4h B3h|D4h ~D4e -e B3e C4e"]]],
-    ["let-call-you","Let Me Call You Sweetheart","",1910,"p","C","","3/4",[["E4h G4|C5h D5|E5 G4h|F#4h G4|A4h.|~A4h -"],["B4h A#4|B4h C5|D5 B4h|A4h B4|G4h.|~G4h -"]]],
+    ["let-call-you","Let Me Call You Sweetheart","",1910,"p","C","","3/4",[["E4h G4|C5h D5|E5 G4h|F#4h G4|A4h.|A4h.|A4h.|~A4h -","C|C|C|C7|F|A7|D7|D7"],["B4h A#4|B4h C5|D5 B4h|A4h B4|G4h.|G4h.|G4h.|~G4h -","G7|G7|G7|G7|C|C|G7|G7"],["E4h G4|C5h D5|E5 G4h|F#4h G4|A4h.|A4h.|D5h.|~D5h.","C|C|C|C7|F|A7|D7|D7"],["D5h C5|B4h C5|E5 G4h|F5h E5|A4h.|B4h.|C5h.","F|F|C|A7|D7|G7|C"]],1],
     ["alexanders-ragtime-band","Alexander’s Ragtime Band","Irving Berlin",1911,"p","F","","4/4",[["G#4e A4e G#4e|A4h G#4 A4e G#4e|A4h. A4e G#4e|A4 G4 E4 C4|F4h -h"],["C#5 D5e C#5e|D5h C#5 D5e C#5e|D5h. D5e C#5e|D5 Bb4 F4 Bb4|D5h. -"],["A4e Bb4e|C5e C5e D5e A4e C5 D5e A4e|C5e C5e D5e A4e C5 -|F4 A4e C4e F4 A4e C4e|F4e F4e A4e C4e F4 -"]]],
-    ["when-irish-eyes","When Irish Eyes Are Smiling","",1912,"p","D","","3/4",[["A4|F#4h F#4|E4h D4|F#4 A4h|~A4 F#4 D4|G4h B4|D5h B4|A4h.|~A4h -"],["B4e C#5e|D5h C#5|D5h C#5|B4 A4h|G4h F#4|B4h E4|E4h F#4|E4h.|~E4 - -"]]],
+    ["when-irish-eyes","When Irish Eyes Are Smiling","",1912,"p","D","","3/4",[["A4|F#4h F#4|E4h D4|F#4 A4h|~A4 F#4 D4|G4h B4|D5h B4|A4h.|~A4h B4e C#5e","D|D|D|D7|G|G|D|D"],["D5h C#5|D5h C#5|B4 A4h|G4h F#4|B4h E4|E4h F#4|E4h.|~E4 - A4","G|G|D|B7|E7|E7|A7|A7"],["F#4h F#4|E4h D4|F#4 A4h|~A4 F#4 D4|G4h B4|D5h B4|A4h.|~A4 B4 C#5","D|D|D|D7|G|G|D|D"],["D5h C#5|E5h D5|F#5h.|A4 G#4 A4|B4 C#5 D5|E5h D5|D5h.","G|G#dim|D|B7|E7|A7|D"]],1],
     ["pack-up-your","Pack Up Your Troubles","",1915,"p","F","","4/4",[["C4 C4e D4e C4e Bb3e A3e Bb3e|C4 A4 A4 G4|F4h D4h|C4h. -"],["C4 C4e D4e C4e Bb3e A3e Bb3e|C4 A4 F4h|G4 D4 E4 F4|G4h. -"],["F4q. G4e A4 F4|E4e F4e G4h A4|Bb4 G4 A4 F4|G4h C5h"],["C4 C4e D4e C4e Bb3e A3e Bb3e|C4 C5 C5 Bb4|A4h G4h|F4h. -"]]],
     ["after-youve-gone","After You’ve Gone","",1918,"p","Bb","","4/4",[["G4e Bb4e C5e D5e ~D5h|-e C5e D5e C5e D5e C5q.|D4e F4e G4e A4e ~A4h|-e G4e A4e G4e A4e G4q."],["G4e D5 D5e ~D5h|G4e C5 C5e ~C5h|-e F4e G4e F4e A4e F4e G4e F4e|Bb4e D4 F4e ~F4h"]]],
     ["im-always-chasing","I’m Always Chasing Rainbows","",1917,"p","G","","4/4",[["D4w|E4 D4 G4 A4|B4w|D5w"],["C5h B4h|A4h B4 G4|D4w|~D4w"],["E4w|F4 E4 A4 B4|C5h B4h|A4w"],["B4h E4h|G4h B4h|D5w|~D5w"]]],
-    ["im-forever-blowing","I’m Forever Blowing Bubbles","",1919,"p","Bb","","3/4",[["Bb4 A4 Bb4|A4h.|A4 G4 A4|G4h.|F4 G4 D4|F4h G4|A4h.|~A4h."],["C5 Bb4 C5|Bb4h.|Bb4 A4 Bb4|A4h.|G4 A4 F4|G4 A4 F4|D4h.|~D4h."]]],
+    ["im-forever-blowing","I’m Forever Blowing Bubbles","",1919,"p","Bb","","3/4",[["F4 ~F4e G4e F4e E4e|Eb4h G4|F4 Bb4h|~Bb4h.|Bb4 ~Bb4e C5e Bb4e A4e|Bb4h G4|F4h.|~F4h.","Bb|F7|Bb|Bb|Eb|Eb|Bb|Bb"],["G4 Bb4 G4|F4h.|G4e A4e Bb4 G4|F4h.|E4 G4 A4|Bb4h G4|A4h Bb4|C5h.","Eb|Bb|Eb|Bb|C7|C7|F7|F7"],["D5h C#5|D5h Bb4|C5 A4h|~A4h.|Bb4h C5|Bb4h G4|A4h.|~A4h.","Bb C|Bb|D7|D7|Gm|Eb7|D|F7"],["F4 ~F4e G4e F4e E4e|Eb4h G4|F4 Bb4h|~Bb4h A4e Bb4e|D5 C5h|G4h A4|Bb4h.","Bb|F7|Bb|Bb|C7|F7|Bb"]],1],
     ["till-we-meet","Till We Meet Again","",1918,"p","G","","3/4",[["G4e. A4s|B4h A4e. G4s|A4h G4e. F#4s|G4 E4h|~E4h D4|G4 F#4 G4|A4 B4 C5|B4h.|~B4 - -"]]],
-    ["look-for-silver","Look for the Silver Lining","Jerome Kern",1919,"p","F","","4/4",[["A4h A4h|~A4 Bb4 G4 A4|F4h F4h|~F4 G4 A4 Bb4"],["C5h C5h|F5 E5h D5|C5w|~C5 F4 G4 A4"],["Bb4h Bb4h|~Bb4 D4 E4 G4|C5h C5h|~C5 A4 C5 D5"]]],
+    ["look-for-silver","Look for the Silver Lining","Jerome Kern",1919,"p","F","","4/4",[["A4h A4h|~A4 Bb4 G4 A4|F4h F4h|~F4 G4 A4 Bb4","F|C7|F|C7"],["C5h C5h|F5 E5h D5|C5w|~C5 F4 G4 A4","F|Bb|F|F"],["Bb4h Bb4h|~Bb4 D4 E4 G4|C5h C5h|~C5 A4 C5 D5","Gm|Gm|F|F"],["F5h F5h|~F5h E5h|C5q. D5e C5q. D5e|C5q. D5e Bb4q. C5e","Dm|G7|C|C"],["A4h A4h|~A4 Bb4 G4 A4|F4h F4h|~F4 G4 A4 Bb4","F|C7|F|C7"],["C5h C5h|C5 Bb4h A4|D5w|~D5 D5 C#5 D5","F7|F7|Bb|Bb"],["G5h E5h|~E5 F5 D5 E5|C5h C5h|~C5 A4 E5 D5","G7|G7|F|F D7"],["Bb4h Bb4h|Bb4e C5e A4h G4|F4w","Gm|C7|F"]],1],
     ["avalon","Avalon","",1920,"p","F","","4/4",[["C4|G4h A4h|Bb4h C5h|Bb4 A4 G4h|~G4h C4h"],["F4w|~F4h G4h|A4w|~A4h C4h"]]],
-    ["aint-we-got","Ain’t We Got Fun","",1921,"p","Eb","","4/4",[["Bb3 G4 F#4 G4|Bb3 G4 F#4 G4|- Ab4 Ab4 G4|Ab4w"],["Bb3 Ab4 G4 Ab4|Bb3 Ab4 G4 Ab4|- Bb4 Bb4 A4|Bb4w"],["- C5 B4 C5|Eb5 - Eb4h|~Eb4 Eb4 Eb4e F4e G4|Bb4w"]]],
-    ["carolina-in-morning","Carolina in the Morning","",1922,"p","C","","4/4",[["G4e. E4s G4e. E4s G4e. E4s G4e. E4s|G4e. E4s G4e. E4s G4e. E4s G4e. E4s|G4h ~G4e F#4e G4|F4w"],["A4e. F4s A4e. F4s A4e. F4s A4e. F4s|A4e. F4s A4e. F4s A4e. F4s A4e. F4s|A4h ~A4e G#4e A4|G4w"]]],
-    ["toot-toot-tootsie","Toot, Toot, Tootsie","",1922,"p","C","","4/4",[["C5 C5 A4 B4|G4 G4 F4 G4|E4w|~E4h A4h"],["E4w|~E4 D4 E4 F4|G4w|~G4w"]]],
-    ["chicago","Chicago","",1922,"p","Bb","","4/4",[["Bb4|A4q. G4e ~G4 Bb4|A4q. G4e ~G4 D4|Eb4e D4e C4e F4e ~F4 -|Eb4e D4e C4e F4e ~F4 -"]]],
+    ["aint-we-got","Ain’t We Got Fun","",1921,"p","Eb","","4/4",[["Bb3 G4 F#4 G4|Bb3 G4 F#4 G4|- Ab4 Ab4 G4|Ab4w","Eb|Eb|Bb7|Bb7"],["Bb3 Ab4 G4 Ab4|Bb3 Ab4 G4 Ab4|- Bb4 Bb4 A4|Bb4w","Bb7|Bb7|Eb|Eb7"],["- C5 B4 C5|Eb5 - Eb4h|~Eb4 Eb4 Eb4e F4e G4|Bb4w","Ab|Ab B7|Eb|Cm7"],["- Bb4 A4 G4|D5 - D4h|~D4 C5 C5e B4e A4|G4 - - -","Gm|D7 Ddim|D7|Gm Fm"],["Bb3 G4 F#4 G4|Bb3 G4 F#4 G4|- Ab4 Ab4 G4|Ab4w","Eb|Eb|Bb7|Bb7"],["Bb3 Ab4 G4 Ab4|Bb3 Ab4 G4 Ab4|- Bb4 Bb4 A4|Bb4w","Bb7|Bb7|Eb|Eb7"],["D5h Eb5q. E5e|F5 Eb5 D5 C5e C5e|Bb4 Eb5 Eb4 F4|- G4e G4e F#4 G4","G Cm|Fm D7|Eb Abm|Eb"],["- G4e G4e F#4 G4|- Bb4 F4 G4|Eb4h. -","F7|Bb7|Eb"]],1],
+    ["carolina-in-morning","Carolina in the Morning","",1922,"p","C","","4/4",[["G4e. E4s G4e. E4s G4e. E4s G4e. E4s|G4e. E4s G4e. E4s G4e. E4s G4e. E4s|G4h ~G4e F#4e G4|F4w","C|C Gdim|G7|G7"],["A4e. F4s A4e. F4s A4e. F4s A4e. F4s|A4e. F4s A4e. F4s A4e. F4s A4e. F4s|A4h ~A4e G#4e A4|G4w","Dm|Dm G7|Cdim|C"],["A4e B4e C5h A4|G4 E4h.|A4e B4e C5h A4|G4w","F|C|F|A7"],["F#4e G4e G#4e A4e ~A4 A#4|B4 D5h.|C5e D5e C5e B4e ~B4 B4|G4w","D7|G|Am D7|G7"],["G4e. E4s G4e. E4s G4e. E4s G4e. E4s|G4e. E4s G4e. E4s G4e. E4s G4e. E4s|G4h ~G4e F#4e G4|F4w","C|C Gdim|G7|G7"],["A4e. F4s A4e. F4s A4e. F4s A4e. F4s|A4e. F4s A4e. F4s A4e. F4s A4e. F4s|A4h ~A4e G#4e A4|G4w","Dm|Dm G7|F#dim|G7"],["C5e. G4s A4e. G4s C5e. G4s A4e. G4s|C5e. A4s G4e C4e ~C4h|C5h A4e. G#4s A4e. B4s|C5e. A4s C5e B4e ~B4h","C|C C7|F|D7 G7"],["G4e. E4s G4e. E4s A4e. B4s A4e. Ab4s|G4e. E4s G4e. E4s A4e. B4s C5e. A4s|D5h ~D5e C#5e D5|C5h. -","C|C|D7|C"]],1],
+    ["toot-toot-tootsie","Toot, Toot, Tootsie","",1922,"p","C","","4/4",[["- C5 A4h|C5 A4h C5|A4w|~A4w","C|C|D7|Am7"],["- G4 E4h|G4 E4h G4|D4w|~D4w","G7|G7|C|C"],["- B3 C4 E4|G4h G4h|G4w|B3w","C|C C#dim|Dm7|G7"],["- B3 D4 F4|A4h A4h|A4 G4 B4 F4|A4 G4 A4 B4","G7|Dm7 G7|C Ebdim|Dm7 G7"],["- C5 A4h|C5 A4h C5|A4w|~A4w","C|C|D7|Am7"],["- G4 E4h|G4 E4h G4|D4w|~D4w","G7|G7|C7|C7"],["C5 B4 Bb4 A4|~A4w|C5 B4 Bb4 A4|~A4h. C4","F7|F7|F7|F7"],["G4 Gb4 F4 E4|G4 Gb4 F4 E4|G4 Gb4 F4 E4|~E4w","C|C|C G7|Ebdim"],["- C5 A4h|C5 A4h C5|A4w|~A4w","C|C|D7|Am7"],["- G4 E4h|G4 E4h G4|C5w","G7|G7|C"]],1],
+    ["chicago","Chicago","",1922,"p","Bb","","4/4",[["Bb4|A4q. G4e ~G4 Bb4|A4q. G4e ~G4 D4|Eb4e D4e C4e F4e ~F4 -|Eb4e D4e C4e F4e ~F4 Eb4","Bb|Bb|Cm7 F7|Cm7 F7"],["Eb4q. C4e ~C4 Eb4|D4q. C4e ~C4 A3|Bb3e A3e G3e Bb3e ~Bb3 -|-e D4q. D4e C4q.","Cm7|F7|Bb|Bb F7"],["Bb3e C4e D4e Eb4e F4e G4 F4e|A4 F4e G4e ~G4e F4e A4|D4q. C4e ~C4 G4|D4q. C4e ~C4q. D4e","Bb|Bb|C7|C7"],["Eb4 F4 D4e C4q.|Eb4e F4 Eb4e D4 C4|F4h -h|-h - Bb4","Cm7 F7|Cm7 F7|Bb Dbdim|Cm7 F7"],["A4q. G4e ~G4 Bb4|A4q. G4e ~G4 D4|Eb4e D4e C4e F4e ~F4 -|Eb4e D4e C4e F4e ~F4 Eb4","Bb|Bb|Cm7 F7|Cm7 F7"],["Eb4q. C4e ~C4 Eb4|D4 D4 C4 D4|Bb3w|B3w","Adim|D7|Gm|G7"],["D4e C4 D4e C4 D4e C4e|~C4e D4e C4 C4 -|G4e F4 G4e F4 G4e F4e|~F4e G4e F4 F4 Bb4e Bb4e","Cm|Ebm|Bb|Bb Dbdim"],["A4q. G4e ~G4q. Bb4e|A4 A4 G4 A4|Bb4h -h","Cm7 F7|Cm7 F7|Bb Bbdim"]],1],
     ["buddy","My Buddy","",1922,"p","G","","3/4",[["D5h B4|D5h B4|D5 B4 D5|B4h A4|G4h E4|G4h E4|G4 E4 G4|E4h D4"]]],
-    ["whos-sorry-now","Who’s Sorry Now?","",1923,"p","Bb","","4/4",[["D5|D5h C5 B4|C5 D5 - A4|C5 Bb4 - G4|F4h. -"]]],
-    ["it-had-be","It Had to Be You","Isham Jones",1924,"p","G","","4/4",[["D5 B4 D5 B4|D5e E5e D5e B4e ~B4h|A4 G4 A4 G4|A4e B4e A4e G4e ~G4h"],["E4e G4e A4e B4e ~B4h|E4e G4e A4e B4e ~B4e D5e B4|G4h. -"]]],
-    ["tea-for-two","Tea for Two","",1924,"p","C","","4/4",[["F4q. D4e E4q. D4e|F4q. D4e E4q. C4e|E4q. C4e D4q. C4e|E4q. C4e D4q. C4e"]]],
+    ["whos-sorry-now","Who’s Sorry Now?","",1923,"p","Bb","","4/4",[["D4h F4 Bb4|D5w|D4h F#4 A4|D5w","Bb|Bb|D7|D7"],["Eb5h D5 B4|G4h F#4 F4|E4h G4 D5|C5w","G G7|G7 D7|C7|C7"],["Eb4h F4 A4|C5w|D4h F4 Bb4|D5w","F7|F7|Bb|Bdim"],["C5h A4 C5|Bb4h A4 G4|C5w|~C5h - -","F|C7|F7|F7 Cm7"],["D4h F4 Bb4|D5w|D4h F#4 A4|D5w","Bb|Bb|D7|D7"],["Eb5h D5 C#5|D5 Eb5h D5|G4w|~G4 - -h","G7|G7|Cm|G7"],["Eb5h D5 C5|Eb5w|D5h C5 Bb4|D5w","Cm|Cdim|Bb|G7"],["G4h A4 Bb4|C5 D5h F4|Bb4w","C7|Cdim|Bb"]],1],
+    ["it-had-be","It Had to Be You","Isham Jones",1924,"p","G","","4/4",[["- D4 E4e D4e E4e F#4e|~F#4w|~F#4 F#4 G4e F#4e G4e G#4e|~G#4w","D7 D|G|G F7|E7"],["~G#4 G#4 A4e G#4e A4e B4e|~B4q. G4e A4e G#4e A4e B4e|~B4q. G4e A4e G#4e A4e B4e|~B4w","E7|A7 Em7|A7 Em7|A7"],["~B4 A4 B4e A4e B4e D5e|~D5w|~D5 B4 A4e B4e A4e G4e|~G4w","A7|D7|D7 D#dim|Em7"],["~G4 G4 G4e F#4e G4e A4e|~A4h G4e F#4e G4e A4e|~A4h B4e E5e B4e A4e|~A4w","Em7 Bb7|A7 Em7|A7|Am7"],["~A4 D4 E4e D4e E4e F#4e|~F#4w|~F#4 F#4 G4e F#4e G4e G#4e|~G#4w","D7 D|G|D F7|E7"],["~G#4 G#4 A4e G#4e A4e B4e|~B4q. G4e A4e G#4e A4e B4e|~B4q. G4e A4e G#4e A4e B4e|~B4w","Bm A7|A7 Em7|A7 Em7|A7"],["~B4 B4 B4e C5e D5e E5e|~E5h E4e F#4e G4e A4e|~A4h A4e B4e C5e D5e|~D5h A4e B4e A4e G4e","C#dim|Am C|Adim D7|G D#dim"],["~G4 F#4 E4e D4e E4e F#4e|~F#4h E4e D4e E4e F#4e|~F#4h B4e D5e B4e G4e|G4w","Em C#dim|D7 Abdim|D7 Bm|G"]],1],
+    ["tea-for-two","Tea for Two","Vincent Youmans",1924,"p","C","","4/4",[["F4q. D4e E4q. D4e|F4q. D4e E4q. C4e|E4q. C4e D4q. C4e|E4q. C4e D4q. C4e","Gm C7|Gm C7|F|F"],["F4q. D4e E4q. D4e|F4q. D4e E4q. C4e|A4w|~A4 - -h","Gm C7|Gm C7|F|F"],["A4 A4e F#4e G#4 G#4e F#4e|A4 A4e F#4e G#4 G#4e E4e|G#4 G#4e E4e F#4 F#4e E4e|G#4 G#4e E4e F#4 F#4e E4e","D D7|D D7|A|A"],["A4 A4e F#4e G#4 G#4e F#4e|A4 A4e F#4e G#4 G#4|C#5w|C5h -h","D E7|D E7|A|C7"],["F4q. D4e E4q. D4e|F4q. D4e E4q. C4e|E4q. C4e D4q. C4e|E4q. C4e D4q. C4e","Gm C7|Gm C7|F|F"],["F4q. D4e E4q. D4e|F4q. D4e E4q. C4e|C5w|~C5h -h","Gm C7|Gm C7|Am|D7"],["D5q. D5e C5q. C5e|Bb4q. Bb4e A4q. A4e|C5q. C5e Bb4q. Bb4e|A4q. A4e G4q. G4e","Gm D|Gm D7|D7 Gm|Bb"],["F4q. D4e E4q. D4e|F4q. D4e E4q. A4e|F4w","Gm C7|Gm C7|F"]],1],
     ["i-want-be","I Want to Be Happy","",1924,"p","C","","4/4",[["E4 G4h E4|G4h E4 G4|F4 G4h F4|G4h F4 G4"],["F4 G4h F4|G4h F4 D5|C5w|~C5h -h"]]],
-    ["fascinating-rhythm","Fascinating Rhythm","George Gershwin",1924,"p","F","","4/4",[["G4e Bb4e A4e G4e C5e C5e -e G4e|Bb4e A4e G4e C5e C5e -e G4e Bb4e|A4e G4e C5e C5e -e G4e Bb4e A4e|G4 C4h."]]],
-    ["ill-see-you","I’ll See You in My Dreams","",1924,"p","F","","4/4",[["E4h|D4h F4h|G4h A4h|G4w|~G4w"],["A4h C5h|D5h E5h|D5w|~D5w"],["D5h D4h|E4h F#4h|C5 A4 C5 A4|~A4w"]]],
-    ["sweet-georgia-brown","Sweet Georgia Brown","",1925,"p","F","","4/4",[["D4 E4 F#4 D4|A4 F#4 B4 A4|D5h A4 F#4|D4w","D7|D7|D7|D7"],["C4 D4 E4 C4|G4 E4 A4 G4|C5h G4 E4|C4 C4e D4e ~D4e C4e D4","C7|C7|C7|C7"]]],
-    ["yes-sir-thats","Yes Sir, That’s My Baby","",1925,"p","Eb","","4/4",[["Bb4h C5h|Bb4 C5 C5 Bb4|Bb4h C5h|Bb4 C5 C5 Bb4"],["Bb4h C5h|Bb4 C5 G4 F4|Eb4w|~Eb4w"]]],
+    ["fascinating-rhythm","Fascinating Rhythm","George Gershwin",1924,"p","F","","4/4",[["G4e Bb4e A4e G4e C5e C5e -e G4e|Bb4e A4e G4e C5e C5e -e G4e Bb4e|A4e G4e C5e C5e -e G4e Bb4e A4e|G4 C4h.","Gm7 C7|Gm7 C7|Gm7 C7|Gm7"],["C5e Eb5e D5e C5e F5e F5e -e C5e|Eb5e D5e C5e F5e F5e -e C5e Eb5e|D5e C5e F5e F5e -e C5e Eb5e D5e|C5 F4h.","Cm7 F7|Cm7 F7|Cm7 F7|Cm7"],["- F4 Bb4 C5|D5 C5e E5e ~E5e C5e D5|A4w|C5e A4e A4e A4e C5e A4e A4e A4e","Bb Adim|Gm7 C7|F|Em7 A7"],["- F4 A4 C5|F5 E5e G5e ~G5e D5e E5|C5w|- D5 Bb4 A4","Dm|Dm7 G7|C7|Adim D7"],["G4e Bb4e A4e G4e C5e C5e -e G4e|Bb4e A4e G4e C5e C5e -e G4e Bb4e|A4e G4e C5e C5e -e G4e Bb4e A4e|G4 C4h.","Gm7 C7|Gm7 C7|Gm7 C7|Gm7"],["C5e Eb5e D5e C5e F5e F5e -e C5e|Eb5e D5e C5e F5e F5e -e C5e Eb5e|D5e C5e F5e F5e -e C5e Eb5e D5e|C5 F4h.","Cm7 F7|Cm7 F7|Cm7 F7|Cm7"],["- F4 Bb4 C5|D5 D5e E5e ~E5e D5e E5|- F5 G5e E5q.|D5w","Bb Adim|Gm7 Bb7|Dm7|G7"],["G4e Bb4e A4e G4e C5e C5e -e G4e|Bb4e A4e G4e D5e ~D5e F5e A4|F4w","Gm7 C7|Gm7 G7|F"]],1],
+    ["ill-see-you","I’ll See You in My Dreams","Isham Jones",1924,"p","F","","4/4",[["E4h|D4h F4h|G4h A4h|G4w|~G4w","Bb|Bb|Bbm|Bbm"],["A4h C5h|D5h E5h|D5w|~D5w","F|Fdim|F|F"],["D5h D4h|E4h F#4h|C5 A4 C5 A4|~A4w","D7|D7|D7|D7"],["A4h D4h|E4h F4h|A4 G4 A4 G4|~G4w","G7|G7|C7|C7"],["D4h F4h|G4h A4h|G4w|~G4w","Bb|Bb|Bbm|Bbm"],["A4h C5h|D5h E5h|D5w|~D5w","F|Fdim|F|F"],["Eb5h D5h|C5h. D4|A4h G4h|F4h. E4","D7|D7|Gm7 Eb7|Dm"],["D4h F4h|G4h A4h|F4w","Bb|Bbm C7|F"]],1],
+    ["sweet-georgia-brown","Sweet Georgia Brown","",1925,"p","F","","4/4",[["D4 E4 F#4 D4|A4 F#4 B4 A4|D5h A4 F#4|D4w","D7|D7|D7|D7"],["D4 E4 F4 D4|A4 F#4 B4 A4|D5h B4 A4|G4w","G7|G7|G7|G7"],["C4 D4 E4 C4|G4 E4 A4 G4|C5h G4 E4|C4 C4e D4e ~D4e C4e D4","C7|C7|C7|C7"],["A4w|- C4e D4e ~D4e C4e D4|A4h. A4|G4 E4 A4h","F|C7|F|Em7 A7"],["D4 E4 F#4 D4|A4 F#4 B4 A4|D5h A4 F#4|D4w","D7|D7|D7|D7"],["D4 E4 F4 D4|A4 F4 B4 A4|D5h B4 A4|G4w","G7|G7|G7|G7"],["A4q. A4e ~A4 -|G4e E4 A4e ~A4 -|A4 A4 A4 A4|G4e E4 A4e ~A4 -","Dm|A7|Dm|A7"],["C4 D4 F4 A4|C5 C#5 D5 A4|G4h C5 A4|F4 - - -","F E7|Eb7 D7|G7 C7|F7 E7"]],1],
+    ["yes-sir-thats","Yes Sir, That’s My Baby","",1925,"p","Eb","","4/4",[["Bb4h C5h|Bb4 C5 C5 Bb4|Bb4h C5h|Bb4 C5 C5 Bb4","Eb|Eb Edim|Bb7|Bb7"],["Bb4h C5h|Bb4 C5 G4 F4|Eb4w|~Eb4w","Bb7|Bb7|Eb|Eb"],["Bb4h C5h|Bb4 C5 C5 Bb4|Bb4h C5h|Bb4 C5 C5 Bb4","Eb|Eb Edim|Bb7|Bb7"],["Bb4h C5h|Bb4 C5 G4 F4|Eb4w|~Eb4h F#4 G4","Bb7|Bb7|Eb|Eb B7"],["Eb4w|~Eb4h B4 C5|Ab4w|~Ab4h G4 Gb4","Eb7|Eb7|Ab|Ab G7"],["F4h F4h|Eb5 C5 Eb5h|D5w|~D5 - -h","F7|F7|Bb7|Bb7"],["Bb4h C5h|Bb4 C5 C5 Bb4|Bb4h C5h|Bb4 C5 C5 Bb4","Eb|Eb Edim|Bb7|Bb7"],["Bb4h C5h|Bb4 C5 G4 F4|Eb4w","Bb7|Bb7|Eb"]],1],
     ["dinah","Dinah","",1925,"p","G","","4/4",[["D4h E4h|~E4 D4e E4e G4e A4e B4|D5h B4h|~B4 G4e A4e B4e G4e A4e B4e"],["D5h B4h|~B4 A4e B4e D5e B4e A4|G4h E4h|E4e D4e D4e D4e ~D4h"]]],
-    ["five-foot-two","Five Foot Two, Eyes of Blue","",1925,"p","C","","4/4",[["E4 G4 E4 -|E4 G#4 E4 -|E4 A4 E4 -|E4 A4e E4e ~E4 A4","C|E7|A7|A7"],["C5 A4 C5 A4|G4h E4h|C4w","D7|G7|C"]]],
-    ["im-sitting-on","I’m Sitting on Top of the World","",1925,"p","F","","4/4",[["C5|C5 A4 - C5|D5 Bb4 - D5|C5w|~C5 C4 C4e D4e F4"],["G4w|~G4 G4 G4e A4e G4|F4w|~F4 - -h"]]],
-    ["manhattan","Manhattan","Rodgers and Hart",1925,"p","F","","4/4",[["-e -s C5s B4e. C5s E5 D5|-e -s D4s C#4e. D4s A4 E4|G4 G4 G4h|~G4 F4 D4 F4"]]],
+    ["five-foot-two","Five Foot Two, Eyes of Blue","",1925,"p","C","","4/4",[["E4 G4 E4 -|E4 G#4 E4 -e E4e|E4 A4 E4 -|E4 A4e E4e ~E4 A4","C|E7|A7|A7"],["C5 A4 C5 A4|G4h A4h|E4w|-w","D7|G7|C|Dm7"],["E4 G4 E4 -|E4 G#4 E4 -|E4 A4 E4 -|E4 A4e E4e ~E4 A4","C|E7|A7|A7"],["C5 A4 C5 A4|G4h E4h|C4w|C4 E4 D#4 E4","D7|G7|C|C"],["B4 C5 B4 -e E4e|B4 C5 B4 -|B4 A4 B4 A4|A4h. -","E7|E7|A7|A7"],["A4 B4 A4 -e D4e|A4 B4 A4 -|B4 D5 B4 G4|F4e E4 D4e ~D4 D#4","D7|D7|G7|G7"],["E4 G4 E4 -|E4 G#4 E4 -|E4 A4 E4 A4|E4 A4e E4e ~E4 A4","C|E7|A7|A7"],["C5 A4 C5 A4|G4h A4h|C5w|C5h -h","D7|G7|C|C"]],1],
+    ["im-sitting-on","I’m Sitting on Top of the World","",1925,"p","C","","4/4",[["C5|C5 A4 - C5|D5 Bb4 - D5|C5w|~C5 C4 C4e D4e F4","F|Bb|F|F"],["G4w|~G4 G4 G4e A4e G4|F4w|~F4 - - C5","G7|C7|F|F"],["C5 A4 - C5|D5 Bb4 - D5|C5w|~C5 C4 C4e D4e F4","F|Bb|F|F"],["G4w|~G4e -e G4 G4e A4e G4|F4w|~F4 F4e G4e A4e Bb4e C5e C#5e","G7|G7|F|F"],["D5 Bb4 D5q. Bb4e|D5 E5h D5|C5 C5 C5e B4e C5|A4w","Bb|E7|F|F"],["A4 F4 A4 F4|A4 D5h.|- A4 A4e D5e A4|G4h. C5","Dm|Dm7|G7|C7"],["C5 A4 - C5|D5 Bb4 - D5|C5w|~C5 C4 C4e D4e F4","F|Bb|F|F"],["G4w|~G4 C5 C5e G4e A4|F4w","G7|C7|F"]],1],
+    ["manhattan","Manhattan","Rodgers and Hart",1925,"p","F","","4/4",[["-e. C5s B4e. C5s E5 D5|-e. D4s C#4e. D4s A4 E4|G4 G4 G4h|~G4 F4 D4 F4","F|Gm7 C7|F Bb|Am7 Abdim"],["C5 C5 C5h|~C5h E5h|C5w|~C5w","C7 F#dim|C7|F|Gm7"],["-e. C5s B4e. C5s E5 D5|-e. D4s C#4e. D4s A4 E4|G4 G4 G4h|~G4 F4 E4 F4","F|Gm7 C7|F|Dm7"],["E4 D4 D5h|~D5 B4 G4 F4|F4 E4 C5h|E4 D4 Bb4h","G7|G7|Gm7|C7"],["-e. C5s B4e. C5s E5 D5|-e. D4s C#4e. D4s A4 E4|G4 G4 G4h|~G4 F4 D4 F4","F D7|Gm7 C7|F Bb|Am7 Abdim"],["C5 C5 C5h|~C5h E5h|C5w|~C5 A4 G#4 A4","C7 F#dim|C7|Adim|D7"],["Bb4 A4e. Bb4s A4 G4|Bb4h. G4|A4 G4e. A4s G4 F4|D5w","Gm7|Eb7|F Dm7|G7"],["-e. C5s B4e. C5s E5 D5|-e. D4s C#4e. D4s A4 A4|F4w","F|Gm7 C7|F"]],1],
     ["blue-room","Blue Room","Rodgers and Hart",1926,"p","F","","4/4",[["C4 F4h D4|C4 G4h D4|C4 A4h D4|C4 Bb4h D4"],["C4 C5 C5 C5|C5e D5e Bb4h G4|F4 F4 F4e G4e A4|C4h. -"]]],
     ["mountain-greenery","Mountain Greenery","Rodgers and Hart",1926,"p","C","","4/4",[["C5h C5h|C5 G4e F4e ~F4e E4e D4|C4h C4h|C4 E4e G4e ~G4e A4e B4"],["C5h C5h|C5 B4e A4e ~A4e C5e D5|G4h G4h|~G4w"]]],
-    ["are-you-lonesome","Are You Lonesome Tonight?","",1926,"p","C","","3/4",[["E4e G4e|C5 B4q. C5e|B4h E4e G4e|B4 A4q. B4e|A4h -"],["E4e G4e|A4 G4q. A4e|G4 F4 E4|A4h.|~A4h -"],["F4e A4e|C5 B4 C5|B4h F4e G4e|B4 A4q. B4e|A4h -"]]],
-    ["blue-heaven","My Blue Heaven","",1927,"p","Eb","","4/4",[["G4 Bb4e C5e Eb5|C5w|~C5 Eb4 G4e Bb4e C5|Bb4w"],["- Bb3 C4e Eb4e G4|F4w|G4w|F4 Eb4h."]]],
-    ["s-wonderful","’S Wonderful","George Gershwin",1927,"p","Eb","","4/4",[["Bb4q. Bb4e G4h|~G4w|Bb4q. Bb4e G4h|~G4w"],["Bb4q. Bb4e G4h|~G4h Bb4h|Eb4w|~Eb4h. -"]]],
+    ["are-you-lonesome","Are You Lonesome Tonight?","",1927,"p","C","","3/4",[["E4e G4e|C5 B4q. C5e|B4h E4e G4e|B4 A4q. B4e|A4h E4e G4e","C|C|C|C"],["A4 G4q. A4e|G4 F4 E4|A4h.|~A4h F4e A4e","C|A7|Dm|Dm"],["C5 B4 C5|B4h F4e G4e|B4 A4q. B4e|A4h D4e E4e","G7|G7|G7|G7"],["F4 G4 A4|C5 B4q. A4e|E4h.|~E4h G4e A4e","G7|G|C|C"],["Bb4 A4 G4|C5 A4q. C5e|G4 F4q. E4e|F4h A4e B4e","C7|C7|F|F"],["C5 B4 A4|D5 B4q. D5e|A4 G4 F#4|G4h E4e G4e","D7|D7|G7|G7"],["C5 B4q. C5e|B4h C5e D5e|E5 D5q. E5e|D5h A4e B4e","C|C|D7|D7"],["C5 B4q. A4e|B4 C5 D5|C5h.","G7|G7|C"]],1],
+    ["blue-heaven","My Blue Heaven","",1927,"p","Eb","","4/4",[["G4 Bb4e C5e Eb5|C5w|~C5 Eb4 G4e Bb4e C5|Bb4w|~Bb4 Bb3 C4e Eb4e G4","Eb|Eb|Eb|C7"],["F4w|G4w|F4 Eb4 ~Eb4h|- G4 Bb4e C5e Eb5","F7|Bb7|Eb|Fm7 Bb7"],["C5w|~C5 Eb4 G4e Bb4e C5|Bb4w|~Bb4 Bb3 C4e Eb4e G4","Eb|Eb|Eb|C7"],["F4w|G4w|F4 Eb4 ~Eb4h|- Eb5 Eb5 Eb5","F7|Bb7|Eb|Bbm7 Eb7"],["Eb5 D5 D5 C5|C5 Bb4 Bb4 C5|Bb4 Ab4 C5h|~C5h. D5","Ab|C7|Fm|Fm"],["Bb4 Bb4 C5 Bb4|Bb4 Ab4 Ab4 Bb4|Ab4 G4 Bb4h|~Bb4 G4 Bb4e C5e Eb5","Bb7|Bb7|Eb Edim|Fm7 Bb7"],["C5w|~C5 Eb4 G4e Bb4e C5|Bb4w|~Bb4 Bb3 C4e Eb4e G4","Eb|Eb|Eb|C7"],["F4w|G4w|F4 Eb4 ~Eb4h","F7|Bb7|Eb Ab"]],1],
+    ["s-wonderful","’S Wonderful","George Gershwin",1927,"p","Eb","","4/4",[["Bb4q. Bb4e G4h|~G4w|Bb4q. Bb4e G4h|~G4w","Eb|Eb|Edim|Edim"],["Bb4q. Bb4e G4h|~G4h Bb4h|Eb4w|~Eb4h. -","Fm7|Fm7 Bb7|Eb|F7 Bb7"],["Bb4q. Bb4e G4h|~G4w|Bb4q. Bb4e G4h|~G4w","Bb7|Bb7|Edim|Edim"],["Bb4q. Bb4e G4h|~G4h Bb4h|C5w|~C5h Eb5h","Fm7|Fm7 Bb7|Eb|Eb Adim"],["D5w|- D5 D5 D5|E5q. D5e D5h|~D5w","G|D7|G|Am7"],["- D5 D5 D5|D5 D5 D5 D5|D5q. C5e C5h|~C5h Cb5h","G7|G7|F7|Bb7"],["Bb4q. Bb4e G4h|~G4w|Eb5q. Eb5e C5h|~C5w","Eb|Eb|Cm F7|Cm"],["-e Eb5q. Ab4 G4|Bb4h G4h|Eb4w","Fm7 C7|Fm7 Bb7|Eb"]],1],
     ["heart-stood-still","My Heart Stood Still","Rodgers and Hart",1927,"p","F","","4/4",[["- F4 E4 D4|G4h F4 E4|- A4 G4 F4|Bb4h A4 G4"],["- C5 Bb4 A4|F4h D4h|C4w|~C4h. -"]]],
-    ["ol-man-river","Ol’ Man River","Jerome Kern",1927,"p","Eb","","4/4",[["Bb3 Bb3 C4e Eb4 C4e|Bb3 Bb3 C4e Eb4 F4e|G4 G4 F4e Eb4 F4e|G4 Bb4 C5e Bb4 C5e"],["Bb4 Bb4 G4e F4 G4e|Bb4 Bb4 G4e F4 G4e|Eb4w|~Eb4h. -"]]],
+    ["ol-man-river","Ol’ Man River","Jerome Kern",1927,"p","Eb","","4/4",[["Bb3 Bb3 C4e Eb4 C4e|Bb3 Bb3 C4e Eb4 F4e|G4 G4 F4e Eb4 F4e|G4 Bb4 C5e Bb4 C5e","Eb Cm|Eb Ab|Eb Ab|Eb Cm"],["Bb4 Bb4 G4e F4 G4e|Bb4 Bb4 G4e F4 G4e|Eb4w|~Eb4h. -e Bb3e","Bb7|F Bb7|Eb|Eb"],["Bb3 Bb3 C4e Eb4 C4e|Bb3 Bb3 C4e Eb4 F4e|G4 Bb4 C5e Bb4 C5e|Eb5 Eb5 D5e C5 D5e","Eb Cm|Eb Ab|Eb Cm|Eb Gbdim"],["Bb4 Bb4 G4e F4 G4e|Bb4 Bb4 G4e F4 G4e|Eb4w|~Eb4 - -h","Fm7 Bb7|Fm7 Bb7|Eb|Eb D7"],["D5 Bb4 C5q. Eb5e|D5 Bb4 C5h|D5e. D5s Bb4 C5e. C5s Eb5|D5 Bb4 C5h","Gm D7|Gm D7|Gm Cdim|Gm D7"],["Bb4e -e G4 A4h|Bb4 G4 A4h|Bb4e. Bb4s G4e. G4s A4 C5e. C5s|Bb4 G4 F4h","Gm Cm|Gm Cdim|Gm Cdim|Gm Fm7"],["Bb3 Bb3 C4e Eb4 C4e|Bb3 Bb3 C4e Eb4 F4e|G4 Bb4 C5e Bb4 C5e|Eb5 Eb5 F5e Eb5 F5e","Eb Cm|Eb Ab|Eb Bb7|Cm F7"],["G5 G5 F5e Eb5 F5e|G5 G5 F5e Eb5e F5|Eb5w","Eb Cm|Fm7 Bb7|Eb"]],1],
     ["i-wanna-be","I Wanna Be Loved by You","",1928,"p","C","","4/4",[["- G4 A4e. Ab4s G4|D5 Db5 C5 A4|Ab4 G4 Ab4e. Ab4s G4|C4 C4 C4h"]]],
-    ["makin-whoopee","Makin’ Whoopee!","",1928,"p","F","","4/4",[["C4e D4e C4e|A4h ~A4e C4e D4e C4e|Bb4h ~Bb4e C4e D4e C4e|C5h ~C5e F4e G4e F4e|C5h ~C5e -e -"],["Bb4e C5e Bb4e|A4 A4q. C4e D4e C4e|Ab4 Ab4q. F#4e G4e G#4e|A4 F4h.|~F4h -h"]]],
+    ["makin-whoopee","Makin’ Whoopee!","",1928,"p","F","","4/4",[["C4e D4e C4e|A4h ~A4e C4e D4e C4e|Bb4h ~Bb4e C4e D4e C4e|C5h ~C5e F4e G4e F4e|C5h ~C5e Bb4e C5e Bb4e","F F#dim|Gm7 C7|Cm7 F7|Bb Eb7"],["A4 A4 ~A4e C4e D4e C4e|Ab4 Ab4 ~Ab4e F#4e G4e G#4e|A4 F4h.|~F4h -e C4e D4e C4e","F Dm7|Db7 C7|F|Gm7 C7"],["A4h ~A4e C4e D4e C4e|Bb4h ~Bb4e C4e D4e C4e|C5h ~C5e F4e G4e F4e|C5h ~C5e Bb4e C5e Bb4e","F F#dim|Gm7 C7|Cm7 F7|Bb Eb7"],["A4 A4 ~A4e C4e D4e C4e|Ab4 Ab4 ~Ab4e F#4e G4e G#4e|A4 F4h.|~F4h -h","F Dm7|Db7 C7|F|F"],["C5e Eb5 C5e Eb5 C5|Bb4 Bb4h.|Bb4e Db5 Bb4e Db5 Bb4|A4w","Adim D7|Gm7|Bbm7|F"],["C5e Eb5 C5e Eb5 C5|Bb4 Bb4h.|Bb4e Db5 Bb4e Db5 Bb4|A4h ~A4e C4e D4e C4e","Adim D7|Gm|Bbm7 Eb7|Am7 Gm7"],["A4h ~A4e C4e D4e C4e|Bb4h ~Bb4e C4e D4e C4e|C5h ~C5e F4e G4e F4e|C5h ~C5e Bb4e C5e Bb4e","F F#dim|Gm7 C7|Cm7 F7|Bb Eb7"],["A4 A4 ~A4e C4e D4e C4e|Ab4 Ab4 ~Ab4e F#4e G4e G#4e|A4 F4h.","F Dm7|Db7 C7|F"]],1],
     ["aint-misbehavin","Ain’t Misbehavin’","Fats Waller",1929,"p","F","","4/4",[["F4e G4e F4e C5e C5q. -e|-e G4e A4e G4e D5h|-e C5e D5e C5e F5e F5 E5e|G5e F5e D5e A4e ~A4e Ab4e G4"],["-e F4e G4e F4e C5e C5q.|-e G4e A4e G4e D5e D5 C5e|A4w|A4h -h"]]],
     ["honeysuckle-rose","Honeysuckle Rose","Fats Waller",1929,"p","F","","4/4",[["C5e Bb4e D4e F4e A4h|C5e Bb4e D4e F4e A4h|C5e Bb4e D4e F4e A4 A4e A4e|-h A4e G4e F4e D4e"]]],
     ["i-got-rhythm","I Got Rhythm","George Gershwin",1930,"p","Bb","","4/4",[["- F4q. G4q.|Bb4q. C5e ~C5h|- C5q. Bb4q.|G4q. F4e ~F4h"],["- D5q. D5q.|D5q. E5e ~E5h|- D5q. D5q.|D5q. G4e ~G4h"]]],
@@ -16443,7 +16491,19 @@ record.json  the practice record, the same as Settings, Backup file, Save
     ["but-not-for","But Not for Me","George Gershwin",1930,"p","Eb","","4/4",[["- F4 G4 F4|G4h F4 Eb4|~Eb4e -e F4 G4 F4|G4w"],["- G4 Ab4 Bb4|B4h C5 Eb5|- F4 G4 Ab4|A4h Bb4 Eb5"]]],
     ["baby-just-cares","My Baby Just Cares for Me","",1930,"p","G","","4/4",[["- G4 F#4e F#4e E4|F#4 G4 F#4 -|- G4 F#4e F#4e E4|F#4 G4 F#4 -"]]],
     ["three-little-words","Three Little Words","",1930,"p","C","","4/4",[["C5 G4 A4 E4|~E4w|~E4 G4 A4 G4|Bb4 Bb4h A4"]]],
-    ["youre-driving-crazy","You’re Driving Me Crazy","",1930,"p","C","","4/4",[["C5w|~C5w|B4 C5 B4 Bb4|~Bb4 A4 Ab4h"],["G4w|~G4 A4h E4|G4w|~G4w"]]]
+    ["youre-driving-crazy","You’re Driving Me Crazy","",1930,"p","C","","4/4",[["C5w|~C5w|B4 C5 B4 Bb4|~Bb4 A4 Ab4h"],["G4w|~G4 A4h E4|G4w|~G4w"]]],
+    ["swanee","Swanee","George Gershwin",1919,"p","C","","4/4",[["A4w|A4w|A4 G4 G4 F4|A4 G4 G4 F4","F|F|F|F"],["G4w|F4h D4h|C4 F4h.|~F4 G4 A4 Bb4","Bb|Gm C7|F|F"],["C5w|C#5w|D5w|- Bb4 C5 C#5","F|A|Bb|Bb"],["D5w|E5w|F5 E5 D5 C5|D5 C5 B4 Bb4","Gm|C7|F|F"],["A4w|A4w|A4 G4 G4 F4|A4 G4 G4 F4","F|F|F|F"],["G4w|F4h D4h|C4 F4h.|~F4 G4 A4 Bb4","Bb|Gm7 C7|F|F"],["C5w|C#5w|E5 D5 C#5 D5|~D5h. D#5","F|A|Bb|Gm"],["E5 D5 C5 Bb4|A4 G4h F4","C|C F"]],1],
+    ["you-made-me","You Made Me Love You","",1913,"p","C","","4/4",[["E4 B4h A4|G4h F#4 E4|F4e E4e F4e E4e F4e D4e -e E4e|F4e E4e F4e E4e F4e D4e -","C|Em7 Ebm7|Dm7 G7|Dm7 G7"],["- D5 D5 B4|A4h B4h|-e G#4e A4e G#4e A4e G4e E4e C4e|-e G#4e A4e G#4e A4e G4e E4e C4e","G7|Dm7 G7|C|C"],["- A4 G#4 A4|Bb4 A4 G4 E4|- E4 E4 Eb4|D4w","A7|A7|D7 Am7|D7"],["- D4 F#4 A4|D5 D5h B4|A4 B4 A4 Ab4|G4w","D7|D7|Dm7|G7"],["E4 B4h A4|G4h F#4 E4|F4e E4e F4e E4e F4e D4e -e E4e|F4e E4e F4e E4e F4e D4e -","C|Em7 Ebm7|Dm7 G7|Dm7 G7"],["- D5 D5 B4|A4h B4h|G#4 B4e A4e G#4 B4e A4e|G#4e A4e B4e A4e G#4h","G7|Dm7 B7|E7|E7"],["A4 Bb4 A4 Bb4|A4 Bb4 A4 E4e E4e|D4e D4e F#4e F#4e A4e A4e C5e C5e|D5 E5 D5 C5","A7|A7|D7|Am7 D7"],["- E5 D5 C5|A4 B4h G4|C5w","C G#dim|Dm7|C"]],1],
+    ["somebody-loves-me","Somebody Loves Me","George Gershwin",1924,"p","G","","4/4",[["C4h E4 F#4|G4h A4h|- B4 B4 G4|Bb4w","G|Am7 D7|G|C7"],["- B4 B4 G4|Bb4h G4e A4 G4e|~G4w|~G4h. -","G|C7 Am7|G|G D7"],["D4h E4 F#4|G4h A4h|- B4 B4 G4|B4w","G|Am7 D7|G|Em"],["- D5 D5 B4|D5h B4e C#5 B4e|~B4w|- C5 D5 E5","Bm|C#7 F#7|Bm|Bm E7"],["C5 A4 B4 A4|C5 A4 B4 A4|C5w|E5w","Am|Am|Am|Am"],["B4 G4 A4 G4|B4 G4 A4 G4|A4w|D5w","Em7 A7|Em7 A7|D7|D7"],["D4h E4 F#4|G4h A4h|- B4 B4 G4|Bb4w","G|Am7 D7|G|C7"],["D5w|G4h A4h|G4w","G|Am7 D7|G"]],1],
+    ["love-me-or","Love Me or Leave Me","",1928,"p","C","m","4/4",[["E5e E5 E5e E4e E4 E4e|F#4e F#4 F#4e G#4e G#4q.|E5e E5 E5e E4e E4 E4e|F#4e F#4 F#4e G#4e G#4 E5e","Am7|Bdim|Am7|Bdim G7"],["G5e G5 G5e G4e G4 G4e|A4e A4 A4e D5e C5e D5e C5e|~C5w|~C5 - - D5","C|Am G7|C|Bdim E7"],["E5e E5 E5e E4e E4 E4e|F#4e F#4 F#4e G#4e G#4 G#4e|E5e E5 E5e E4e E4 E4e|F#4e F#4 F#4e G#4e G#4 E5e","Am7|Bdim E7|Am7|Bdim G7"],["G5e G5 G5e G4e G4 G4e|A4e A4 A4e D5e C5e D5e C5e|~C5w|~C5h -h","C|Am G7|C|C"],["E5 G5e E5e E5e G5e E5|C#5 A4e B4e ~B4e C#5e A4|F5h E5h|F5w","A7|A7|Dm7 A7|Dm7"],["D5 F5e D5e ~D5e F5e D5|B4 D5e A4e ~A4e B4e G4|G5h F#5h|F5w","G7|G7|C|Bdim"],["E5e E5 E5e E4e E4 E4e|F#4e F#4 F#4e G#4e G#4 G#4e|E5e E5 E5e E4e E4 E4e|F#4e F#4 F#4e G#4e G#4 E5e","Am7|Bdim E7|Am7|Bdim G7"],["G5e G5 G5e G4e G4 G4e|A4e A4 A4e D5e C5e D5e C5e|C5w","C|Am G7|C"]],1],
+    ["la-cumparsita","La cumparsita","Gerardo Matos Rodríguez",1916,"p","Bb","m","4/4",[["D4 C5 A4 F#4|-e D4e Eb4e D4e C#4 D4|D4 D5 Bb4 G4|-e D4e Eb4e D4e C#4 D4","D7|D7|Gm|Gm"],["D4 C5 A4 F#4|-e D4e Eb4e D4e C#4 D4|D4 D5 Bb4 G4|-e D4e Eb4e D4e C#4 D4","D7|D7|Gm|Gm"],["- G5 F5 G5|-e F5e G5e F5e G5 A5|Bb5 G5 F#5 G5|-e F#5e G5e F#5e G5 A5","Cm|Cm|Gm|Gm"],["Bb5 G5 F#5 G5|-e F#5e G5e F#5e -e G5 Bb5e|A4 D5 C5 D5|-e C5e Bb4e A4e G4e Eb4e F#4e C4e","D7|D7|D7|D7"],["G4 Eb5e D5e C5e -e Bb4e A4e|G4 -e D5e G5 -|G4e A4e Bb4 Bb4e G4e A4e Bb4e|A4e Bb4s A4s G4h.","Gm|Gm|Gm|Gm"],["-e G5e G5e F5e F5e Eb5e Eb5e D5e|D5h C5h|-e A5e A5e G5e G5e F#5e F#5|-e Eb5e Eb5e D5e D5h","G7|Cm|C|D7"],["-e C5e -e C5e -e Bb4e -e A4e|G4 D4h -|G4e A4e Bb4 Bb4e G4e A4e Bb4e|A4e Bb4s A4s G4h.","Cm D7|Gm|Gm|Gm"],["-e G5e G5e F5e F5e Eb5e Eb5e D5e|C5h. -|C5e Eb5e -e G5e G5e F#5e G5|Bb4e D5e -e G5e G5e F#5e G5","G7|Cm|Cm|Gm"],["-e D5e A5e F#5e D5e C5 F#5e|G5 D5 Eb5e F#5e G5","D7|Gm"]],1],
+    ["o-sole-mio","’O sole mio","Eduardo di Capua",1898,"f","C","","4/4",[["- C5 C5 B4|G4h G4h|~G4 B4 B4 A4|F4w"],["~F4 B4 B4 A4|F4h F4h|~F4 D4 E4 F4|G4w"],["~G4h - G4|Ab4w|~Ab4 F4 C5 Ab4|G4h G4h"],["~G4 E4 D4 C4|G4w|~G4 E4 D4q. C4e|C4w"],["~C4 C5 C5 B4|G4h G4h|~G4 B4 B4 A4|F4w"],["~F4 B4 B4 A4|F4h F4h|~F4 D4 E4 F4|G4w"],["~G4h - G4|Ab4w|~Ab4 F4 C5 Ab4|G4h G4h"],["~G4 E4 D4 C4|G4w|~G4 E4 D4q. C4e|C4w"]],1],
+    ["la-paloma","La paloma","Sebastián Iradier",1859,"f","C","","4/4",[["G4|G4w|~G4 E4e F4e G4 A4|B4e C5 A4e B4 G4|F4w","C|C|C|G7"],["~F4h - G4|D5w|~D5 E5e C5e D5 B4|C5e B4 A4e G4 F4","G7|G7|G7|G7"],["E4w|~E4 - G4h|C5e C5 C5e C5 B4|D5e D5 C5e B4 A4","C|C|C|C"],["A4 G4h.|~G4w|B4e B4 B4e B4 A4|A4e G4 G4e G4 A4","G7|G7|G7|G7"],["G4e F4e E4h.|E4 G4e G4e G4e A4 F#4e|G4w|- G4e G4e G4e G4 A4e","C|C|C|C"],["B4h D5h|~D5 E5e C5e D5e B4 C5e|A4e B4 C5e E5 D5|D4e E4 F4e A4 G4","G7|G7|G7|G7"],["E4w|- G4e G4e G4e A4 F#4e|G4w|- G4e G4e G4e G4 A4e","C|C|C|C"],["B4h D5h|~D5 F5e E5e D5e E5 C5e|D5e B4 C5e E5 D5|D4e E4 F4e A4 G4|C5w","G7|G7|G7|G7|C"]],1],
+    ["el-condor-pasa","El cóndor pasa","Daniel Alomía Robles",1913,"f","C","m","4/4",[["B3|E4 D#4 E4 F#4|G4 F#4 G4 A4|B4w|~B4 - D5 D5","Em|Em|G|G"],["B4w|~B4 - E5 D5|B4w|- B4 A4 G4","G|G|G|G"],["A4e G4e E4h.|~E4 - B4h|A4e G4e E4h.|~E4h - B3","Em|Em|Em|Em"],["E4 D#4 E4 F#4|G4 F#4 G4 A4|B4w|~B4 - E5 D5","Em|Em|G|G"],["B4w|- E5e D5e E5 D5|E5 D5 B4h|~B4 B4 A4 G4","G|G|G|G"],["A4e G4e E4h.|~E4 - B4h|A4e G4e E4h.|-h - B4","Em|Em|Em|Em"],["E5h. D5|E5q. D5e E5q. G5e|G5q. F#5e E5h|~E5h G5 E5","C|C|C|C"],["D5w|- D5 E5 D5|B4w|-h - B4","G|G|G|G"],["E5h. D5|E5q. D5e E5q. D5e|E5w|- E5 G5q. E5e","C|C|C|C"],["D5w|- D5 E5 D5|B4w|- B4 A4 G4","G|G|G|G"],["A4e G4e E4h.|~E4h B4h|A4e G4e E4h.|~E4 - G4h|E4w","Em|Em|Em|Em|Em"]],1],
+    ["waltzing-matilda","Waltzing Matilda","",1903,"f","D","","4/4",[["F#4e F#4e F#4e F#4e E4 E4|D4e E4e F#4e D4e B3e C#4e D4|A3 D4e F#4e A4 A4e A4e|A4e A4e A4 A4 D4e E4e","D A|Bm G|D A7|D"],["F#4 F#4e F#4e E4 E4|D4e E4e F#4e D4e B3e C#4e D4|A3 D4e F#4e A4 G4e F#4e|E4 E4e E4e D4 -","D A|Bm G|D|A7 D"],["A4 A4e A4e A4 F#4|D5 D5e C#5e B4 A4|A4 A4e A4e B4 A4e A4e|A4 G4e F#4e E4 D4e E4e","D|G D|D G|D A"],["F#4 F#4e F#4e E4 E4|D4e E4e F#4e D4e B3e C#4e D4|A3 D4e F#4e A4 G4e F#4e|E4 E4e E4e D4 -","D A7|Bm G|D|A7 D"]],1],
+    ["molly-malone","Molly Malone","",1883,"f","G","","3/4",[["D4|G4e G4q. G4|G4e B4q. G4|A4 A4q. A4e|A4e C5q. A4","G|Em7|C|D7"],["B4 C5 D5|D5 C5 B4|B4 A4q. A4e|A4h D4e D4e","G|Em7|A7|D7"],["G4 G4 G4|G4e B4q. G4|A4 A4q. A4e|A4e C5q. B4e A4e","G|G7|Am|D7"],["D5e B4q. G4|D5 B4q. G4e|A4q. G4e A4|G4h D4","G|G|Am D7|G"],["G4q. G4e G4|G4 B4 G4|A4q. A4e A4|A4 C5 B4e A4e","G|G|D7|D7"],["D5 B4q. G4e|D5e B4q. G4|A4q. G4e A4|G4h.","G|Em7|A7 D7|G"]],1],
+    ["fascination","Fascination","Fermo Dante Marchetti",1904,"p","C","","3/4",[["B3e C4e E4e G4e|C5h.|B4h C5|B4h.|~B4 B3e C4e E4e G4e","C|C|C|C"],["C5 B4 C5|B4 A4q. B4e|A4h.|~A4 C#4e D4e F4e A4e","C|B7|Dm|Dm"],["D5h.|~D5 C#4e D4e F4e A4e|C5h ~C5|~C5 C#4e D4e F4e A4e","Dm|Dm|Dm7|Dm7"],["D5 C5 B4|A4 F4q. D4e|C4h B3|~B3e -e B3e C4e E4e G4e","Dm|Dm|Dm7|G7"],["C5h.|B4h C5|B4h.|~B4 B3e C4e E4e G4e","C|C|C|C"],["C5 B4 C5|B4 A4q. B4e|A4h.|~A4 C#4e D4e F4e A4e","C|B7|Dm|Dm"],["F5 E5 D5|C5 A4q. F4e|E4h D4|D4 C#4e D4e E4e F4e","Dm|Dm7|Dm7|G7"],["A4h.|B4h.|C5h.","Dm|G7|C"]],1],
+    ["colonel-bogey","Colonel Bogey March","Kenneth Alford",1914,"p","D","","4/4",[["A4 F#4e -e -h|- F#4 G4 A4|F#5 - F#5 -|D5w","D|D|D|D"],["A4 F#4e -e -h|- F#4 G4 F#4|A4 - A4 -|G4w","D|D|D|A7"],["G4 E4e -e -h|- E4 F#4 G4|A4 F#4e -e -h|- F#4 G#4 F#4","A7|A7|D|D"],["E4 A4 - F#4|G#4 E4 - B4|A4w|~A4 A4e A4e A4 A4","A|E7|A|A"],["A5 F#5e -e -h|- F#5 G5 A5|D6 - D6 -|B5w","D|D|D|D"],["A5 F#5e -e -h|- F#5 G5 F#5|A5 - A5 -|G5w","D|D|D|A7"],["G5 E5e -e -h|- B5 C#6 B5|D6 A5 -h|- A5 G5 F#5","A7|A7|A7|A7"],["E5 B5e -e - D5|C#5 A5e -e - C#5|D5w","G|A7|D"]],1]
   ];
   /* Tunes to read, a tune to a row: what it is, its lines as letters, and the chords or the bass under them. src/lines.js says how a row is written. */
   const RX_TUNE_BY = ["Bach", "@a folk song from Luxembourg", "@a folk song from the Rhineland", "@a folk song from Bavaria", "@a folk song from Thuringia", "@a folk song from Germany", "@a folk song from Vienna", "@a folk song from Lorraine", "@a folk song from Swabia", "@a folk song from Silesia", "@a folk song from Schleswig", "@a folk song from Hesse", "@a folk song from Oldenburg", "", "@a Scottish tune, printed in Glasgow in the 1780s and 90s", "@a folk song from Franconia", "@an Irish tune", "@a folk song from Ireland", "@a folk song from Pomerania", "@a folk song from Poland", "@a folk song from Slovakia", "@a folk song from Switzerland", "@a folk song from Ukraine", "@a folk song from France", "@a folk song from the Tyrol", "@a folk song from the Netherlands", "@a folk song from Austria", "@a folk song from the Saar", "@a folk song from Brandenburg", "@a folk song from Flanders", "@a folk song from Bohemia", "@a folk song from Westphalia", "@a folk song from Hungary", "@a folk song from Transylvania", "@a folk song from Saxony", "@a folk song from Russia", "@a folk song from Alsace", "@a folk song from Hanover", "@a folk song from Iceland", "@a folk song from Denmark", "@a folk song from Württemberg", "@a folk song from East Prussia", "@a march, printed in Glasgow in the 1780s and 90s", "@a reel, printed in Boston in 1883", "@a waltz, printed in Glasgow in the 1780s and 90s", "@a folk song from the Palatinate", "@a folk song from West Prussia", "@a folk song from Moravia", "@a folk song from the Harz", "@a folk song from America", "@a folk song from Prussia", "@a folk song from the Odenwald", "@a folk song from central Europe", "@a hornpipe, printed in Glasgow in the 1780s and 90s", "@a folk song from Carinthia", "@a folk song from Holstein", "@a folk song from Norway", "@a folk song from Styria", "@a folk song from Romania", "@a jig, printed in Glasgow in the 1780s and 90s", "@a reel, printed in Glasgow in the 1780s and 90s", "@a folk song from Baden", "@an Irish reel", "@a hornpipe, printed in Boston in 1883", "@an Irish march", "@a folk song from Sweden", "@a folk song from Nassau", "@a folk song from Finland", "@a jig, printed in Boston in 1883", "@an Irish jig", "@an Irish hornpipe", "@an Irish waltz", "@a folk song from Italy", "@a folk song from Salzburg", "@a folk song from Mecklenburg", "@a strathspey, printed in Boston in 1883", "@a clog, printed in Boston in 1883", "@a tune, printed in Boston in 1883"];
@@ -22442,7 +22502,8 @@ zzwjoh	6M4L16p71--	Rossie House	14		t	7FG|5H7I6HHFG|HFKHFD|5B7C6DEFD|CAA4A6-=0,0
      another (Meinz and Hambrick, 2010).
 
      A song in songs-data.js is [id, name, by, year, kind, key signature, mode, time, lines], and a line is its notes as letters, a bar to a
-     bar line, and sometimes its chords: "G4e A4e|B4 D5 D5 E5" is two eighths before the bar and four quarters in it. A length is w h. h
+     bar line, and sometimes its chords: "G4e A4e|B4 D5 D5 E5" is two eighths before the bar and four quarters in it. A 1 at the end: that is
+     all of the song, from its first note to its last. Kind n is a nursery tune. A length is w h. h
      q. e. e s or, for a quarter, nothing; ~ is a note held on and - a rest. Carols (kind x) are kept for around Christmas.
      ===================================================================== */
   const RX_LN = { w: [4, "w"], "h.": [3, "hd"], h: [2, "h"], "q.": [1.5, "qd"], "": [1, "q"], "e.": [0.75, "8d"], e: [0.5, "8"], s: [0.25, "16"] };
@@ -22451,9 +22512,10 @@ zzwjoh	6M4L16p71--	Rossie House	14		t	7FG|5H7I6HHFG|HFKHFD|5B7C6DEFD|CAA4A6-=0,0
   const RX_REL_MINOR = { C: "A", G: "E", F: "D", D: "B", Bb: "G", A: "F♯", Eb: "C" };
 
   /* ---------- the tunes ---------- */
+  const RX_TS_LEN = { "4/4": 4, "3/4": 3, "2/4": 2, "6/8": 3, "3/2": 6, "6/4": 6, "9/8": 4.5, "3/8": 1.5 };   // how many quarters a bar holds
   // what a line asks for, whatever key it is put in: its rhythms, its notes as steps with how each differs from the key, how far it moves
   function rxLineFacts(bars, ts) {
-    const need = new Set([1]), six = ts === "6/8", three = ts === "3/4", len = { "4/4": 4, "3/4": 3, "2/4": 2, "6/8": 3 }[ts], notes = new Map(), run = []; let n = 0, beats = 0, off = false, rest = false;
+    const need = new Set([1]), six = ts === "6/8", three = ts === "3/4", len = RX_TS_LEN[ts], notes = new Map(), run = []; let n = 0, beats = 0, off = false, rest = false;
     if (six) need.add(11); if (three) need.add(5);
     bars.forEach((b, i) => {
       const own = b.reduce((a, e) => a + e.q, 0); let at = i ? 0 : len - own; beats += own;
@@ -22461,8 +22523,8 @@ zzwjoh	6M4L16p71--	Rossie House	14		t	7FG|5H7I6HHFG|HFKHFD|5B7C6DEFD|CAA4A6-=0,0
         const and = Math.abs(at % 1) > 1e-6; at += e.q;
         if (e.r) { rest = true; return; }
         if (rest && run.length) need.add(3); rest = false;   // a rest at the end of a line asks for nothing
-        if (e.q === 4) need.add(2); if (e.q === 3 && !three && !six) need.add(4);
-        if (e.q === 0.25 || e.q === 0.75) need.add(10); if (!six && e.q === 0.5) need.add(6); if (!six && e.q === 1.5) need.add(7);
+        if (e.tup) need.add(9); if (e.q === 4) need.add(2); if (e.q === 3 && !three && !six) need.add(4);
+        if (e.q <= 0.25 || e.q === 0.75) need.add(10); if (!six && e.q === 0.5) need.add(6); if (!six && e.q === 1.5) need.add(7);
         if (e.h) { if (off && !six) need.add(8); return; }
         off = and; if (and && !six && e.q >= 1) need.add(8);
         n++; run.push(e.s); notes.set(e.s + "|" + e.a, [e.s, e.a]);
@@ -22475,12 +22537,12 @@ zzwjoh	6M4L16p71--	Rossie House	14		t	7FG|5H7I6HHFG|HFKHFD|5B7C6DEFD|CAA4A6-=0,0
   function rxTunes() {
     if (rxTuneList) return rxTuneList;
     rxTuneList = [];
-    RX_SONGS.forEach(([song, name, by, year, kind, sig, mode, ts, lines]) => lines.forEach(([text, ch], k) => {
+    RX_SONGS.forEach(([song, name, by, year, kind, sig, mode, ts, lines, whole]) => lines.forEach(([text, ch], k) => {
       const key = KEY_SIGS[sig].alter, bars = text.split("|").map(b => b.split(" ").map(t => {
         const m = /^(~?)(-|([A-G])(#|b)?(\d))(w|h\.|h|q\.|e\.|e|s|)$/.exec(t), [q, d] = RX_LN[m[6]];
         return m[2] === "-" ? { q, d, r: 1 } : { q, d, h: m[1] ? 1 : 0, s: rxStepOf(m[3], Number(m[5])), a: (m[4] === "#" ? 1 : m[4] === "b" ? -1 : 0) - (key[m[3]] || 0) };
       }));
-      rxTuneList.push(Object.assign({ id: `${song}.${k + 1}`, song, name, by, year, kind, sig, mode, ts, bars, ch: ch ? ch.split("|").map(c => c.split(" ")) : null }, rxLineFacts(bars, ts)));
+      rxTuneList.push(Object.assign({ id: `${song}.${k + 1}`, song, name, by, year, kind, whole: !!whole, sig, mode, ts, bars, ch: ch ? ch.split("|").map(c => c.split(" ")) : null }, rxLineFacts(bars, ts)));
     }));
     return rxTuneList;
   }
@@ -22505,7 +22567,7 @@ zzwjoh	6M4L16p71--	Rossie House	14		t	7FG|5H7I6HHFG|HFKHFD|5B7C6DEFD|CAA4A6-=0,0
      flats, and whether one hand reads or two. "Mary Had a Little Lamb" is about 1, a Bach minuet with both hands about 7. */
   const RX_HARD_BEAT = { 1: 0, 2: 0.1, 3: 0.3, 4: 0.2, 5: 0.2, 6: 0.7, 7: 1.2, 8: 2.2, 9: 2.4, 10: 2.8, 11: 1.2 };
   function rxHard(f, o) {
-    const beat = f.need.map(x => RX_HARD_BEAT[x]).sort((a, b) => b - a), cut = (v, hi) => Math.max(0, Math.min(hi, v));
+    const beat = f.need.map(x => RX_HARD_BEAT[x] * (f.air && !state.rhythmOn ? 0.3 : 1)).sort((a, b) => b - a), cut = (v, hi) => Math.max(0, Math.min(hi, v));
     return 0.8 + beat[0] + 0.15 * beat.slice(1).reduce((a, x) => a + x, 0) + cut((f.n / f.beats - 0.7) * 1.3, 3) + cut((f.move - 1) * 0.7, 2) + cut((f.hi - f.lo - 4) * 0.1, 1)
       + (o.used ? 0.3 * o.used + 0.25 * ((KEY_SIGS[o.sig].trebleD || []).length) : 0) + 0.6 * Math.min(3, o.marks || 0) + 0.15 * (o.ledger || 0) + (o.more || 0);
   }
@@ -22578,7 +22640,7 @@ zzwjoh	6M4L16p71--	Rossie House	14		t	7FG|5H7I6HHFG|HFKHFD|5B7C6DEFD|CAA4A6-=0,0
         p.bar(); if (!v) return; let at = 0;
         v[i].forEach(e => {
           if (!e.r && !e.h) { const c = cols.get(at) || cols.set(at, { at, notes: [] }).get(at); e.notes.forEach(([s, a]) => c.notes.push([clef, rxStepL(s), Math.floor(s / 7), p.sign(s, a), rxStepM(s) + a, null])); }
-          at += e.q;
+          at = Math.round((at + e.q) * 1e6) / 1e6;
         });
       });
       bar.cols = [...cols.values()].sort((a, b) => a.at - b.at); const ix = new Map(bar.cols.map((c, j) => [c.at, j]));
@@ -22587,8 +22649,9 @@ zzwjoh	6M4L16p71--	Rossie House	14		t	7FG|5H7I6HHFG|HFKHFD|5B7C6DEFD|CAA4A6-=0,0
         let at = 0; const next = v[i + 1] && v[i + 1][0];
         bar[h] = v[i].map((e, j) => {
           const o = e.r ? { d: e.d, r: 1 } : e.h ? { d: e.d, h: 1, p: e.notes.map(([s, a]) => [clef, rxStepL(s), Math.floor(s / 7), null, rxStepM(s) + a]) } : { d: e.d, c: ix.get(at) };
+          if (e.tup) o.tup = e.tup;
           if (!e.r && j === v[i].length - 1 && next && next.h) o.o = 1;
-          at += e.q; return o;
+          at = Math.round((at + e.q) * 1e6) / 1e6; return o;
         });
       });
       if (names && names[i]) bar.names = names[i];
@@ -22611,13 +22674,13 @@ zzwjoh	6M4L16p71--	Rossie House	14		t	7FG|5H7I6HHFG|HFKHFD|5B7C6DEFD|CAA4A6-=0,0
   }
   // under: the chords for its left hand, or, with a bass written for it, how many steps that moves
   function rxTuneMake(tn, h, at, under, how, end) {
-    const key = KEY_SIGS[at.home].alter, move = (bars, by) => bars.map(b => b.map(e => e.r ? e : { q: e.q, d: e.d, h: e.h, notes: [[e.s + by, (key[rxStepL(e.s + by)] || 0) + e.a]] })), own = move(tn.bars, at.by), full = tn.bars.length - (tn.ch ? tn.ch.length : 0); let bas = null, names = null;
+    const key = KEY_SIGS[at.home].alter, move = (bars, by) => bars.map(b => b.map(e => e.r ? e : { q: e.q, d: e.d, h: e.h, tup: e.tup, notes: [[e.s + by, (key[rxStepL(e.s + by)] || 0) + e.a]] })), own = move(tn.bars, at.by), full = tn.bars.length - (tn.ch ? tn.ch.length : 0); let bas = null, names = null;
     if (typeof under === "number") bas = move(tn.bas, under);
     else if (under) {
       bas = tn.bars.map((b, i) => i < full ? rxRestCodes(b.reduce((a, e) => a + e.q, 0)).map(x => ({ q: RX_DUR_BEATS[x.d], d: x.d, r: 1 })) : rxLeftBar(under[i - full], tn.ts, end && i === tn.bars.length - 1 ? "held" : how || "held"));   // a tune comes to rest
       names = tn.bars.map((b, i) => { if (i < full) return null; let x = 0; const split = RX_SPLIT[tn.ts]; return under[i - full].map((v, j, l) => { const r = [x, v.name]; x += split[l.length - 1][j]; return r; }); });
     }
-    return { name: tn.name, ks: at.sig, beats: { "4/4": 4, "3/4": 3, "2/4": 2, "6/8": 6 }[tn.ts], hands: bas ? 2 : 1, six: tn.ts === "6/8", ts: tn.ts, line: true, up: tn.bars[0].reduce((a, e) => a + e.q, 0) < { "4/4": 4, "3/4": 3, "2/4": 2, "6/8": 3 }[tn.ts] - 1e-6,
+    return { name: tn.name, ks: at.sig, beats: tn.beats || { "4/4": 4, "3/4": 3, "2/4": 2, "6/8": 6 }[tn.ts], hands: bas ? 2 : 1, six: tn.six != null ? tn.six : tn.ts === "6/8", ts: tn.ts, line: true, up: tn.bars[0].reduce((a, e) => a + e.q, 0) < RX_TS_LEN[tn.ts] - 1e-6,
       bars: rxToBars(h === "b" ? null : own, h === "b" ? own : bas, at.sig, names) };
   }
 
@@ -22760,18 +22823,18 @@ zzwjoh	6M4L16p71--	Rossie House	14		t	7FG|5H7I6HHFG|HFKHFD|5B7C6DEFD|CAA4A6-=0,0
   const RX_LEFT = [["held", false, 1.6], ["held", true, 2.8], ["step", true, 2.5], ["beat", true, 3.1], ["run", true, 3.9]];   // what the left hand can do, and how much harder the line gets
   /* The ways a tune can be read by a hand, or by both: where it stands and what is under it. Each is its lines in order, with how hard they are. */
   function rxBookWays(t, h, k) {
-    const lines = rxBookOpen(t), bass = lines[0].bas, own = h === "b" && bass ? (x) => Object.assign({}, x, { bars: x.bas, ch: null }, rxLineFacts(x.bas, t.ts)) : (x) => x, mine = lines.map(own), all = rxBookWhole(mine, x => x), n = mine.length, out = [];
+    const lines = rxBookOpen(t), bass = lines[0].bas, own = h === "b" && bass && !t.air ? (x) => Object.assign({}, x, { bars: x.bas, ch: null }, rxLineFacts(x.bas, t.ts)) : (x) => x, mine = lines.map(own), all = rxBookWhole(mine, x => x), n = mine.length, out = [];
     const hand = h === "2" ? "t" : h, keyed = (sig) => sig === "C" ? 1 : 1.5;
     if (h === "2" && !bass && !all.ch) return out;
     const at = rxPlaces(all, hand, k).sort((a, b) => a.mid - b.mid).slice(0, 9);
-    const way = (p, make, hard) => { const d = mine.map(hard); out.push({ d: Math.max(...d), w: keyed(p.sig) * Math.exp(-p.mid / 5), sig: p.sig, home: p.home, list: mine.map((x, i) => ({ d: d[i], make: () => make(x, i) })) }); };
+    const way = (p, make, hard) => { const d = mine.map(hard); out.push({ key: `${p.home}.${p.sig}.${p.by}.${out.length}`, d: Math.max(...d), w: (t.air && p.home === lines[0].sig ? p.by === 0 ? 6 : p.by % 7 === 0 ? 3 : 1 : 1) * keyed(p.sig) * Math.exp(-p.mid / 5), sig: p.sig, home: p.home, list: mine.map((x, i) => ({ d: d[i], make: () => make(x, i) })) }); };
     at.forEach(p => {
       const hard = (more) => (x) => rxHard(x, Object.assign({}, p, { marks: p.marks / n, more }));
       if (h !== "2") return way(p, x => rxTuneMake(x, h, p), hard(h === "b" ? 0.3 : 0));
       if (bass) {
         // the bass moves as far as the tune does, or an octave more or less, and stays under it
-        const low = lines.map(x => rxLineFacts(x.bas, t.ts)), notes = [...new Map(low.flatMap(x => x.notes).map(q => [q.join("|"), q])).values()], key = KEY_SIGS[p.home].alter, print = KEY_SIGS[p.sig].alter || {};
-        const by = [p.by, p.by - 7, p.by + 7].find(b => Math.max(...notes.map(q => q[0])) + b <= p.low + 1 && notes.every(([s, a]) => { const l = rxStepL(s + b), act = (key[l] || 0) + a; return k.b.has(s + b) && Math.abs(act) < 2 && (act === (print[l] || 0) || (act ? k.sign.has(act) : k.sign.size)); }));
+        const low = lines.map(x => Object.assign(rxLineFacts(x.bas, t.ts), { air: x.air })), notes = [...new Map(low.flatMap(x => x.notes).map(q => [q.join("|"), q])).values()], key = KEY_SIGS[p.home].alter, print = KEY_SIGS[p.sig].alter || {};
+        const by = [p.by, p.by - 7, p.by + 7].find(b => ((t.air && b === p.by) || Math.max(...notes.map(q => q[0])) + b <= p.low + 1) && notes.every(([s, a]) => { const l = rxStepL(s + b), act = (key[l] || 0) + a; return k.b.has(s + b) && Math.abs(act) < 2 && (act === (print[l] || 0) || (act ? k.sign.has(act) : k.sign.size)); }));
         if (by != null) way(p, x => rxTuneMake(x, "t", p, by), (x, i) => { const one = [hard(0)(x), rxHard(low[i], { used: p.used, sig: p.sig, marks: p.sig === p.home ? low[i].marks : 2 * low[i].marks })]; return Math.max(...one) + 1.4 + 0.45 * Math.min(...one); });
         return;
       }
@@ -22898,6 +22961,64 @@ zzwjoh	6M4L16p71--	Rossie House	14		t	7FG|5H7I6HHFG|HFKHFD|5B7C6DEFD|CAA4A6-=0,0
     return run[0].opts.map(o => ({ t: { id: run[0].id, g: run[0] }, o: { d: o.d, sig: o.sig, home: o.home, list: l.length > 1 ? l.map(g => ({ d: g.opts[0].d, make: g.opts[0].make, sig: g.opts[0].sig, g })) : [{ d: o.d, make: o.make, sig: o.sig, g: run[0] }] }, w: near(o) * run[0].w }));
   }
 
+  /* ---------- songs ----------
+     What a lesson ends with, and what reading on is made of: a song people know, by its name, from its first note to its last, four bars at a time. Until January 1,
+     2027 it was four bars of one tune and then four of another, most of them folk songs nobody has heard of, and a tune had to wait until its rhythm had been
+     met, which left little but nursery rhymes. But how a song goes you know by ear, and your hand follows; so a song asks only for its notes, and what its rhythm
+     adds to how hard it is counts for a third. A sharp or a flat is printed where it is needed and makes the song harder too, whether it has been taught yet or not. They are the whole songs in songs-data.js and the piano pieces, each moved to where you know all of its notes:
+     the tune in the right hand or in the left, or both hands as the piece has them. A song that isn't over at the end of a lesson goes on in the next. */
+  let rxAirList = null;
+  function rxAirPiece(id) {
+    const p = RX_PDMX[id], m = rxMeterOf(p), whole = p.bars.map(rxLined), sings = whole.map(b => b.t.some(e => !e.r && !e.h && e.c != null)), all = whole.slice(sings.indexOf(true), sings.lastIndexOf(true) + 1), ks = p.ks || "C", key = (KEY_SIGS[ks] || KEY_SIGS.C).alter || {}, up = rxBarLen(all[0]) < m.len - 1e-6 ? 1 : 0, per = m.len >= 6 ? 2 : m.len >= 3 ? 4 : 8, [, name, by] = /^(.*?)(?: \((.*)\))?$/.exec(p.name);
+    if (!RX_TS_LEN[m.ts] || Math.abs(RX_TS_LEN[m.ts] - m.len) > 1e-6) return null;
+    const voice = (h, clef) => { let last = null; return all.map(b => b[h].map(e => {
+      const o = { q: (RX_DUR_BEATS[e.d] || 1) * (e.tup ? e.tup[1] / e.tup[0] : 1), d: e.d }; if (e.tup) o.tup = e.tup;
+      if (e.h && last) return Object.assign(o, { h: 1 }, last);
+      const ns = e.r || e.c == null ? [] : b.cols[e.c].notes.filter(x => x[0] === clef); if (!ns.length) return Object.assign(o, { r: 1 });
+      const x = h === "t" ? ns[ns.length - 1] : ns[0], s = rxStepOf(x[1], x[2]); last = { s, a: x[4] - rxStepM(s) - (key[x[1]] || 0) }; return Object.assign(o, { h: 0 }, last);
+    })); };
+    const top = voice("t", "treble"), low = voice("b", "bass"), lines = [], begun = (v) => v.map((b, i) => i ? b : b.map((e, j) => e.h && b.slice(0, j + 1).every(z => z.h || z.r) ? { q: e.q, d: e.d, tup: e.tup, r: 1 } : e));
+    if ([...top, ...low].flat().some(e => !e.r && Math.abs(e.a) > 2)) return null;
+    for (let i = 0; i < all.length;) { let j = i + per + (i ? 0 : up); if (all.length - j < per / 2) j = all.length; const bars = begun(top.slice(i, j)), bas = begun(low.slice(i, j)), f = rxLineFacts(bars, m.ts); if (f.n >= 3) lines.push(Object.assign({ id: `${id}.${i}`, song: id, name: /^Korobeiniki/.test(name) ? "The Tetris tune" : name.replace(/, (beginner arrangement|the tune|the hymn|the big tune|the gallop)$/, "").replace(/^Bridal Chorus, “(.*)”$/, "$1"), by: /^the /.test(by || "") ? "@Korobeiniki" : by || "", year: 0, kind: "c", sig: ks, mode: "", ts: m.ts, beats: p.beats, six: !!p.six, bars, bas, ch: null, air: 1 }, f)); i = j; }
+    const sung = lines.flatMap(l => l.bars.flat()), sum = (l) => l.reduce((a, e) => a + e.q, 0);
+    return lines.length > 1 ? { lines, low: 1, chords: false, split: sum(sung.filter(e => e.r)) > 0.22 * sum(sung) } : null;   // split: the tune goes from hand to hand, so it takes both
+  }
+  function rxAirs() {
+    if (rxAirList) return rxAirList;
+    const by = new Map(); rxTunes().forEach(x => { if (!x.whole) return; if (!by.has(x.song)) by.set(x.song, []); by.get(x.song).push(Object.assign({}, x, { air: 1 })); });
+    rxAirList = [...by.values()].map(l => ({ lines: l, low: 0, chords: l.every(x => x.ch) })).concat(RX_PDMX_IDS.map(rxAirPiece).filter(Boolean)).map(t => {
+      const x = t.lines[0], names = [x.name]; return Object.assign(t, { id: x.song, name: x.name, by: x.by, year: x.year, kind: x.kind, mode: x.mode, ts: x.ts, air: 1 });
+    });
+    const said = new Set(); rxAirList = rxAirList.reverse().filter(t => !said.has(t.name) && said.add(t.name));   // a piece rather than the tune alone, where there are both
+    return rxAirList;
+  }
+  const rxAirLines = (t, h, o) => { const g = { id: t.id, song: t.id, h, name: t.name, by: t.by, year: t.year, kind: t.kind, mode: t.mode }; return o.list.map((x, i, l) => ({ g, o: { sig: o.sig, home: "", make: x.make }, h, d: x.d, part: i, of: l.length, last: i === l.length - 1, tune: t.id, air: o.key })); };
+  const RX_AIR_SHARE = { c: 3, p: 2, f: 1.6, x: 1.6 };
+  // the ones nearly everybody can hum come up most, and the ones mainly pianists know least
+  const RX_AIR_KNOWN = new RegExp("^(Für Elise|Ode to Joy|Pachelbel’s Canon|The Tetris tune|Bella Ciao|Amazing Grace|Greensleeves|Auld Lang Syne|Swan Lake|In the Hall|Danny Boy|Habanera|Toreador|Here Comes the Bride|The Blue Danube|Moonlight|Spring|Nocturne|Clair de lune|Hungarian Dance|Rondo alla Turca|Hava Nagila|Kalinka|Ave Maria|La donna|Dance of the Sugar|Lullaby|Scarborough|Funeral March|William Tell|Carol of the Bells|Take Me Out|Happy Birthday|When the Saints|Are You Lonesome|Oh! Susanna|It Had to Be You|Sweet Georgia|Drunken Sailor|La cumparsita|’O sole|Battle Hymn|America the|The Stars and|Santa Lucia|Home on the|She’ll Be Coming|Daisy Bell|El cóndor|For He’s a|Aura Lee|Chicago|Swing Low|La Marseillaise|Pomp and|Radetzky|Morning Mood)");
+  const RX_AIR_RARE = /^(Old French Song|Musette|Minuet in G minor|Soldier’s March|The Wild Rider|Papageno|Hornpipe|Gnossienne|Sonata K\. 331|Sarabande|Somebody Loves|Manhattan|Waltz in A|Bourrée|Swanee|Simple Gifts|I’m Sitting|Look for the)/, rxAirFame = (t) => RX_AIR_KNOWN.test(t.name) ? 3 : RX_AIR_RARE.test(t.name) ? 0.4 : 1;
+  function rxAirPick(L) {
+    const rd = rxReadLog(), known = L.known || (L.known = rxReadKnown()), k = Object.assign({}, known, { sign: new Set([1, -1]) }, state.rhythmOn ? {} : { beat: new Set([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]) }), today = rxDayNo(rxMemToday()), turn = rxReadTurns(L, rd), carols = rxCarols() && new Date().getMonth() === 11;
+    const fits = (t) => !state.rhythmOn || t.lines.every(x => x.need.every(b => k.beat.has(b)));
+    // the one that was begun goes on where it was
+    const on = rd.song; rd.song = null;
+    if (on && turn.includes(on.h)) { const t = rxAirs().find(x => x.id === on.id), ways = t && fits(t) ? rxBookWays(t, on.h, k) : [], o = ways.find(x => x.key === on.key) || ways.sort((a, b) => a.d - b.d)[0]; if (o && on.at < o.list.length) { rd.song = on; return rxAirLines(t, on.h, o).slice(on.at); } }
+    for (const [over, rest] of [[0.9, 40], [1.8, 20], [3.2, 20], [1.8, 3], [3.2, 1], [99, 1]]) for (let j = 0; j < turn.length; j++) {
+      const h = turn[(L.tunes + j) % turn.length], aim = rd.lv[h] + 0.25, by = {};
+      rxAirs().forEach(t => { if ((t.kind === "x" && !carols) || L.songs.has(t.id) || (h === "2" ? !t.chords && !t.low : t.split) || !fits(t) || (rd.seen[t.id] != null && today - rd.seen[t.id] < rest)) return; (by[t.kind] = by[t.kind] || []).push(t); });
+      for (let kinds = Object.keys(by).map(x => ({ x, w: (RX_AIR_SHARE[x] || 1) * (L.kinds[x] ? 0.5 : 1) })); kinds.length;) {
+        const kind = rxDraw(kinds).x, l = by[kind]; kinds = kinds.filter(q => q.x !== kind);
+        for (const some = []; l.length; some.length = 0) {
+          while (l.length && some.length < 16) some.push(l.splice(l.indexOf(rxDraw(l.map(t => ({ t, w: rxAirFame(t) }))).t), 1)[0]);
+          // near your level. An easier one is fine too, since it is a song; a much harder one only when nothing else is left
+          const ways = some.flatMap(t => rxBookWays(t, h, k).map(o => ({ t, o, w: rxAirFame(t) * o.w * Math.exp(-Math.pow((o.d - aim) / (o.d < aim ? 2 : 0.9), 2)) + 1e-6 }))).filter(x => x.o.d <= aim + over), got = rxDraw(ways);
+          if (got) return rxAirLines(got.t, h, got.o);
+        }
+      }
+    }
+    return null;
+  }
+
   /* ---------- one line after another ---------- */
   let rxRead = null;
   function rxReadStart(opts) {
@@ -22910,7 +23031,15 @@ zzwjoh	6M4L16p71--	Rossie House	14		t	7FG|5H7I6HHFG|HFKHFD|5B7C6DEFD|CAA4A6-=0,0
   function rxReadNext() {
     const L = rxRead; if (!L) return;
     let c = L.held; L.held = null;
-    if (!c && L.queue.length) c = L.queue.shift();
+    if (!c && L.queue.length && (!L.n || L.i < L.n || L.queue[0].shown)) c = L.queue.shift();
+    if (!c && (!L.n || L.i < L.n)) {
+      let l = rxAirPick(L); if (!l && L.songs.size) { L.songs.clear(); l = rxAirPick(L); }
+      if (l) {
+        // a lesson ends with the song when only a line or two of it would be left
+        const left = L.n - L.i; if (L.n && l.length > left && l.length <= left + 2) { L.n += l.length - left; if (L.keep) L.keep.n = L.n; }
+        c = l.shift(); c.again = c.part > 0; L.queue = l; L.tunes++; rxReadLog().turn = L.tunes % 12; L.kinds = {};
+      }
+    }
     if (!c && L.n && L.i < L.n) { c = rxReadPick(L); if (!c && L.songs.size) { L.songs.clear(); c = rxReadPick(L); } }
     else if (!c && !L.n) { let l = rxBookPick(L); if (!l && L.songs.size) { L.songs.clear(); l = rxBookPick(L); } if (l) { c = l.shift(); L.queue = l; L.tunes++; rxReadLog().turn = L.tunes % 12; L.kinds = {}; } }
     if (!c) { rxCloseTake(); return; }
@@ -22925,16 +23054,18 @@ zzwjoh	6M4L16p71--	Rossie House	14		t	7FG|5H7I6HHFG|HFKHFD|5B7C6DEFD|CAA4A6-=0,0
     const L = rxRead; if (!L || !rxTake || !rxTake.line || rxTake.over) return;
     if (rxTake.rec) rxStopTake(true);
     if (L.cur && !L.cur.marked) L.i--;
-    L.queue = []; L.held = null; rxReadNext();
+    rxReadLog().song = null; L.queue = []; L.held = null; rxReadNext();
   }
   const RX_READ_HAND = { t: "Right hand", b: "Left hand", 2: "Both hands" };
   // which hand and which key
-  function rxReadWhat(c) { return RX_READ_HAND[c.h] + (c.o.home && c.o.home === c.o.sig && c.o.sig !== "C" ? c.g.mode === "m" ? `, in ${RX_REL_MINOR[c.o.sig]} minor` : c.g.mode ? "" : `, in ${rxNice(c.o.sig)}` : ""); }
+  function rxReadWhat(c) { return c.air ? c.g.name : RX_READ_HAND[c.h] + (c.o.home && c.o.home === c.o.sig && c.o.sig !== "C" ? c.g.mode === "m" ? `, in ${RX_REL_MINOR[c.o.sig]} minor` : c.g.mode ? "" : `, in ${rxNice(c.o.sig)}` : ""); }
+  const rxReadWhere = (c) => `${RX_READ_HAND[c.h]}, line ${c.part + 1} of ${c.of}${c.again ? ", continued" : ""}`;   // of a song
+  const rxReadOut = (L) => !!L.n && L.i >= L.n && !(L.queue[0] && L.queue[0].shown) && !L.held;   // that was the last line of a lesson
   const rxSome = (n, w) => `${n.toLocaleString("en-US")} ${w}${n === 1 ? "" : "s"}`;
   function rxReadSub(c) {
     const L = rxRead; if (c.marked) return "Once more, from the top";
+    if (rxReadLog().log.length < 3) return `${c.air ? rxReadWhere(c) : "Take your time"}. Each note turns green or red as you play it.`; if (c.air) return rxReadWhere(c);
     if (L && L.n) return `Line ${L.i} of ${L.n}`;
-    if (rxReadLog().log.length < 3) return "Play it once, straight through, and keep going past a slip.";
     const min = L ? Math.round(L.sec / 60) : 0; return L && L.lines ? min ? `${rxSome(min, "minute")}, ${rxSome(L.lines, "line")}` : rxSome(L.lines, "line") : "Play when you’re ready";
   }
   // what it was, once it has been played to its end
@@ -22945,6 +23076,7 @@ zzwjoh	6M4L16p71--	Rossie House	14		t	7FG|5H7I6HHFG|HFKHFD|5B7C6DEFD|CAA4A6-=0,0
   }
   // what a lesson's reading was, by name: the ones that went best, and how many others
   function rxReadSum(l) {
+    const songs = [...new Set(l.map(x => x.name))]; if (l.length && l.every(x => x.air) && songs.length < 5) return `You played ${rxAndList(songs.map((x, i) => `“${x}${i === songs.length - 1 ? "." : songs.length > 2 ? "," : ""}”`)).replace(/,” and /, ",” and ").replace(/”, /g, "” ")}`;
     const named = l.filter(x => x.name).sort((a, b) => b.ok / b.n - a.ok / a.n), show = named.slice(0, named.length === 4 && l.length === 4 ? 4 : 3).map(x => x.name), more = l.length - show.length;
     return !show.length ? `You read ${more === 1 ? "a row of chords" : `${more} rows of chords`}.` : `You read ${more ? `${show.join(", ")} and ${more} more line${more === 1 ? "" : "s"}` : rxAndList(show)}.`;
   }
@@ -22990,20 +23122,21 @@ zzwjoh	6M4L16p71--	Rossie House	14		t	7FG|5H7I6HHFG|HFKHFD|5B7C6DEFD|CAA4A6-=0,0
     let run = got === 1 && !stops ? 1 : 0; for (let i = own.length - 1; run && i >= 0 && own[i].ok === own[i].n && !own[i].stops; i--) run++;
     const off = got - 0.03 * Math.max(0, stops - 1) - 0.93, up = c.d > was - 0.4 ? (run ? 0.5 * Math.max(0, c.d - was) : 0) + 2.5 * off * (1 + 0.5 * Math.min(4, Math.max(0, run - 1))) : 0.03;
     lv[c.h] = Math.round(100 * Math.max(0.8, Math.min(10, was + (off >= 0 ? up : Math.max(-0.5, 2.5 * off) * (c.d > was + 0.5 ? 0.6 : 1))))) / 100;
-    rd.seen[c.tune && c.g.kind !== "c" && c.g.kind !== "s" ? c.tune : `${c.g.id}|${c.h}`] = rxDayNo(today);
+    if (c.air) rd.song = got < 0.5 || c.part + 1 >= c.of ? null : { id: c.tune, h: c.h, key: c.air, at: c.part + 1, d: today };   // where the song goes on
+    rd.seen[c.air || (c.tune && c.g.kind !== "c" && c.g.kind !== "s") ? c.tune : `${c.g.id}|${c.h}`] = rxDayNo(today);
     if (rd.log.length % 100 === 0) Object.keys(rd.seen).forEach(k => { if (rxDayNo(today) - rd.seen[k] > 300) delete rd.seen[k]; });
-    if (got < 0.7) { L.queue = []; c.last = true; }   // a tune that is too hard isn't read any further
+    if (got < (c.air ? 0.5 : 0.7)) { L.queue = []; c.last = true; }   // a tune that is too hard isn't read any further
     // how long you have read, by the day: seconds, lines, notes, how many of them right, and how hard the lines were, added up; from the line coming up to its end, with a pause before it counted up to half a minute
     const long = Math.min(30, Math.max(0, (performance.now() - L.at) / 1000 - 60 / result.bpm * rxTake.beats)) + Math.min(120, 60 / result.bpm * rxTake.beats), days = rd.days = rd.days || {}, day = days[today] = days[today] || [0, 0, 0, 0, 0];
     [long, 1, result.total, result.right, c.d].forEach((x, i) => { day[i] = Math.round((day[i] + x) * 10) / 10; }); L.sec += long; L.since += long; L.lines++; L.notes += result.total; L.ok += result.right;
     rd.log.push({ d: today, id: c.g.id, h: c.h, n: result.total, ok: result.right, bpm: Math.round(result.bpm), lv: Math.round(10 * c.d) / 10, stops }); if (rd.log.length > 240) rd.log = rd.log.slice(-240);
-    L.done.push({ name: c.g.kind === "s" ? "" : c.g.name, n: result.total, ok: result.right });
+    L.done.push({ air: c.air ? 1 : 0, name: c.g.kind === "s" ? "" : c.g.name, n: result.total, ok: result.right });
     {
       const m = rxM(), ks = (KEY_SIGS[rxTake.piece.ks] || KEY_SIGS.C).alter; let last = result.res.length - 1; while (last > 0 && !result.res[last].found) last--;
       result.res.slice(0, last + 1).forEach((r, i) => r.notes.forEach((n, j) => {
         if (n.unsure || n.masked) return;
         const e = rxTake.events[i].notes[j], p = rxPosForKey(`${e.hand === "t" ? "treble" : "bass"}:${e.at}`); if (!p) return;
-        const up = n.midi - p.naturalMidi, id = up && (ks[p.letter] || 0) === up && m.items["ksr:" + rxTake.piece.ks] ? "ksr:" + rxTake.piece.ks : up && m.items[`acc:${p.id}:${up > 0 ? "#" : "b"}`] ? `acc:${p.id}:${up > 0 ? "#" : "b"}` : "note:" + p.id, st = m.items[id]; if (!st) return;
+        const up = n.midi - p.naturalMidi, id = up && (ks[p.letter] || 0) === up && m.items["ksr:" + rxTake.piece.ks] ? "ksr:" + rxTake.piece.ks : up && m.items[`acc:${p.id}:${up > 0 ? "#" : "b"}`] ? `acc:${p.id}:${up > 0 ? "#" : "b"}` : up && c.air ? "" : "note:" + p.id, st = m.items[id]; if (!st) return;   // a sharp that hasn't been taught says nothing about its note
         const x = L.miss[id] = L.miss[id] || [0, 0]; x[1]++; if (!n.ok) x[0]++;   // missed, out of how many times it came
       }));
     }
@@ -23044,7 +23177,7 @@ zzwjoh	6M4L16p71--	Rossie House	14		t	7FG|5H7I6HHFG|HFKHFD|5B7C6DEFD|CAA4A6-=0,0
   function rxReadDone(result) {
     const L = rxRead, own = rxTake, c = L.cur, again = c.marked; own.over = true; own.result = window.__rxLastTake = result; rxReadEl("rxTakeStatus").textContent = "";
     const say = rxReadSay(result); rxReadMark(result); rxDrawTakeBars(result);
-    const end = !!L.n && L.i >= L.n && !L.queue.length && !L.held;
+    const end = rxReadOut(L);
     L.was = { c, piece: own.piece, events: own.events, idxs: own.idxs, bpm: result.bpm };
     rxReadUp(c, say, again);
     const go = rxReadEl("rxTakeGo"); go.classList.add("hidden"); rxReadEl("rxTakeSwap").classList.add("hidden");
@@ -23102,7 +23235,7 @@ zzwjoh	6M4L16p71--	Rossie House	14		t	7FG|5H7I6HHFG|HFKHFD|5B7C6DEFD|CAA4A6-=0,0
   function rxReadHush() {
     if (!rxReadEar) return; clearInterval(rxReadEar); rxReadEar = null; rxSoundStop(); const btn = document.querySelector('[data-read="hear"]'); if (btn) btn.textContent = "Listen";
     const L = rxRead; if (!L || !rxTake || !rxTake.line) return;
-    if (rxTake.over) { if (!(L.n && L.i >= L.n && !L.queue.length && !L.held)) { rxReadTimed(); rxReadNext(); } } else if (!rxTake.rec) rxStartTake();
+    if (rxTake.over) { if (!rxReadOut(L)) { rxReadTimed(); rxReadNext(); } } else if (!rxTake.rec) rxStartTake();
   }
   // At the end of a lesson's reading the button fills up and presses itself: after a moment when the line went well, later when there is something to
   // look at. Playing puts it off, and touching the page stops it.
